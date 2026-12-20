@@ -1,0 +1,63 @@
+using System.Collections;
+using Ashbound.Unity;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace Ashbound.Tests.PlayMode
+{
+    /// <summary>실제 빌드 목록을 통해 마을에 재진입할 때 세션 수명을 확인한다.</summary>
+    [Category("AB-003")]
+    public sealed class VillageBootstrapTests
+    {
+        private const string Path = "Assets/_Game/Scenes/Village.unity";
+
+        /// <summary>이전 호스트가 정리되고 새 씬에 새 세션 하나만 존재해야 한다.</summary>
+        [UnityTest]
+        public IEnumerator Village_LoadedTwice_HasOneFreshSession()
+        {
+            int index = SceneUtility.GetBuildIndexByScenePath(Path);
+            Assert.That(index, Is.GreaterThanOrEqualTo(0));
+            SessionHost previous = null;
+            Ashbound.Application.GameSession previousSession = null;
+
+            for (int entry = 0; entry < 2; entry++)
+            {
+                yield return SceneManager.LoadSceneAsync(index, LoadSceneMode.Single);
+                yield return null; // 모든 Awake 뒤에 실행되는 Bootstrap.Start까지 기다린다.
+
+                var scene = SceneManager.GetActiveScene();
+                Assert.That(scene.path, Is.EqualTo(Path));
+                var hosts = Object.FindObjectsByType<SessionHost>(
+                    FindObjectsInactive.Include, FindObjectsSortMode.None);
+                var roots = Object.FindObjectsByType<VillageBootstrap>(
+                    FindObjectsInactive.Include, FindObjectsSortMode.None);
+                Assert.That(hosts.Length, Is.EqualTo(1));
+                Assert.That(roots.Length, Is.EqualTo(1));
+                Assert.That(hosts[0].gameObject.scene, Is.EqualTo(scene));
+                Assert.That(roots[0].gameObject, Is.SameAs(hosts[0].gameObject));
+                Assert.That(roots[0].Session, Is.Not.Null);
+                Assert.That(roots[0].Session, Is.SameAs(hosts[0].Session));
+                Assert.That(roots[0].Session, Is.Not.SameAs(previousSession));
+                if (entry > 0)
+                    Assert.That(previous == null, Is.True, "이전 씬의 호스트가 남았습니다.");
+
+                previous = hosts[0];
+                previousSession = hosts[0].Session;
+            }
+        }
+
+        /// <summary>다음 테스트가 마을 오브젝트를 발견하지 않도록 임시 빈 씬으로 교체한다.</summary>
+        [UnityTearDown]
+        public IEnumerator UnloadVillage()
+        {
+            var village = SceneManager.GetSceneByPath(Path);
+            if (village.isLoaded)
+            {
+                SceneManager.SetActiveScene(SceneManager.CreateScene("AB003_Cleanup_" + village.handle));
+                yield return SceneManager.UnloadSceneAsync(village);
+            }
+        }
+    }
+}
