@@ -12,7 +12,7 @@
 | 확인 기준 | 기준 `f08d2d3` · 편집기 도구 `4d1cfca` · AB-002 세션과 테스트는 `6446c3b` 기준 |
 | 완료 | AB-000 기획 및 기술 설계 초안 작성. 문서만 변경 |
 | 다음 | **AB-002** §2.2 Test Runner 실행 → AB-003 Village 씬 구성 |
-| 진행 중 / 차단 | AB-001 · `setup/AB-001-editor-baseline` · Windows Play 확인 · PR #2 검토 중. AB-002 · setup/AB-002-test-assemblies · Unity 검증 대기 |
+| 진행 중 / 차단 | AB-001과 AB-002 모두 master 반영 (cea815b). Windows Play 확인. AB-001 Console·패키지 변경 및 AB-002 Unity 테스트 결과 미확인 |
 | 첫 시연 목표 | 같은 아침 저장에서 세 경로를 플레이하고 다음 날 시장, 경비, 주민의 차이를 확인한 뒤 재접속해도 유지 |
 | 문서 읽는 순서 | §2 실행 → §3 기획 → §4 구조 → §5 작업 → §6 테스트 → §7 커밋과 인계 |
 
@@ -20,8 +20,8 @@
 
 ### 새 작업 세션
 
-1. 현재 브랜치와 미커밋 변경, 원격의 열린 PR을 확인한다. 기존 작업을 덮어쓰지 않는다. AB-000은 병합됐다. 진행 중인 작업은 §1 브랜치에서 이어간다.
-2. §5에서 선행 작업이 완료된 첫 미착수 ID를 고른다. 담당 브랜치와 수정할 공용 에셋을 §1 및 PR 초안에 기록한다. 같은 씬·프리팹·입력 파일의 동시 편집은 피한다.
+1. **모든 에이전트는 master에서 직접 작업한다. 새 작업 브랜치나 PR을 만들지 않는다.** 기존 변경을 보존하고 §2 순서로 최신 커밋을 확인한다.
+2. §5에서 선행 작업이 완료된 첫 미착수 ID를 고른다. 담당자와 수정할 공용 에셋을 §1에 기록한다. 같은 씬·프리팹·입력 파일의 동시 편집은 피한다.
 3. 완료 조건을 실패하는 테스트나 수동 재현 절차로 먼저 표현한다. 구현 후 §6 검증을 수행한다.
 4. §1, §5, §6, §7을 같은 변경에 갱신한다. 다음 작업자가 대화 기록 없이 이어갈 수 있어야 한다.
 
@@ -31,10 +31,10 @@
 git clone https://github.com/JunHyeongAn/Ashbound.git
 cd Ashbound
 git status --short --branch
-git fetch origin
+git switch master
+git pull --ff-only origin master
 git log -1 --oneline
-# AB-002 병합 전 작업 브랜치. 병합 후에는 master 사용
-git switch setup/AB-002-test-assemblies
+
 ```
 
 기존 체크아웃이면 복제와 디렉터리 이동을 생략한다. Unity Hub에서 `Assets`, `Packages`, `ProjectSettings`가 함께 있는 루트를 추가한다. `ProjectSettings/ProjectVersion.txt`에 지정된 **6000.3.24f1**로 열고 패키지 복원이 끝나면 Console과 `Assets/Scenes/SampleScene.unity`의 Play 진입을 확인한다. 현재 빌드 등록 씬은 SampleScene 하나다. `Assets/Settings/Scenes/URP2DSceneTemplate.unity`는 템플릿이다. 최초 실행에서 버전 변경이나 패키지 일괄 갱신은 별도 작업으로 분리한다.
@@ -55,7 +55,7 @@ git switch setup/AB-002-test-assemblies
 1. Unity Hub에서 §2 버전으로 연다. 패키지 복원과 컴파일이 끝나면 상단 **Ashbound → 프로젝트 점검**을 연다. 메뉴가 없다면 현재 브랜치와 Console의 첫 컴파일 오류부터 확인한다.
 2. **SampleScene 열기**를 누른다. 현재 씬을 교체하므로 작업 중인 변경은 저장한다. 취소하면 기존 씬에 남는다. 이미 활성 상태거나 실행 중이면 버튼은 비활성화된다.
 3. 편집기 상단 ▶ Play를 누르고 전환이 끝나면 점검 창에서 **현재 결과 복사**를 누른다. OS·UTC 시각·Unity 버전과 다섯 항목이 클립보드에 담긴다. 실행 전 마지막 항목의 `[대기]`는 정상이다. 실행 중에도 대기라면 해당 줄의 안내를 따른다.
-4. Console의 빨간 오류 수와 첫 오류를 확인하고 Play를 종료한다. 아래 Git 명령으로 패키지와 설정 변경을 확인한다. 복사한 결과를 PR에 붙이고 §6에 요약한다. OS 정보는 공유 전에 검토한다. 이 창은 설정을 자동으로 고치거나 Console 오류를 판정하지 않는다.
+4. Console의 빨간 오류 수와 첫 오류를 확인하고 Play를 종료한다. 아래 Git 명령으로 패키지와 설정 변경을 확인한다. 복사한 결과를 §6에 요약한다. OS 정보는 공유 전에 검토한다. 이 창은 설정을 자동으로 고치거나 Console 오류를 판정하지 않는다.
 
 ```bash
 git status --short -- Packages ProjectSettings
@@ -84,10 +84,10 @@ python3 -B -m unittest discover -s Tools -v
 
 ### 2.2 AB-002 · Unity 테스트 실행
 
-1. Unity를 닫고 위 작업 브랜치로 전환한다. 프로젝트를 다시 열어 컴파일이 끝나면 Play가 꺼진 상태에서 **Window → General → Test Runner**를 연다. 현재 씬 변경은 먼저 저장한다.
+1. Unity를 닫고 §2에 따라 master를 최신 상태로 맞춘다. 프로젝트를 다시 열어 컴파일이 끝나면 Play가 꺼진 상태에서 **Window → General → Test Runner**를 연다. 현재 씬 변경은 먼저 저장한다.
 2. **EditMode → Run All**에서 `GameSession_NewGame_StartsAtEightOnDayOne`의 녹색 표시를 확인한다. 새 세션의 절대 분이 480인지 검사한다.
 3. **PlayMode → Run All**에서 `SessionHost_AfterOneFrame_KeepsOriginalSession`의 녹색 표시를 확인한다. 자동으로 Play에 진입하므로 따로 ▶를 누르지 않는다. 임시 오브젝트를 만들어 한 프레임 뒤 같은 세션인지 검사한 후 제거한다. SampleScene에 컴포넌트를 직접 추가할 필요가 없다.
-4. 결과를 `AB-002 | Unity 버전 | EditMode 통과/실패/건너뜀 | PlayMode 통과/실패/건너뜀 | Console 첫 오류` 순서로 PR에 남긴다. 두 모드 각각 1/0/0이 예상된다. 0건이면 검색 필터를 지우고 Console 컴파일 오류와 Package Manager의 Test Framework 설치를 확인한다.
+4. 결과를 `AB-002 | Unity 버전 | EditMode 통과/실패/건너뜀 | PlayMode 통과/실패/건너뜀 | Console 첫 오류` 순서로 §6에 남긴다. 두 모드 각각 1/0/0이 예상된다. 0건이면 검색 필터를 지우고 Console 컴파일 오류와 Package Manager의 Test Framework 설치를 확인한다.
 
 실행 경로는 `SessionHost.Awake → GameSession → WorldTime.StartMinute`이다. 현재 시간은 고정값이며 전역 싱글턴이나 씬 배치는 없다. AB-003에서 씬마다 호스트 하나를 보장한다. 새 테스트는 해당 모드 폴더 아래에 두고 §6 규칙을 따른다. Python 검사는 어셈블리 참조와 플랫폼 설정만 검증한다.
 
@@ -244,7 +244,7 @@ do
 done
 ```
 
-두 XML에서 실행 수가 0보다 크고 실패가 0인지 확인한다. 누락·건너뜀·무시된 테스트는 이유를 기록한다. 실행 불가와 통과를 구분한다. 로그와 XML은 빌드 산출물로 보관하고 PR에 위치를 남긴다.
+두 XML에서 실행 수가 0보다 크고 실패가 0인지 확인한다. 누락·건너뜀·무시된 테스트는 이유를 기록한다. 실행 불가와 통과를 구분한다. 로그와 XML은 빌드 산출물로 보관하고 §6에 위치를 남긴다.
 
 | 작업 | 환경 / 검증 | 결과 | 남은 확인 |
 |---|---|---|---|
@@ -275,7 +275,7 @@ ChoiceResult ChooseOutcome(string optionId);
 
 ### 커밋과 브랜치
 
-브랜치 형식은 `종류/AB-번호-영문요약`이다. 예시는 `feat/AB-011-grain-decision`이다. 작업 한 건을 독립적으로 검토하고 되돌릴 수 있게 묶는다. 제목은 **[유형][영역][AB-번호] 한글 변경 요약**으로 통일한다. 끝에 마침표를 붙이지 않는다. PR과 스쿼시 커밋도 같은 양식을 사용한다.
+모든 변경은 `master`에 직접 커밋하고 `git push origin master`로 반영한다. 원격에 새 커밋이 있다면 변경 내용을 대조하고 통합 후 다시 검증한다. 강제 푸시는 사용하지 않는다. 작업 단위별로 커밋하고 제목은 **[유형][영역][AB-번호] 한글 변경 요약**으로 통일한다. 끝에 마침표를 붙이지 않는다.
 
 | 필드 | 허용 예시 |
 |---|---|
@@ -290,7 +290,7 @@ ChoiceResult ChooseOutcome(string optionId);
 [문서][프로젝트][AB-000] 게임 설계와 작업 인계 기준 작성
 ```
 
-커밋 전 `git status --short`, `git diff --cached --stat`, `git diff --cached --check`로 범위를 확인한다. `Library`, `Temp`, `Logs`, 개인 설정, 플레이어 저장 파일을 포함하지 않는다. Unity 자동 변경은 원인을 확인한다. PR에는 작업 ID, 플레이어에게 보이는 차이, 검증 결과와 재현 절차, 저장 호환성, 남은 위험을 적는다.
+커밋 전 `git status --short`, `git diff --cached --stat`, `git diff --cached --check`로 범위를 확인한다. `Library`, `Temp`, `Logs`, 개인 설정, 플레이어 저장 파일을 포함하지 않는다. Unity 자동 변경은 원인을 확인한다. 인계 기록에는 작업 ID, 플레이어에게 보이는 차이, 검증 결과와 재현 절차, 저장 호환성, 남은 위험을 적는다.
 
 ### 완료 및 인계 체크리스트
 
@@ -298,12 +298,12 @@ ChoiceResult ChooseOutcome(string optionId);
 - [ ] 공개 계약, 주석, 에셋 참조, 저장 버전, 기본 입력과 씬 설명이 구현과 일치한다.
 - [ ] §6에 실제 결과를 기록했다. 필수 검증이 막혔다면 완료 처리하지 않았다.
 - [ ] §1의 다음 ID와 §5 상태를 갱신하고 아래 기록에 이어갈 위치를 남겼다.
-- [ ] 작업 브랜치와 PR에서 관련 없는 변경 및 충돌 여부를 확인했다.
+- [ ] master의 변경 범위를 검토하고 푸시 후 로컬과 원격 커밋이 일치하는지 확인했다.
 
-| 작업 / 브랜치 | 결정과 이유 | 변경 파일 / 검증 | 다음 행동과 주의점 |
+| 작업 / 기준 이력 | 결정과 이유 | 변경 파일 / 검증 | 다음 행동과 주의점 |
 |---|---|---|---|
 | AB-000 · docs/AB-000-project-plan | 선택의 지속성을 먼저 검증하려고 전투보다 마을 사건을 앞에 배치 | README.md · §6 | AB-001에서 기존 SampleScene 실행. 게임 코드 없음 |
 | AB-001 · Codex · setup/AB-001-editor-baseline | 편집기 없이도 설정 검사 가능하도록 분리 | Assets/Editor, Tools · §2.1 및 §6 | PR #2 · 사용자 실행 확인. AB-002 병행, Console 및 패키지 차이 확인 필요 |
 | AB-002 · Codex · setup/AB-002-test-assemblies | PR #2 기반. 순수 계층 및 Unity 실행 경로 분리 | Assets/_Game, Tools/test_assemblies.py · §2.2 | 두 모드 결과 기록 후 AB-003에서 Runtime/Unity/SessionHost.cs 재사용 |
 
-새 기록에는 담당, 작업 ID, 브랜치·PR, 결정과 근거, 변경 경로, 마지막 성공 단계, 실패 재현법, 다음에 열 파일을 포함한다. 설계가 바뀌면 해당 본문도 갱신해 현재 규칙을 한 곳에서 찾을 수 있게 한다.
+새 기록에는 담당, 작업 ID, 기준 커밋, 결정과 근거, 변경 경로, 마지막 성공 단계, 실패 재현법, 다음에 열 파일을 포함한다. 설계가 바뀌면 해당 본문도 갱신해 현재 규칙을 한 곳에서 찾을 수 있게 한다.
