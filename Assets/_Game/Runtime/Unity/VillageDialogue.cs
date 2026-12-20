@@ -20,6 +20,10 @@ namespace Ashbound.Unity
         private InputActionMap _player, _ui;
         private InputAction _navigate, _submit, _cancel, _click, _point, _attack, _inspect;
         private DialogueSettings.Entry _entry;
+        private List<string> _pages;
+        private int _page;
+        private bool HasPage => _result == null && !_confirm && _flow.Selected == 0 && _page < _pages.Count;
+        private bool HasNext => HasPage && _page + 1 < _pages.Count;
         private string _opening, _place, _result;
         private SessionHost _host;
         private VillageCommand _command;
@@ -77,6 +81,12 @@ namespace Ashbound.Unity
             _command = VillageStory.ActionAt(World, id);
             if (_entry == null || !_flow.Open(_command != VillageCommand.None)) return;
             _place = id;
+            try { _pages = new DialogueGraph(_entry.replies).Read(World); }
+            catch (System.ArgumentException error)
+            {
+                Debug.LogWarning($"[AB-015] {id} · {error.Message} 기본 답변을 사용합니다.", this);
+                _pages = new List<string>();
+            }
             _result = null;
             _confirm = false;
             _opening = _interaction.LastNote;
@@ -171,6 +181,7 @@ namespace Ashbound.Unity
 
             if (Stage == DialogueFlow.Stage.Answer)
             {
+                if (HasNext) { _page++; return; }
                 _flow.Submit(0);
                 // 거래로 재고가 소진되거나 선택이 잠기면 목록을 다시 만든다.
                 if (_result != null)
@@ -191,13 +202,14 @@ namespace Ashbound.Unity
                 _confirm = true;
                 _confirmIndex = 1; // 의도하지 않은 연속 확인은 취소로 처리한다.
             }
+            _page = 0;
             _flow.Submit(index);
         }
 
         private string Caption(int index)
         {
             if (_confirm) return index == 0 ? "실행한다" : "결정하지 않고 돌아간다";
-            if (Stage == DialogueFlow.Stage.Answer) return "질문으로 돌아가기";
+            if (Stage == DialogueFlow.Stage.Answer) return HasNext ? "계속 읽기" : "질문으로 돌아가기";
             if (index == 0) return _entry.first;
             if (index == 1) return _place == "market" && World.GateBlocked
                 ? _dialogue.Caption(VillageCommand.Petition) : _entry.second;
@@ -209,6 +221,7 @@ namespace Ashbound.Unity
             if (_confirm) return VillageStory.Consequence(World, _command);
             if (Stage != DialogueFlow.Stage.Answer) return VillageStory.Describe(World, _place, _opening);
             if (_result != null) return _result;
+            if (HasPage) return _pages[_page];
             if (_place == "gate" && _flow.Selected == 0)
                 return VillageStory.Describe(World, _place, _opening);
             return _flow.Selected == 0 ? _entry.firstReply : _entry.secondReply;

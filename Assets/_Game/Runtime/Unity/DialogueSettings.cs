@@ -13,6 +13,8 @@ namespace Ashbound.Unity
             [Tooltip("표시 이름")] public string title;
             [Tooltip("첫 번째 질문")] public string first;
             [Tooltip("첫 번째 답변")] public string firstReply;
+            [Tooltip("첫 질문의 조건별 답변. 첫 항목부터 시작하고 빈 연결에서 끝난다.")]
+            public Domain.ReplyNode[] replies = Array.Empty<Domain.ReplyNode>();
             [Tooltip("두 번째 질문")] public string second;
             [Tooltip("두 번째 답변")] public string secondReply;
 
@@ -77,11 +79,17 @@ namespace Ashbound.Unity
         /// <summary>비활성·미등록·불완전한 항목은 null을 반환한다.</summary>
         public Entry Find(string id)
         {
-            Entry entry = id switch {
+            var entry = Source(id);
+            return _enabled && entry != null && entry.Valid ? entry : null;
+        }
+
+        /// <summary>편집기 검사용 원본이다. 비활성 장소도 반환한다.</summary>
+        public Entry Source(string id)
+        {
+            return id switch {
                 "market" => market, "warehouse" => warehouse, "dock" => dock,
                 "gate" => gate, "home" => home, _ => null
             };
-            return _enabled && entry != null && entry.Valid ? entry : null;
         }
     }
 }

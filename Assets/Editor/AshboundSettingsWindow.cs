@@ -159,6 +159,9 @@ namespace Ashbound.Editor
                 Field("firstReply", "답변 1", 90);
                 Field("second", "질문 2", 24);
                 Field("secondReply", "답변 2", 90);
+                EditorGUILayout.PropertyField(entry.FindPropertyRelative("replies"),
+                    new GUIContent("질문 1 · 조건별 답변"), true);
+                EditorGUILayout.HelpBox("첫 항목에서 시작합니다. 조건이 맞으면 Text를 보여 준 뒤 Next로, 아니면 Otherwise로 갑니다. 빈 연결은 종료입니다.", MessageType.Info);
                 var labels = data.FindProperty("_actions");
                 EditorGUILayout.LabelField("사건 행동 · 빈칸이면 기본 문구", EditorStyles.boldLabel);
                 for (int i = 0; i < labels.arraySize; i++)
@@ -177,7 +180,20 @@ namespace Ashbound.Editor
                 }
                 DestroyImmediate(initial);
             }
-            if (GUILayout.Button("대화 저장")) AssetDatabase.SaveAssetIfDirty(asset);
+            bool valid = true;
+            foreach (string place in PlaceIds)
+            {
+                // 대화창을 꺼도 원본을 검증할 수 있게 직렬화된 장소 데이터를 읽는다.
+                var source = asset.Source(place);
+                try { _ = new Domain.DialogueGraph(source.replies); }
+                catch (System.ArgumentException error)
+                {
+                    valid = false;
+                    EditorGUILayout.HelpBox(place + " · " + error.Message, MessageType.Error);
+                }
+            }
+            using (new EditorGUI.DisabledScope(!valid))
+                if (GUILayout.Button("대화 저장")) AssetDatabase.SaveAssetIfDirty(asset);
         }
 
         private bool _interactionOpen;

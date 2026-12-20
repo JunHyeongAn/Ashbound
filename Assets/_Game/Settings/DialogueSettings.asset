@@ -20,6 +20,27 @@ MonoBehaviour:
     firstReply: "두 닢, 세 닢, 다시 네 닢. 분필 자국이 겹쳐 있다. 마지막 숫자 옆에는 ‘외상 사절’이라고 적혀 있다."
     second: "바구니를 들어 본다"
     secondReply: "바닥에 밀가루가 조금 남았다. 북쪽 창고의 붉은 밀랍 조각도 하나 묻어 있다."
+    replies:
+    - id: share
+      condition: 1
+      text: "가격표 모서리에 작은 글씨로 적혀 있다. “한 집에 한 줄씩. 줄을 못 서는 집은 내가 간다.”"
+      next: signature
+      otherwise: ship
+    - id: signature
+      condition: 0
+      text: "그 밑에 제빵사가 서명을 받기 시작했다. 첫 줄에는 네 이름이 적혀 있다."
+      next:
+      otherwise:
+    - id: ship
+      condition: 2
+      text: "가격표 뒷면에 배삯 영수증이 붙어 있다. 어제 보낸 곡물을 다시 사 오는 데 든 돈이다."
+      next:
+      otherwise: missed
+    - id: missed
+      condition: 3
+      text: "가격표가 뒤집혀 있다. “화덕 열쇠는 이웃에게 맡겼습니다. 첫 배로 떠납니다.”"
+      next:
+      otherwise:
   warehouse:
     title: "창고 · 잠긴 문"
     first: "봉인을 들여다본다"
