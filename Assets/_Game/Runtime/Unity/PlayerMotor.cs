@@ -10,6 +10,9 @@ namespace Ashbound.Unity
         private Rigidbody2D _body;
         private InputAction _move;
         private Vector2 _intent;
+        internal Vector2 Intent => _intent;
+        internal float PracticeSpeed { get; set; } = 1;
+        internal Vector2 DodgeDirection { get; set; }
         private float _speed;
         private MovementSettings _settings;
 
@@ -48,12 +51,14 @@ namespace Ashbound.Unity
             {
                 // 속도 설정은 칸/초, Rigidbody2D는 월드 단위/초를 사용한다.
                 float tilesPerSecond = _settings ? _settings.Speed : _speed;
-                _body.linearVelocity = CalculateVelocity(_intent, tilesPerSecond * transform.lossyScale.x);
+                _body.linearVelocity = CalculateVelocity(DodgeDirection == Vector2.zero ? _intent : DodgeDirection, tilesPerSecond * PracticeSpeed * transform.lossyScale.x);
             }
         }
 
         private void OnDisable()
         {
+            PracticeSpeed = 1;
+            DodgeDirection = Vector2.zero;
             _intent = Vector2.zero;
             if (_body != null)
                 _body.linearVelocity = Vector2.zero;

@@ -9,12 +9,23 @@ namespace Ashbound.Unity
     public sealed class ForestPractice : MonoBehaviour
     {
         [SerializeField] private AttackSettings _settings;
+        [SerializeField] private Texture2D _attackSheet;
+        private TravelerView _view;
         private readonly AttackSwing _swing = new AttackSwing();
         private ForestTravel _travel;
         private VillageDialogue _dialogue;
         private Transform _player, _target;
         private InputAction _attack;
         private Vector2 _aim = Vector2.up;
+        private PlayerMotor _motor;
+        private float _dodgeLeft;
+        private void ResetMove()
+        {
+            _dodgeLeft = 0;
+            _motor.PracticeSpeed = 1;
+            _motor.DodgeDirection = Vector2.zero;
+        }
+        private PracticeDuel _duel;
         private int _count;
         internal int Hits => _count;
         private Vector2 _locked;
@@ -31,6 +42,9 @@ namespace Ashbound.Unity
             _dialogue = GetComponent<VillageDialogue>();
             _host = GetComponent<SessionHost>();
             _player = GetComponentInChildren<PlayerMotor>().transform;
+            _motor = _player.GetComponent<PlayerMotor>();
+            _view = _player.GetComponent<TravelerView>();
+            _view.LoadAttack(_attackSheet);
             _camera = Camera.main;
             _attack = InputSystem.actions.FindAction("Player/Attack", true);
             _attack.Enable();
@@ -58,9 +72,42 @@ namespace Ashbound.Unity
 
         private void Update()
         {
-            if (_session != _host.Session) { _session = _host.Session; _swing.Cancel(); _count = 0; }
-            if (!_travel.Outside || _dialogue.Locked) { _swing.Cancel(); return; }
-            if (!_swing.Busy)
+            if (_session != _host.Session) { _session = _host.Session; ResetMove(); _swing.Cancel(); _count = 0; _duel = null; }
+            if (!_travel.Outside) _duel = null;
+            if (!_travel.Outside || _dialogue.Locked) { ResetMove(); _swing.Cancel(); _view.Pose(-1,_aim); return; }
+            var keyboard = Keyboard.current;
+            var pad = Gamepad.current;
+            if (keyboard?.tKey.wasPressedThisFrame == true || pad?.startButton.wasPressedThisFrame == true)
+            {
+                _swing.Cancel();
+                if (_duel != null && _duel.Playing) _duel = null;
+                else
+                {
+                    _duel = new PracticeDuel();
+                    _duel.Start(_settings.health,_settings.targetHealth,_settings.period,_settings.parry,_settings.cost,_settings.regen);
+                }
+            }
+            bool guarding = Mouse.current?.rightButton.isPressed == true || pad?.leftShoulder.isPressed == true;
+            bool moving = _motor.Intent.sqrMagnitude > .01f;
+            bool dodge = keyboard?.spaceKey.wasPressedThisFrame == true || pad?.buttonEast.wasPressedThisFrame == true;
+            bool run = keyboard?.leftShiftKey.isPressed == true || pad?.leftStickButton.isPressed == true;
+            if (_duel == null || !_duel.Playing) ResetMove();
+            if (_dodgeLeft <= 0 && dodge && !_swing.Busy && _duel?.Spend(_settings.dodgeCost) == true)
+            {
+                _dodgeLeft = _settings.dodgeSeconds;
+                _motor.DodgeDirection = moving ? _motor.Intent.normalized : _aim;
+            }
+            bool evading = _dodgeLeft > 0;
+            bool sprint = !evading && !guarding && !_swing.Busy && moving && run &&
+                _duel?.Spend(_settings.sprintDrain * Time.deltaTime) == true;
+            _motor.PracticeSpeed = evading ? _settings.dodgeSpeed : sprint ? _settings.sprintSpeed : 1;
+            if (!evading) _motor.DodgeDirection = Vector2.zero;
+            float safe = Mathf.Min(Time.deltaTime,_dodgeLeft);
+            if (safe > 0) _duel?.Step(safe,false,false,false);
+            _dodgeLeft -= safe;
+            _duel?.Step(Time.deltaTime-safe,guarding && !_swing.Busy,
+                Vector2.Distance(_target.localPosition,_player.localPosition) <= _settings.counterRange,!sprint);
+            if (!_swing.Busy && !evading)
             {
                 Vector2 stick = Gamepad.current?.rightStick.ReadValue() ?? Vector2.zero;
                 if (stick.sqrMagnitude > .1f) _aim = stick.normalized;
@@ -70,17 +117,22 @@ namespace Ashbound.Unity
                     Vector2 delta = point - (Vector2)_player.position;
                     if (delta.sqrMagnitude > .0001f) _aim = delta.normalized;
                 }
-                if (_attack.WasPressedThisFrame() && _swing.Begin(_settings.windup,_settings.active,_settings.recovery))
+                if (_attack.WasPressedThisFrame() && (_duel == null || _duel.Attack()) && _swing.Begin(_settings.windup,_settings.active,_settings.recovery))
                 {
                     _locked = _aim;
                     _reach = _settings.reach;
                     _minDot = Mathf.Cos(_settings.angle * .5f * Mathf.Deg2Rad);
                 }
             }
-            if (!_swing.Step(Time.deltaTime)) return;
+            bool active = _swing.Step(Time.deltaTime);
+            _view.Pose(_swing.Frame,_locked);
+            if (!active) return;
             Vector2 offset = _target.localPosition - _player.localPosition;
             if (_swing.Hit(_target.GetInstanceID(),offset.magnitude,offset == Vector2.zero ? 1 : Vector2.Dot(_locked,offset.normalized),_reach,_minDot))
+            {
                 _count++;
+                _duel?.Strike();
+            }
         }
 
         private void OnGUI()
@@ -89,7 +141,10 @@ namespace Ashbound.Unity
             Vector2 dir = _swing.Busy ? _locked : _aim;
             Vector3 tip = _camera.WorldToScreenPoint(_player.position + (Vector3)dir * transform.lossyScale.x * (_swing.Busy ? _reach : _settings.reach));
             GUI.Label(new Rect(tip.x-5,Screen.height-tip.y-10,24,24), _swing.Winding ? "!" : "+");
-            GUI.Box(new Rect(12,54,140,26),"HITS   " + _count);
+            string status = _duel == null ? $"HITS {_count}    T / START : DUEL" :
+                $"HP {_duel.Health}    STA {(int)_duel.Energy}    TARGET {_duel.Target}    " +
+                (_duel.Playing && _duel.Countdown <= .55f ? "COUNTER!" : _duel.Notice);
+            GUI.Box(new Rect(12,54,Mathf.Min(410,Screen.width-24),26),status);
         }
 
         private void OnDestroy() { if (_sprite) Destroy(_sprite); if (_texture) Destroy(_texture); }

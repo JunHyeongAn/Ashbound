@@ -9,6 +9,9 @@ namespace Ashbound.Domain
         private float _elapsed, _windup, _activeEnd, _end;
         private bool _window;
         public bool Busy { get; private set; }
+        /// <summary>판정 개시와 같은 시계에서 원화 열을 고른다. 회복 후에는 보행으로 돌아간다.</summary>
+        public int Frame => !Busy ? -1 : Winding ? 0 : _elapsed < _activeEnd ? 1 :
+            _elapsed < (_activeEnd + _end) * .5f ? 2 : 3;
         public bool Winding => Busy && _elapsed < _windup;
 
         public bool Begin(float windup, float active, float recovery)

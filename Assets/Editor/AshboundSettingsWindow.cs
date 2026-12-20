@@ -182,6 +182,18 @@ namespace Ashbound.Editor
             using var data = new SerializedObject(asset);
             void Field(string key, string label) =>
                 EditorGUILayout.PropertyField(data.FindProperty(key), new GUIContent(label));
+            Field("dodgeSeconds", "회피·무적 시간");
+            Field("dodgeSpeed", "회피 속도 배율");
+            Field("sprintSpeed", "달리기 속도 배율");
+            Field("sprintDrain", "달리기 초당 소모");
+            Field("dodgeCost", "회피 소모");
+            Field("health", "연습 체력");
+            Field("targetHealth", "표적 체력");
+            Field("period", "반격 간격 (초)");
+            Field("parry", "패링 허용 시간 (초)");
+            Field("cost", "공격·방어 소모량");
+            Field("regen", "초당 회복량");
+            Field("counterRange", "반격 거리 (칸)");
             Field("windup", "준비 시간 (초)");
             Field("active", "판정 시간 (초)");
             Field("recovery", "회복 시간 (초)");

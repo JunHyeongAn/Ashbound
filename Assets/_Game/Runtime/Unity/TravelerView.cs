@@ -6,6 +6,19 @@ namespace Ashbound.Unity
     public sealed class TravelerView : MonoBehaviour
     {
         private readonly Sprite[,] _frames = new Sprite[3, 3];
+        private readonly Sprite[,] _slashes = new Sprite[3,4];
+        private int _slash = -1;
+        private Vector2 _direction;
+
+        internal void LoadAttack(Texture2D sheet)
+        {
+            for (int row = 0; row < 3; row++)
+            for (int col = 0; col < 4; col++)
+                _slashes[row,col] = Sprite.Create(sheet,new Rect(col*48,(2-row)*48,48,48),
+                    new Vector2(.5f,11f/48f),_frames[0,0].pixelsPerUnit,0,SpriteMeshType.FullRect);
+        }
+
+        internal void Pose(int frame, Vector2 direction) { _slash = frame; _direction = direction; }
         private SpriteRenderer _view;
         private Rigidbody2D _body;
         private Vector2 _last;
@@ -35,6 +48,13 @@ namespace Ashbound.Unity
             if (_body == null) return;
             Vector2 delta = _body.position - _last;
             _last = _body.position;
+            if (_slash >= 0)
+            {
+                _row = Mathf.Abs(_direction.x) > Mathf.Abs(_direction.y) ? 1 : _direction.y > 0 ? 2 : 0;
+                _view.flipX = _row == 1 && _direction.x < 0;
+                _view.sprite = _slashes[_row,_slash];
+                return;
+            }
             if (delta.sqrMagnitude > .000001f)
             {
                 _row = Mathf.Abs(delta.x) > Mathf.Abs(delta.y) ? 1 : delta.y > 0 ? 2 : 0;
@@ -49,6 +69,7 @@ namespace Ashbound.Unity
 
         private void OnDestroy()
         {
+            foreach (var slash in _slashes) if (slash) Destroy(slash);
             foreach (var frame in _frames)
                 if (frame != null) Destroy(frame);
         }

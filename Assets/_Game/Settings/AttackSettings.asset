@@ -17,3 +17,15 @@ MonoBehaviour:
   recovery: 0.28
   reach: 1.8
   angle: 80
+  health: 3
+  targetHealth: 5
+  period: 2
+  parry: 0.2
+  cost: 16
+  regen: 18
+  counterRange: 2
+  dodgeSeconds: 0.22
+  dodgeSpeed: 3
+  sprintSpeed: 1.6
+  sprintDrain: 30
+  dodgeCost: 24
