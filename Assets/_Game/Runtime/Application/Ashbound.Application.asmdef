@@ -1,0 +1,8 @@
+{
+    "name": "Ashbound.Application",
+    "rootNamespace": "Ashbound.Application",
+    "references": [
+        "Ashbound.Domain"
+    ],
+    "noEngineReferences": true
+}
