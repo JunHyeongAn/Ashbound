@@ -11,7 +11,7 @@
 | 저장소 | [JunHyeongAn/Ashbound](https://github.com/JunHyeongAn/Ashbound) · 기본 브랜치 `master` |
 | 확인 기준 | 기준 `f08d2d3` · 편집기 도구 `4d1cfca` · AB-002 세션과 테스트는 `6446c3b` 기준 |
 | 완료 | AB-000 기획 및 기술 설계 초안 작성. 문서만 변경 |
-| 다음 | **§2.6~2.7** 마을과 낮밤 Unity 검증 → AB-007 상호작용 대상 선택 |
+| 다음 | **§2.8** 입구 조사 및 캐릭터 크기 확인 → AB-008 대화 입력 전환 |
 | 진행 중 / 차단 | AB-001과 AB-002 모두 master 반영 (cea815b). Windows Play 확인. AB-001 Console·패키지 변경 및 AB-003 초기화 로그 확인. AB-002~004 Unity 테스트 결과 미확인 |
 | 첫 시연 목표 | 같은 아침 저장에서 세 경로를 플레이하고 다음 날 시장, 경비, 주민의 차이를 확인한 뒤 재접속해도 유지 |
 | 문서 읽는 순서 | §2 실행 → §3 기획 → §4 구조 → §5 작업 → §6 테스트 → §7 커밋과 인계 |
@@ -87,7 +87,7 @@ python3 -B -m unittest discover -s Tools -v
 1. Unity를 닫고 §2에 따라 master를 최신 상태로 맞춘다. 프로젝트를 다시 열어 컴파일이 끝나면 Play가 꺼진 상태에서 **Window → General → Test Runner**를 연다. 현재 씬 변경은 먼저 저장한다.
 2. **EditMode → Run All**에서 `GameSession_NewGame_StartsAtEightOnDayOne`의 녹색 표시를 확인한다. 새 세션의 절대 분이 480인지 검사한다.
 3. **PlayMode → Run All**에서 `SessionHost_AfterOneFrame_KeepsOriginalSession`의 녹색 표시를 확인한다. 자동으로 Play에 진입하므로 따로 ▶를 누르지 않는다. 임시 오브젝트를 만들어 한 프레임 뒤 같은 세션인지 검사한 후 제거한다. SampleScene에 컴포넌트를 직접 추가할 필요가 없다.
-4. 결과를 `AB-002 | Unity 버전 | EditMode 통과/실패/건너뜀 | PlayMode 통과/실패/건너뜀 | Console 첫 오류` 순서로 §6에 남긴다. 현재 전체 실행 시 EditMode 10/0/0, PlayMode 5/0/0이 예상된다. 0건이면 검색 필터를 지우고 Console 컴파일 오류와 Package Manager의 Test Framework 설치를 확인한다.
+4. 결과를 `AB-002 | Unity 버전 | EditMode 통과/실패/건너뜀 | PlayMode 통과/실패/건너뜀 | Console 첫 오류` 순서로 §6에 남긴다. 현재 전체 실행 시 EditMode 14/0/0, PlayMode 6/0/0이 예상된다. 0건이면 검색 필터를 지우고 Console 컴파일 오류와 Package Manager의 Test Framework 설치를 확인한다.
 
 실행 경로는 `SessionHost.Awake → GameSession → WorldTime.StartMinute`이다. 시작 시각은 08시이며 §2.7에 따라 진행한다. Village 씬에 호스트 하나를 배치했다. 새 테스트는 해당 모드 폴더 아래에 두고 §6 규칙을 따른다. Python 검사는 어셈블리 참조와 플랫폼 설정만 검증한다.
 
@@ -106,7 +106,7 @@ python3 -B -m unittest discover -s Tools -v
 3. 시작점에서 D를 유지한다. 오른쪽 상자 앞에서 멈춰야 한다. A로 빠져나와 W+D로 비스듬히 걷고 돌담 네 방향을 확인한다. 1초간 장애물 없는 곳에서 이동 거리는 직선과 대각선 모두 약 4칸이다. 좁은 화면에서는 전체를 보여 주도록 여백을 둔다.
 4. Test Runner에서 PlayMode의 AB-004 두 테스트를 실행한다. 가상 키보드 입력과 겹치지 않도록 실행 중에는 이동 키를 놓는다. 입력이 안 되면 Game 포커스와 Player/Move 활성 상태를 확인한다. 원화 오류는 아래 임포트 설정과 두 텍스처 연결부터 확인한다.
 
-**코드 경로** · MovementYard가 정적 벽 4개와 상자 충돌체 3개, Player를 만든다. PlayerMotor는 Update에서 공용 입력을 읽고 FixedUpdate에서 길이를 1로 제한한 속도를 Rigidbody2D에 적용한다. 발 반경은 0.32칸이고 회전과 중력은 꺼져 있다. TravelerView는 물리 위치 변화로 보행 프레임을 고른다. VillageSigns에서 마을 표지와 건물을 별도 생성한다.
+**코드 경로** · MovementYard가 정적 벽 4개와 상자 충돌체 3개, Player를 만든다. PlayerMotor는 Update에서 공용 입력을 읽고 FixedUpdate에서 길이를 1로 제한한 속도를 Rigidbody2D에 적용한다. 발 반경은 0.32칸 × 캐릭터 배율(기본 0.224칸)이고 회전과 중력은 꺼져 있다. TravelerView는 물리 위치 변화로 보행 프레임을 고른다. VillageSigns에서 마을 표지와 건물을 별도 생성한다.
 
 ### 2.5 제작자용 게임 설정 · [이슈 #5](https://github.com/JunHyeongAn/Ashbound/issues/5)
 
@@ -117,6 +117,8 @@ Unity 상단 **Ashbound → 게임 설정**을 연다. Village에서 Play 중에
 | WorldScaleSettings.asset | 에셋 크기 50~100%, 기본 75%. 캐릭터·소품·표지·지형과 충돌체가 다음 마을 진입 시 함께 변경됨 |
 | CameraSettings.asset | 시야 100~150%. 최초 100 → 직전 110 → 기본 121. 클수록 멀리 보인다. 다음 화면 갱신에 반영 |
 | MovementSettings.asset | 속도 1~12칸/초, 기본 4. 다음 물리 프레임에 반영 |
+
+**캐릭터만 조절** · Ashbound → 게임 설정 → 여행자 → 캐릭터 크기 (%)에서 50~100을 선택하고 MovementSettings 저장 후 Play를 다시 시작한다. 기본 70, 이전 크기는 100이다. 기본값 복원 후 저장하면 70으로 돌아간다. 이동 속도도 같은 파일에 저장된다. 캐릭터의 24×32 원본과 발 피벗은 유지하고 표시 높이를 2칸에서 1.4칸으로 줄였다. 발 충돌과 그림자가 함께 줄고 건물·시야·칸당 이동 시간·조사 거리는 유지된다. 마을 편집기의 경로 검사는 기존 최대 발 크기를 기준으로 한다.
 
 **전체 크기 조절** · Play를 종료한 뒤 게임 설정 → 마을 전체 → 에셋 크기 (%)를 변경하고 WorldScaleSettings 저장 후 다시 Play한다. 원래 크기는 100, 기본값 복원은 75다. 카메라 150%와 에셋 75%를 조합하면 16:9에서 640×360 원화 영역을 본다. UI와 카메라에는 마을 배율을 적용하지 않는다.
 
@@ -143,7 +145,7 @@ Unity 상단 **Ashbound → 게임 설정**을 연다. Village에서 Play 중에
 1. X ±7.5, Y ±3.5 범위에서 배치한다. 경고가 표시되면 충돌이나 막힌 길을 먼저 해결한다. VillageRoutes는 시작점에서 다섯 입구까지 0.25칸 격자를 탐색한다. 그림과 실제 벽의 기준은 입구다. 부두는 동쪽 경계를 공유하며 강 너머로 걸어갈 수 없다.
 2. **가림 불투명도**는 0.1~1, 기본 0.35다. 건물 뒤에 있을 때만 적용한다. **마을 배치 적용 및 저장**으로 Settings/VillageSettings.asset에 기록한다. 건물 충돌체가 플레이어를 밀어내지 않도록 **다음 Play 또는 마을 재진입**에 적용한다.
 3. 저장 전에는 에셋에서 다시 읽기로 초안을 버린다. 저장 후에는 Ctrl+Z 후 다시 읽고 저장한다. 기본 배치 불러오기 후 적용하면 기본 좌표와 가림 설정을 복구한다. 이전 표지 전용 설정이 거부되면 기본 배치에서 다시 시작한다.
-4. Village에서 시작점 → 각 표지 → 시작점을 다섯 번 왕복한다. 집 뒤로 지나가며 투명해졌다가 돌아오는지, 문 앞에서는 더 올라갈 수 없는지 확인한다. 정오·야간 색과 씬 재진입도 확인한다. E키 상호작용은 AB-007 이후의 작업이다.
+4. Village에서 시작점 → 각 표지 → 시작점을 다섯 번 왕복한다. 집 뒤로 지나가며 투명해졌다가 돌아오는지, 문 앞에서는 더 올라갈 수 없는지 확인한다. 정오·야간 색과 씬 재진입도 확인한다. E키 조사는 §2.8을 참조한다.
 
 원화는 §3의 Pillow 환경에서 `python3 Tools/draw_village.py`로 Buildings.png(64×64 다섯 칸)를 생성한다. 강줄기는 Tools/draw_yard.py로 재생성한다. 건물은 개별 오브젝트이며 강과 지면은 아직 하나의 배경이다. 상자나 담의 충돌 영역을 변경하면 MovementYard, VillageRoutes, 지도 표시와 Tools/test_settings.py를 함께 갱신한다.
 
@@ -167,6 +169,14 @@ Unity 상단 **Ashbound → 게임 설정**을 연다. Village에서 Play 중에
 **코드 경로** · GameSession.Clock → WorldClock.Advance → SunPath → VillageDaylight.LateUpdate → ProjectedShadow. 정수 분으로 사건을 처리하고 소수 분으로 빛을 보간한다. Schedule은 미래 절대 분과 고유 ID를 받는다. 같은 분은 ID 오름차순이다. 중복 등록·과거 시각을 거부한다. 수면처럼 한 번에 여러 분을 진행해도 중간 예약을 실행한다. 현재 콜백은 메모리 전용이며 AB-020에서 저장 가능한 효과 ID와 복원 절차가 필요하다.
 
 **리소스 계약** · 지면 정렬 순서 -2, 투영 -1, 부두 0, 건물·상자 1, 표지 3, 플레이어 4, 가림 상태의 건물 5. 마을 생성 직후 정렬 순서가 양수인 자식 SpriteRenderer를 수집한다. 동일한 텍스처의 FullRect 프레임과 발 피벗을 사용한다. 이후 동적 생성 대상은 별도 등록 경로가 필요하다. 돌담과 수풀은 아직 지면에 포함되어 색만 변한다. 전체 화면 색 보정과 방향성 투영을 사용하며 개별 광원 차폐는 추후 작업이다.
+
+### 2.8 입구 조사 · AB-007
+
+Village에서 표지에 접근해 하단 안내가 나타나면 **E를 길게 누른다**. 게임패드는 북쪽 버튼을 사용한다. 한 번 누르는 동안 한 번만 실행된다. 예를 들어 시장에서는 비어 있는 빵 바구니를 살피고 성문에서는 배급 마감 시각을 읽는다. 현재는 단서를 보여 주며 퀘스트 상태를 변경하지 않는다.
+
+- **Ashbound → 게임 설정 → 상호작용 · 입구 조사**에서 거리(0.5~5칸, 기본 1.5), 결과 표시 시간(1~8초, 기본 3), 다섯 문구를 편집한다. 빈 문구는 해당 입구를 비활성화한다. 변경은 다음 탐색·조사에 적용된다. 상호작용 저장으로 Assets/_Game/Settings/InteractionSettings.asset에 기록한다. Ctrl+Z 또는 상호작용 기본값 복원 후 다시 저장한다.
+- 입력은 Assets/Settings/InputSystem_Actions.inputactions의 Player/Interact → Hold를 사용한다. VillageInteraction은 물리 선분으로 건물과 상자를 검사한다. InteractionFocus는 통과 가능한 가장 가까운 표지를 고르고 동률이면 고정 ID의 순서(dock, gate, home, market, warehouse)를 따른다. 누르는 동안 이탈하거나 대상이 바뀌면 무효다. 맵 비활성화 시 안내를 숨긴다. AB-008에서는 Inspected 이벤트를 구독하고 해제한다.
+- **확인** · 기본 배치와 기본 조사 설정에서 시장 앞 짧게 누르기, 길게 유지, 놓고 다시 누르기, 도중 이탈을 비교한다. 거리를 5로 늘리고 집 뒤에서 벽을 통과해 집을 조사할 수 없는지 확인한 뒤 1.5로 복원한다. PlayMode의 Village_Interact_BlocksWallThenAcceptsOneHold는 시장 앞에 임시 벽과 가상 키보드를 사용한다. 한글은 운영체제의 맑은 고딕, Apple SD Gothic Neo 또는 Noto Sans CJK KR에 의존한다. 해당 글꼴이 없는 환경은 별도 글꼴 검증이 필요하다.
 
 ## 3. 첫 플레이 경험
 
@@ -273,7 +283,7 @@ E 입력 → InteractionPresenter → ChooseOutcome(eventId, optionId)
 | AB-004 | 검토 | 003 | Player/Move를 Update에서 읽고 Rigidbody2D로 FixedUpdate 이동. 대각선 속도 제한, 벽 관통 방지 | P |
 | AB-005 | 진행 | 004 | 픽셀 카메라와 정렬 설정. 16 PPU로 두 해상도에서 흔들림·가림 확인 | M |
 | AB-006 | 검토 | 004 | 시장·창고·부두·성문과 귀가 지점 배치. 각 지점 왕복 및 충돌 확인 | P/M |
-| AB-007 | 대기 | 006 | 가까운 대상 우선, 동률은 ID 순. 벽 뒤·범위 밖 제외. E 유지당 한 번 실행 | E/P |
+| AB-007 | 검토 | 006 | 가까운 대상 우선, 동률은 ID 순. 벽 뒤·범위 밖 제외. E 유지당 한 번 실행 | E/P |
 | AB-008 | 대기 | 007 | 상호작용 표시와 대화 입력 전환. 닫기 직후 공격·재개방 없음 | P |
 | AB-009 | 대기 | 002 | WorldState 초기값과 정의 등록기 작성. 중복·미등록 참조 거부 | E |
 | AB-010 | 검토 | 009 | 시계와 예약 큐 작성. 자정 통과, 동시각 순서, 일시정지 검증 | E |
@@ -368,6 +378,7 @@ done
 | AB-010 | 2026-12-20 · Debian 13 · ee898f1 · .NET SDK 8.0.408, NUnit 3.14 | Domain·Application·Tests/EditMode를 외부 테스트 프로젝트에서 실행, 5/5 통과. 자정·예약·예외·태양 방향 포함 | Unity Test Runner 미실행 |
 | AB-006·019·040 | b37b660 · Debian 13 | 설정 6건, Python 14건 통과. 실패·건너뜀 0 | Unity 미설치. PlayMode 미리보기·그림자 테스트와 셰이더 렌더링 확인 필요 |
 | AB-006 | 7157ba3 · Debian 13 · .NET 8 | NUnit 10/10, Python 14/14, 설정 6/6 통과. 기본 동선은 0.25칸 및 0.125칸 격자 검사 | Unity 미설치. 편집기 드래그·실제 왕복·충돌·가림·야간 표시 미확인 |
+| AB-004·007 | 1071d8e, 9083219 · Debian 13 | .NET NUnit 14/14, Python 15/15, 설정 6/6 통과. 원화 배치 합성 확인 | Unity 미설치. PlayMode 배율·벽 차단·입력 및 한글 표시 미확인 |
 
 새 행에는 작업 ID, 날짜, 검증한 코드 리비전, OS·Unity 버전, E/P별 실행·실패·건너뜀 수, 수동 결과, 증거 위치, 미실행 사유를 적는다.
 
@@ -428,5 +439,6 @@ ChoiceResult ChooseOutcome(string optionId);
 | AB-005 · Codex · master | 카메라 설정을 유지하면서 전체 크기 75% 적용 | WorldScaleSettings, MovementYard, PlayerMotor, TravelerView, Yard.png · §2.5 | Play 재진입 후 표지·상자 충돌 및 이동 속도 확인 |
 | AB-010·019·040·006 · Codex · ee898f1, b37b660 | 시계와 조명 분리, 상자 5개 개별 투영 | WorldClock.cs, VillageDaylight.cs, SunShadow.shader, DaylightSettings.asset · §2.7 | Village에서 실시간·미리보기와 밤 가독성 검증 후 MovementYard 지형 분리 |
 | AB-006 · Codex · 7157ba3 | 건물과 강변 배치, 입구 접근성 검사 | VillageRoutes, VillageSigns, AshboundSettingsWindow, Tools/draw_village.py · §2.6 | Unity 검증 뒤 AB-007에서 표지 Transform을 대상 위치로 사용 |
+| AB-007 · Codex · 9083219 | 표지 조사와 입력 상태 분리 | InteractionFocus, VillageInteraction, InteractionSettings · §2.8 | Unity 확인 후 AB-008에서 대화 열기 및 맵 전환 연결 |
 
 새 기록에는 담당, 작업 ID, 기준 커밋, 결정과 근거, 변경 경로, 마지막 성공 단계, 실패 재현법, 다음에 열 파일을 포함한다. 설계가 바뀌면 해당 본문도 갱신해 현재 규칙을 한 곳에서 찾을 수 있게 한다.
