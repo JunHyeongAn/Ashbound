@@ -425,6 +425,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ee6d727d04de49e2a54d50b62a600ee1, type: 3}
   m_Name:
   m_EditorClassIdentifier:
+  _buildings: {fileID: 2800000, guid: cc5268b8d8134a478e9eea3e8d31c760, type: 3}
   _signs: {fileID: 2800000, guid: cbcefde895c44a3787e2b89498e84803, type: 3}
   _layout: {fileID: 11400000, guid: 6166af70be584c2393989c758f332209, type: 2}
 --- !u!114 &719394806

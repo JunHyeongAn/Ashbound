@@ -45,6 +45,12 @@ class SettingsTests(unittest.TestCase):
             boxes.append((x, y, x+w, y+h))
         self.assertEqual(len(boxes), 7)
 
+        # 부두는 동쪽 물가의 기존 경계를 사용한다. 나머지는 입구 위 10픽셀에서 시작한다.
+        for (px, py), half in zip(positions, (24,24,0,30,24)):
+            if half:
+                a, b = 160+16*float(px), 90-16*float(py)-10
+                boxes.append((a-half,b-20,a+half,b))
+
         def free(x, y):
             return all(max(left-x, 0, x-right)**2 + max(top-y, 0, y-bottom)**2 > (16*.32)**2
                        for left, top, right, bottom in boxes)

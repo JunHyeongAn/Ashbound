@@ -18,7 +18,7 @@ namespace Ashbound.Unity
             _body = body;
             _last = body.position;
             _view = gameObject.AddComponent<SpriteRenderer>();
-            _view.sortingOrder = 2;
+            _view.sortingOrder = 4;
             for (int row = 0; row < 3; row++)
             for (int column = 0; column < 3; column++)
             {

@@ -13,6 +13,8 @@ namespace Ashbound.Unity
         [SerializeField, Tooltip("지면 투영용 셰이더")] private Shader _shadowShader;
 
         private WorldClock _clock;
+        private VillageSigns _buildings;
+        private Transform _player;
         private Material _material;
         private SpriteRenderer[] _views;
         private readonly List<ProjectedShadow> _shadows = new List<ProjectedShadow>();
@@ -38,6 +40,9 @@ namespace Ashbound.Unity
             }
 
             // 실행 순서 500에서 마을 생성과 보행 시트 연결이 끝난 뒤 한 번만 수집한다.
+            _buildings = GetComponent<VillageSigns>();
+            var motor = GetComponentInChildren<PlayerMotor>();
+            if (motor) _player = motor.transform;
             _views = GetComponentsInChildren<SpriteRenderer>();
             _material = new Material(_shadowShader);
             foreach (var view in _views)
@@ -58,6 +63,7 @@ namespace Ashbound.Unity
             Color tint = _daylight.Tint(sun);
             foreach (var view in _views)
                 if (view) view.color = tint;
+            if (_buildings) _buildings.ApplyOcclusion(_player);
             _material.SetFloat("_Opacity", (float)sun.Direct * _daylight.Opacity);
             var offset = new Vector2((float)sun.X, (float)sun.Y) * _daylight.Length;
             foreach (var shadow in _shadows)

@@ -11,6 +11,12 @@ namespace Ashbound.Unity
         [SerializeField, Tooltip("성문 위치")] private Vector2 _gate = new Vector2(0, 3);
         [SerializeField, Tooltip("귀가 위치")] private Vector2 _home = new Vector2(-2, -3);
 
+        [SerializeField, Range(.1f, 1f), Tooltip("플레이어가 건물 뒤에 있을 때 외관 불투명도")]
+        private float _occlusionAlpha = .35f;
+
+        /// <summary>1이면 가려진 외관을 완전히 불투명하게 유지한다.</summary>
+        public float OcclusionAlpha => Mathf.Clamp(_occlusionAlpha, .1f, 1f);
+
         /// <summary>표지 시트의 고정 열 순서로 월드 좌표를 조회한다.</summary>
         public Vector2 Position(int index) => index switch
         {
@@ -18,20 +24,19 @@ namespace Ashbound.Unity
             _ => throw new System.ArgumentOutOfRangeException(nameof(index))
         };
 
-        /// <summary>발 반경에 여유를 두고 기존 돌담·상자 및 다른 표지와 겹치는 위치를 거른다.</summary>
-        public bool IsValid()
+        /// <summary>편집기에서 보여 줄 배치 오류다. 빈 문자열은 모든 입구가 연결된 상태다.</summary>
+        public string ValidationError()
         {
-            for (int i = 0; i < 5; i++)
+            var points = new (float x, float y)[5];
+            for (int i = 0; i < points.Length; i++)
             {
                 Vector2 p = Position(i);
-                if (!(Mathf.Abs(p.x) <= 7.5f && Mathf.Abs(p.y) <= 3.5f)) return false;
-                if (new Rect(1.6f, -.9f, 2.8f, 1.8f).Contains(p) ||
-                    new Rect(-5.4f, .35f, 1.8f, 2.8f).Contains(p) ||
-                    new Rect(-4.4f, 1.35f, 1.8f, 1.8f).Contains(p)) return false;
-                for (int j = 0; j < i; j++)
-                    if ((Position(j) - p).sqrMagnitude < 1f) return false;
+                points[i] = (p.x, p.y);
             }
-            return true;
+            return Domain.VillageRoutes.Validate(points);
         }
+
+        /// <summary>장애물과 다섯 입구의 경로를 확인한다. 배치가 변경됐을 때만 호출한다.</summary>
+        public bool IsValid() => ValidationError().Length == 0;
     }
 }

@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9d300588920249ffa51ccbb5fbab6b56, type: 3}
   m_Name: VillageSettings
   m_EditorClassIdentifier:
+  _occlusionAlpha: 0.35
   _market: {x: -6, y: -2}
   _warehouse: {x: 5, y: 2}
   _dock: {x: 6, y: -3}

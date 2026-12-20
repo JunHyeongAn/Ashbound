@@ -99,6 +99,19 @@ for _ in range(40000):
     x, y = rng.randrange(1344), rng.randrange(768)
     if x < 513 or x >= 831 or y < 295 or y >= 473:
         tuft(x, y, rng.choice([(ink, shade, moss), (shade, moss, leaf)]))
+# 동쪽 돌담 밖의 강줄기. 부두가 닿는 남동쪽에는 수면을 더 가까이 둔다.
+for y in range(768):
+    bank = 800 + (10 if y < 396 else 0) + rng.randrange(3)
+    d.line((bank,y,bank+54,y),"#244654")
+    d.line((bank+4,y,bank+49,y),"#295c68")
+    if y%3==0:
+        for _ in range(4):
+            a=bank+rng.randrange(46)
+            d.line((a,y,a+rng.randrange(2,8),y),rng.choice(["#347777","#234154","#529593"]))
+    if y%6==0:
+        tuft(bank+54,y,(shade,moss,leaf))
+    if y%9==0 and y<396:
+        tuft(bank,y,(shade,moss,leaf))
 outer.save(ART/"Yard.png")
 
 # 기호별 색은 모든 방향과 보행 프레임에서 공유한다. 빈 칸은 완전 투명이다.

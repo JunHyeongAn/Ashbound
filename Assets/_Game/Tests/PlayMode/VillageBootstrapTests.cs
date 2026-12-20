@@ -73,6 +73,18 @@ namespace Ashbound.Tests.PlayMode
                     var sign = roots[0].transform.Find(label);
                     Assert.That(sign, Is.Not.Null, label);
                     Assert.That(sign.GetComponent<SpriteRenderer>().sprite, Is.Not.Null);
+                    var facade = sign.Find(label + " 외관");
+                    Assert.That(facade, Is.Not.Null, label);
+                    Assert.That(facade.GetComponent<SpriteRenderer>().sprite, Is.Not.Null);
+                    var wall = facade.GetComponent<BoxCollider2D>();
+                    if (label == "부두")
+                        Assert.That(wall, Is.Null);
+                    else
+                    {
+                        Assert.That(wall, Is.Not.Null);
+                        Assert.That(wall.OverlapPoint(wall.bounds.center), Is.True);
+                        Assert.That(wall.OverlapPoint(sign.position), Is.False);
+                    }
                     foreach (var hit in Physics2D.OverlapCircleAll(sign.position, .32f * unit))
                         Assert.That(hit.gameObject, Is.SameAs(players[0].gameObject), label);
                 }

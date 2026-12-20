@@ -16,7 +16,7 @@ namespace Ashbound.Editor
         private void OnGUI()
         {
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
-            EditorGUILayout.HelpBox("카메라와 속도는 Play 중에도 즉시 변경됩니다. 마을은 적용 후 반영됩니다. Ctrl+Z로 취소할 수 있습니다.", MessageType.Info);
+            EditorGUILayout.HelpBox("카메라와 속도는 Play 중에도 즉시 변경됩니다. 건물은 다음 Play부터 반영됩니다. Ctrl+Z로 취소할 수 있습니다.", MessageType.Info);
             DrawSettings<WorldScaleSettings>("마을 전체 · 다음 Play부터 적용", "_scalePercent", "에셋 크기 (%)", 75);
             DrawSettings<CameraSettings>("카메라 · 높을수록 멀리", "_viewPercent", "시야 (%)", 121);
             DrawSettings<MovementSettings>("플레이어", "_speed", "이동 속도 (칸/초)", 4);
@@ -94,9 +94,67 @@ namespace Ashbound.Editor
             if (_draft) DestroyImmediate(_draft);
         }
 
+        // 화면의 아래쪽이 마을 남쪽이다. 입구를 선택한 뒤 드래그해 1/4칸 단위로 이동한다.
+        private int _drag = -1;
+        private static readonly string[] Fields = { "_market", "_warehouse", "_dock", "_gate", "_home" };
+        private static readonly string[] Names = { "시장", "창고", "부두", "성문", "집" };
+
+        private void DrawMap(VillageSettings layout)
+        {
+            var area = GUILayoutUtility.GetAspectRect(2f);
+            EditorGUI.DrawRect(area, new Color(.13f, .19f, .18f));
+            float unit = area.width / 16;
+            Vector2 Point(Vector2 p) => area.center + new Vector2(p.x, -p.y) * unit;
+            Rect Zone(float x, float y, float w, float h) =>
+                new Rect(Point(new Vector2(x,y)), new Vector2(w,h)*unit);
+            var obstacle = new Color(.53f,.33f,.16f);
+            EditorGUI.DrawRect(Zone(2,.5f,2,1), obstacle);
+            EditorGUI.DrawRect(Zone(-5,2.75f,2,1), obstacle);
+            EditorGUI.DrawRect(Zone(-5,1.75f,1,1), obstacle);
+            EditorGUI.DrawRect(Zone(-.25f,.25f,.5f,.5f), Color.white);
+            Event e = Event.current;
+            int control = GUIUtility.GetControlID(FocusType.Passive);
+            for (int i = 0; i < Fields.Length; i++)
+            {
+                Vector2 p = layout.Position(i);
+                float half = Domain.VillageRoutes.HalfWidth(i);
+                if (half > 0)
+                    EditorGUI.DrawRect(Zone(p.x-half, p.y+Domain.VillageRoutes.Front+Domain.VillageRoutes.Depth,
+                        2*half, Domain.VillageRoutes.Depth), new Color(.17f,.42f,.45f));
+                var handle = new Rect(Point(p) - new Vector2(16,9), new Vector2(32,18));
+                GUI.Box(handle, Names[i]);
+                if (e.type == EventType.MouseDown && e.button == 0 && handle.Contains(e.mousePosition))
+                {
+                    _drag = i;
+                    GUIUtility.hotControl = control;
+                    e.Use();
+                }
+            }
+            if (GUIUtility.hotControl != control || _drag < 0) return;
+            if (e.type == EventType.MouseDrag)
+            {
+                Vector2 delta = (e.mousePosition - area.center) / unit;
+                using (var data = new SerializedObject(layout))
+                {
+                    data.FindProperty(Fields[_drag]).vector2Value = new Vector2(
+                        Mathf.Clamp(Mathf.Round(delta.x*4)/4, -7.5f, 7.5f),
+                        Mathf.Clamp(Mathf.Round(-delta.y*4)/4, -3.5f, 3.5f));
+                    data.ApplyModifiedPropertiesWithoutUndo();
+                }
+                e.Use();
+                Repaint();
+            }
+            if (e.type == EventType.MouseUp)
+            {
+                GUIUtility.hotControl = 0;
+                _drag = -1;
+                e.Use();
+            }
+        }
+
         private void DrawVillage()
         {
-            EditorGUILayout.LabelField("마을 표지 · 중심 기준 좌표", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("마을 배치 · 입구 기준 좌표", EditorStyles.boldLabel);
             var layout = AssetDatabase.LoadAssetAtPath<VillageSettings>(Folder + "VillageSettings.asset");
             if (!layout)
             {
@@ -121,11 +179,13 @@ namespace Ashbound.Editor
                 Position("_dock", "부두");
                 Position("_gate", "성문");
                 Position("_home", "귀가");
+                EditorGUILayout.PropertyField(data.FindProperty("_occlusionAlpha"), new GUIContent("가림 불투명도"));
                 data.ApplyModifiedPropertiesWithoutUndo();
             }
-            bool valid = _draft.IsValid();
-            if (!valid)
-                EditorGUILayout.HelpBox("X ±7.5, Y ±3.5 범위에서 상자를 피하고 표지 간격을 한 칸 이상 두세요.", MessageType.Warning);
+            DrawMap(_draft);
+            string reason = _draft.ValidationError();
+            bool valid = reason.Length == 0;
+            if (!valid) EditorGUILayout.HelpBox(reason, MessageType.Warning);
             using (new EditorGUI.DisabledScope(!valid))
             {
                 if (GUILayout.Button("마을 배치 적용 및 저장"))
