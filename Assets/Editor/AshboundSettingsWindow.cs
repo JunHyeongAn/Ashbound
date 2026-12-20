@@ -19,6 +19,7 @@ namespace Ashbound.Editor
             EditorGUILayout.HelpBox("카메라와 속도는 Play 중에도 즉시 변경됩니다. 건물은 다음 Play부터 반영됩니다. Ctrl+Z로 취소할 수 있습니다.", MessageType.Info);
             DrawSettings<WorldScaleSettings>("마을 전체 · 다음 Play부터 적용", "_scalePercent", "에셋 크기 (%)", 75);
             DrawSettings<CameraSettings>("카메라 · 높을수록 멀리", "_viewPercent", "시야 (%)", 121);
+            DrawSettings<MovementSettings>("여행자 · 다음 Play부터 적용", "_playerPercent", "캐릭터 크기 (%)", 70);
             DrawSettings<MovementSettings>("플레이어", "_speed", "이동 속도 (칸/초)", 4);
             DrawDaylight();
             DrawVillage();

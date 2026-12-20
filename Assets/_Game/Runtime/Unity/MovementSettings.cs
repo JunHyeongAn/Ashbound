@@ -8,7 +8,13 @@ namespace Ashbound.Unity
         [SerializeField, Range(1f, 12f), Tooltip("초당 이동 칸 수")]
         private float _speed = 4f;
 
-        /// <summary>물리 프레임에 읽는 초당 월드 단위 속도다.</summary>
+        [SerializeField, Range(50, 100), Tooltip("마을 배율과 독립적인 여행자 크기. 다음 Play에 반영")]
+        private int _playerPercent = 70;
+
+        /// <summary>플레이어 그림과 발 반경에만 적용한다. 한 칸 거리와 속도는 유지한다.</summary>
+        public float PlayerScale => Mathf.Clamp(_playerPercent, 50, 100) / 100f;
+
+        /// <summary>물리 프레임에 읽는 초당 칸 수다.</summary>
         public float Speed => Mathf.Clamp(_speed, 1f, 12f);
     }
 }

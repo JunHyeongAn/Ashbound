@@ -13,7 +13,7 @@ namespace Ashbound.Unity
         private float _distance;
 
         /// <summary>위에서부터 정면·오른쪽·뒷면, 왼쪽부터 정지·왼발·오른발 순이다.</summary>
-        public void Initialize(Texture2D sheet, Rigidbody2D body)
+        public void Initialize(Texture2D sheet, Rigidbody2D body, float size)
         {
             _body = body;
             _last = body.position;
@@ -25,7 +25,7 @@ namespace Ashbound.Unity
                 // 원화는 좌상단, Unity의 텍스처 좌표는 좌하단에서 시작한다.
                 var rect = new Rect(column * 24, (2 - row) * 32, 24, 32);
                 _frames[row, column] = Sprite.Create(sheet, rect, new Vector2(.5f, 3f/32f),
-                    16, 0, SpriteMeshType.FullRect);
+                    16f / size, 0, SpriteMeshType.FullRect);
             }
             _view.sprite = _frames[0, 0];
         }

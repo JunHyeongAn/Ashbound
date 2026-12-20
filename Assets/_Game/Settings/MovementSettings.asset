@@ -13,3 +13,4 @@ MonoBehaviour:
   m_Name: MovementSettings
   m_EditorClassIdentifier:
   _speed: 4
+  _playerPercent: 70

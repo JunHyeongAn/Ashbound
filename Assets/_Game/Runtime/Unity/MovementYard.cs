@@ -36,6 +36,8 @@ namespace Ashbound.Unity
         [SerializeField, Tooltip("바닥과 독립된 16×16 나무 상자")]
         private Texture2D _crateTexture;
         private Sprite _crate;
+        /// <summary>현재 씬에서 생성한 여행자의 상대 크기다.</summary>
+        public float PlayerScale { get; private set; }
         private Sprite _ground;
 
         private Camera _camera;
@@ -79,9 +81,11 @@ namespace Ashbound.Unity
             var player = Child("Player");
             var body = player.AddComponent<Rigidbody2D>();
             var feet = player.AddComponent<CircleCollider2D>();
-            feet.radius = .32f;
+            // 루트 스케일은 그대로 두어 속도와 표지까지의 거리가 바뀌지 않게 한다.
+            PlayerScale = _movementSettings.PlayerScale;
+            feet.radius = .32f * PlayerScale;
             player.AddComponent<PlayerMotor>().Initialize(_movementSettings);
-            player.AddComponent<TravelerView>().Initialize(_traveler, body);
+            player.AddComponent<TravelerView>().Initialize(_traveler, body, PlayerScale);
         }
 
         private GameObject Child(string label)
