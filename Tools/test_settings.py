@@ -13,7 +13,7 @@ def guid(path):
 class SettingsTests(unittest.TestCase):
     def test_settings_links(self):
         scene = (GAME/'Scenes/Village.unity').read_text()
-        for name in ('CameraSettings', 'MovementSettings', 'VillageSettings'):
+        for name in ('CameraSettings', 'WorldScaleSettings', 'MovementSettings', 'VillageSettings'):
             asset = GAME/f'Settings/{name}.asset'
             self.assertIn(guid(GAME/f'Runtime/Unity/{name}.cs'), asset.read_text())
             self.assertIn(guid(asset), scene)
@@ -22,8 +22,9 @@ class SettingsTests(unittest.TestCase):
         for percent in (100, 110, 121, 150):
             for aspect in (4/3, 16/9, 21/9):
                 height = 180 * percent / 100 * max(1, (16/9)/aspect)
-                self.assertLessEqual(height, 384)
-                self.assertLessEqual(height*aspect, 672)
+                for scale in (.50, .75, 1.0):
+                    self.assertLessEqual(height, 768 * scale)
+                    self.assertLessEqual(height*aspect, 1344 * scale)
 
     def test_walkable_routes(self):
         """플레이어 반경을 고려한 1/8칸 격자로 생성 위치와 각 표지의 연결을 검사한다."""

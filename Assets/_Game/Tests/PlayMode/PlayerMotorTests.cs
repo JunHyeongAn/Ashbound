@@ -34,21 +34,23 @@ namespace Ashbound.Tests.PlayMode
             bool wasEnabled = action.enabled;
             try
             {
+                // 75% 크기에서도 4칸/초를 유지해야 한다. 벽과 반경도 같은 배율로 배치한다.
+                actor.transform.localScale = new Vector3(.75f, .75f, 1);
                 actor.transform.position = new Vector3(100, 100);
-                wall.transform.position = new Vector3(102, 100);
-                wall.AddComponent<BoxCollider2D>().size = new Vector2(.2f, 4f);
+                wall.transform.position = new Vector3(101.5f, 100);
+                wall.AddComponent<BoxCollider2D>().size = new Vector2(.15f, 3f);
                 var body = actor.AddComponent<Rigidbody2D>();
                 actor.AddComponent<CircleCollider2D>().radius = .32f;
                 actor.AddComponent<PlayerMotor>().Initialize(4);
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.D));
                 yield return null;
                 for (int i = 0; i < 35; i++) yield return new WaitForFixedUpdate();
-                Assert.That(body.position.x, Is.InRange(101.45f, 101.65f));
+                Assert.That(body.position.x, Is.InRange(101.1f, 101.25f));
 
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.A));
                 yield return null;
                 for (int i = 0; i < 6; i++) yield return new WaitForFixedUpdate();
-                Assert.That(body.position.x, Is.LessThan(101.4f));
+                Assert.That(body.position.x, Is.LessThan(101.05f));
 
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState());
                 yield return null;

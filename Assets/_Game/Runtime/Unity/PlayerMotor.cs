@@ -45,7 +45,11 @@ namespace Ashbound.Unity
         private void FixedUpdate()
         {
             if (_body != null)
-                _body.linearVelocity = CalculateVelocity(_intent, _settings ? _settings.Speed : _speed);
+            {
+                // 속도 설정은 칸/초, Rigidbody2D는 월드 단위/초를 사용한다.
+                float tilesPerSecond = _settings ? _settings.Speed : _speed;
+                _body.linearVelocity = CalculateVelocity(_intent, tilesPerSecond * transform.lossyScale.x);
+            }
         }
 
         private void OnDisable()

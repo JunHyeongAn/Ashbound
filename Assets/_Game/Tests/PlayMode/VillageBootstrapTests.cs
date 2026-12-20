@@ -48,6 +48,13 @@ namespace Ashbound.Tests.PlayMode
                     FindObjectsInactive.Include, FindObjectsSortMode.None);
                 Assert.That(players.Length, Is.EqualTo(1));
                 Assert.That(players[0].GetComponent<SpriteRenderer>().sprite, Is.Not.Null);
+                // 크기를 줄여도 스프라이트 한 칸과 발 충돌체의 비율은 일정하다.
+                float unit = roots[0].transform.lossyScale.x;
+                Assert.That(unit, Is.InRange(.5f, 1f));
+                Assert.That(players[0].GetComponent<CircleCollider2D>().bounds.extents.x,
+                    Is.EqualTo(.32f * unit).Within(.001f));
+                Assert.That(players[0].GetComponent<SpriteRenderer>().bounds.size.y,
+                    Is.EqualTo(2f * unit).Within(.001f));
                 // 이슈 #5. 화면 비율 전환 후에도 16:9 기준 배율에서 보정해야 한다.
                 var camera = Camera.main;
                 Assert.That(camera, Is.Not.Null);
@@ -66,7 +73,7 @@ namespace Ashbound.Tests.PlayMode
                     var sign = roots[0].transform.Find(label);
                     Assert.That(sign, Is.Not.Null, label);
                     Assert.That(sign.GetComponent<SpriteRenderer>().sprite, Is.Not.Null);
-                    foreach (var hit in Physics2D.OverlapCircleAll(sign.position, .32f))
+                    foreach (var hit in Physics2D.OverlapCircleAll(sign.position, .32f * unit))
                         Assert.That(hit.gameObject, Is.SameAs(players[0].gameObject), label);
                 }
                 previous = hosts[0];

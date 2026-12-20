@@ -5,7 +5,7 @@ namespace Ashbound.Unity
     /// <summary>AB-006 타일맵 도입 전까지 사용하는 이동 검증 공간. 모든 자식은 씬과 함께 제거된다.</summary>
     public sealed class MovementYard : MonoBehaviour
     {
-        [SerializeField, Tooltip("직접 그린 672×384 훈련장 원화")]
+        [SerializeField, Tooltip("직접 그린 1344×768 훈련장 원화")]
         private Texture2D _yard;
         [SerializeField, Tooltip("24×32 픽셀 9칸 여행자 시트")]
         private Texture2D _traveler;
@@ -16,6 +16,22 @@ namespace Ashbound.Unity
 
         /// <summary>현재 씬에 연결된 설정으로 계산한 16:9 기준 크기다.</summary>
         public float ReferenceSize => _cameraSettings.SizeFor(16f / 9f);
+
+        [SerializeField, Tooltip("캐릭터·소품·지형·충돌체가 공유하는 크기")]
+        private WorldScaleSettings _worldScale;
+
+        // 물리 오브젝트를 생성하기 전에 한 번만 적용한다. Play 도중 배율을
+        // 바꿔도 이동 중인 Rigidbody2D가 벽 안으로 순간이동하지 않는다.
+        private void Awake()
+        {
+            if (!_worldScale)
+            {
+                Debug.LogError("[AB-005] WorldScaleSettings 연결을 확인하세요.", this);
+                return;
+            }
+            float scale = _worldScale.UnitsPerTile;
+            transform.localScale = new Vector3(scale, scale, 1f);
+        }
 
         private Sprite _ground;
 
@@ -29,7 +45,7 @@ namespace Ashbound.Unity
 
         private void Start()
         {
-            if (!_cameraSettings || !_movementSettings || !_yard || !_traveler || _yard.width != 672 || _yard.height != 384 ||
+            if (!_cameraSettings || !_movementSettings || !_yard || !_traveler || _yard.width != 1344 || _yard.height != 768 ||
                 _traveler.width != 72 || _traveler.height != 96)
             {
                 Debug.LogError("[AB-004] MovementYard 설정 및 원화 연결과 해상도를 확인하세요.", this);

@@ -39,7 +39,8 @@ namespace Ashbound.Unity
             {
                 _row = Mathf.Abs(delta.x) > Mathf.Abs(delta.y) ? 1 : delta.y > 0 ? 2 : 0;
                 _view.flipX = _row == 1 && delta.x < 0;
-                _distance = (_distance + delta.magnitude) % 1.6f;
+                // 보행 프레임은 화면 배율과 무관하게 같은 칸 간격으로 전환한다.
+                _distance = (_distance + delta.magnitude / transform.lossyScale.x) % 1.6f;
             }
             // 렌더 프레임 사이에 물리 갱신이 없을 수 있으므로 속도로 정지를 판정한다.
             int phase = _body.linearVelocity.sqrMagnitude < .001f ? 0 : (int)(_distance / .4f);
