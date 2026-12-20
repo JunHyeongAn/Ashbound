@@ -21,11 +21,67 @@ namespace Ashbound.Editor
             DrawSettings<CameraSettings>("카메라 · 높을수록 멀리", "_viewPercent", "시야 (%)", 121);
             DrawSettings<MovementSettings>("여행자 · 다음 Play부터 적용", "_playerPercent", "캐릭터 크기 (%)", 70);
             DrawSettings<MovementSettings>("플레이어", "_speed", "이동 속도 (칸/초)", 4);
+            DrawWorld();
             DrawInteraction();
             DrawDialogue();
             DrawDaylight();
             DrawVillage();
             EditorGUILayout.EndScrollView();
+        }
+
+        private bool _worldOpen;
+
+        private void DrawWorld()
+        {
+            _worldOpen = EditorGUILayout.Foldout(_worldOpen, "세계 · 배급 · 주민 일정", true);
+            if (!_worldOpen) return;
+            var settings = AssetDatabase.LoadAssetAtPath<WorldSettings>(Folder + "WorldSettings.asset");
+            if (!settings)
+            {
+                EditorGUILayout.HelpBox("WorldSettings.asset을 확인하세요.", MessageType.Error);
+                return;
+            }
+            EditorGUILayout.HelpBox("새 회차부터 적용됩니다. 수면 시간과 조명 일출은 별도입니다.", MessageType.Info);
+            using (var data = new SerializedObject(settings))
+            {
+                void Number(string field, string label) =>
+                    EditorGUILayout.PropertyField(data.FindProperty(field), new GUIContent(label));
+                Number("_coins", "소지금 (닢)");
+                Number("_stock", "첫날 빵 수량");
+                Number("_price", "첫날 단가");
+                Number("_shareStock", "공개 배급 수량");
+                Number("_sharePrice", "공개 배급 단가");
+                Number("_shipStock", "공식 운송 수량");
+                Number("_shipPrice", "공식 운송 단가");
+                Number("_deadline", "선택 마감 (시)");
+                Number("_dawn", "기상 및 결과 적용 (시)");
+                Number("_work", "주민 출근 (시)");
+                Number("_inn", "여관 방문 (시)");
+                Number("_home", "귀가 (시)");
+                Number("_trust", "신뢰 증가량");
+                data.ApplyModifiedProperties();
+            }
+            if (GUILayout.Button("세계 기본값 복원"))
+            {
+                var defaults = CreateInstance<WorldSettings>();
+                Undo.RecordObject(settings, "세계 설정 복원");
+                EditorUtility.CopySerializedManagedFieldsOnly(defaults, settings);
+                EditorUtility.SetDirty(settings);
+                DestroyImmediate(defaults);
+            }
+            try
+            {
+                settings.Snapshot();
+                if (GUILayout.Button("세계 설정 저장")) AssetDatabase.SaveAssetIfDirty(settings);
+            }
+            catch (System.ArgumentException error) { EditorGUILayout.HelpBox(error.Message, MessageType.Error); }
+            if (!EditorApplication.isPlaying) return;
+            var host = Object.FindFirstObjectByType<SessionHost>();
+            if (!host || host.Session == null) return;
+            var w = host.Session.World;
+            EditorGUILayout.HelpBox($"현재 {w.Route} · 익일 적용 {w.Applied} · 빵 {w.Stock}개 / {w.Price}닢\n" +
+                $"제빵사 {w.Location(w.Baker)} 신뢰 {w.Baker.Trust} · 경비 {w.Location(w.Guard)}\n" +
+                $"뱃사공 {w.Location(w.Boatman)} 신뢰 {w.Boatman.Trust}", MessageType.Info);
         }
 
         private bool _dialogueOpen;
