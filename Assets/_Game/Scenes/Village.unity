@@ -367,6 +367,7 @@ GameObject:
   - component: {fileID: 719394807}
   - component: {fileID: 719394808}
   - component: {fileID: 719394809}
+  - component: {fileID: 719394810}
   m_Layer: 0
   m_Name: VillageBootstrap
   m_TagString: Untagged
@@ -486,6 +487,19 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   _rules: {fileID: 11400000, guid: 116538677ec649d080c892f60bde6f4b, type: 2}
   _residents: {fileID: 2800000, guid: b164d4f823ad48fa856a49eccbdeb392, type: 3}
+--- !u!114 &719394810
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 719394800}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fcc7f3226f76460db30e80a638133ebc, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  _saveSettings: {fileID: 11400000, guid: 51d72f682f2b4888a8605f18b27ae3e2, type: 2}
 --- !u!4 &719394802
 Transform:
   m_ObjectHideFlags: 0

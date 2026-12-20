@@ -105,6 +105,8 @@ namespace Ashbound.Domain
         public bool Shipment => Applied && Route == GrainRoute.Ship;
         public int Coins { get; private set; }
         public int Bread { get; private set; }
+        /// <summary>첫 재입고 전까지 산 수량이다. 복원 시 적용 단가를 구별한다.</summary>
+        public int BoughtBeforeDawn { get; private set; }
         public int Stock { get; private set; }
         public int Price { get; private set; }
 
@@ -174,6 +176,7 @@ namespace Ashbound.Domain
         public bool BuyBread()
         {
             if (Stock <= 0 || Coins < Price) return false;
+            if (!Applied) BoughtBeforeDawn++;
             Stock--; Coins -= Price; Bread++;
             return true;
         }
@@ -182,8 +185,9 @@ namespace Ashbound.Domain
         public void Sleep()
         {
             int hourMinute = Rules.Dawn % 1440;
-            double remaining = hourMinute - Clock.MinuteOfDay;
-            Clock.Advance(remaining > 0 ? remaining : remaining + 1440);
+            int now = Clock.AbsoluteMinute;
+            int next = now - now % 1440 + hourMinute;
+            Clock.AdvanceUntil(checked(next > now ? next : next + 1440));
         }
     }
 }

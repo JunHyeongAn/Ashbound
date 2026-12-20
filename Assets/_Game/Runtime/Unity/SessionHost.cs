@@ -12,6 +12,10 @@ namespace Ashbound.Unity
         /// <summary>Awake 이후에 사용한다. 다른 컴포넌트에서는 Start 이후에 참조한다.</summary>
         public GameSession Session { get; private set; }
 
+        /// <summary>역직렬화와 무결성 검사가 끝난 별도 회차만 설치한다.</summary>
+        internal void Replace(GameSession candidate) =>
+            Session = candidate ?? throw new System.ArgumentNullException(nameof(candidate));
+
         private void Awake()
         {
             // OnEnable에서 생성하면 일시적으로 비활성화할 때 진행 상황이 초기화된다.

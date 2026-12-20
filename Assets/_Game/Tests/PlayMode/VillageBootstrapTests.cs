@@ -98,6 +98,49 @@ namespace Ashbound.Tests.PlayMode
             }
         }
 
+        /// <summary>가상 키보드로 별도 폴더에 저장하고 새 세션과 마을 표시까지 확인한다.</summary>
+        [UnityTest, Category("AB-023")]
+        public IEnumerator Share_SaveAndReload_RestoresMarketAndGate()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneUtility.GetBuildIndexByScenePath(Path));
+            yield return null;
+            var host = Object.FindFirstObjectByType<SessionHost>();
+            var saves = host.GetComponent<VillageSave>();
+            var folder = System.IO.Path.Combine(UnityEngine.Application.temporaryCachePath,
+                "AshboundTest-" + System.Guid.NewGuid().ToString("N"));
+            saves.BindSlots(folder);
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                var original = host.Session;
+                Assert.IsTrue(original.World.Choose("warehouse", Ashbound.Domain.GrainRoute.Share));
+                original.World.Sleep();
+                Assert.IsTrue(original.World.BuyBread());
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(saves.Settings.Save));
+                yield return null;
+                yield return null;
+                Assert.IsTrue(System.IO.File.Exists(System.IO.Path.Combine(folder, "slot-01.json")));
+                Assert.IsTrue(original.World.BuyBread());
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(saves.Settings.Manual));
+                yield return null;
+                yield return null;
+                Assert.AreNotSame(original, host.Session);
+                Assert.AreEqual(8, host.Session.World.Coins);
+                Assert.AreEqual(1, host.Session.World.Bread);
+                Assert.IsTrue(host.transform.Find("통행 금지").GetComponent<SpriteRenderer>().enabled);
+                int loaves = 0;
+                foreach (var view in host.GetComponentsInChildren<SpriteRenderer>())
+                    if (view.name == "빵" && view.enabled) loaves++;
+                Assert.AreEqual(3, loaves);
+            }
+            finally
+            {
+                saves.enabled = false;
+                InputSystem.RemoveDevice(keyboard);
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
         /// <summary>시간 미리보기는 회차 시각을 고정하고 야간 직사 그림자를 숨긴다.</summary>
         [UnityTest, Category("AB-010")]
         public IEnumerator Daylight_Preview_StopsClockAndHidesNightShadows()
@@ -135,6 +178,8 @@ namespace Ashbound.Tests.PlayMode
             var sign = interaction.GetComponent<VillageSigns>().Post(0);
             var body = interaction.GetComponentInChildren<PlayerMotor>().GetComponent<Rigidbody2D>();
             float unit = interaction.transform.lossyScale.x;
+            // 테스트에서 실제 자동 저장 슬롯에 기록하지 않는다.
+            Object.FindFirstObjectByType<VillageSave>().enabled = false;
             var keyboard = InputSystem.AddDevice<Keyboard>();
             var obstacle = new GameObject("AB-007 선분 차단");
             int count = 0;
@@ -186,6 +231,8 @@ namespace Ashbound.Tests.PlayMode
             bool attackBefore = attack.enabled;
             int attacks = 0;
             void CountAttack(InputAction.CallbackContext context) => attacks++;
+            // 테스트에서 실제 자동 저장 슬롯에 기록하지 않는다.
+            Object.FindFirstObjectByType<VillageSave>().enabled = false;
             var keyboard = InputSystem.AddDevice<Keyboard>();
             try
             {

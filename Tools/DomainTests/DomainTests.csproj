@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework><IsTestProject>true</IsTestProject></PropertyGroup>
+<ItemGroup>
+<Compile Include="../../Assets/_Game/Runtime/Domain/*.cs"/>
+<Compile Include="../../Assets/_Game/Runtime/Application/*.cs"/>
+<Compile Include="../../Assets/_Game/Tests/EditMode/*.cs"/>
+<PackageReference Include="NUnit" Version="3.14.0"/>
+<PackageReference Include="NUnit3TestAdapter" Version="4.6.0"/>
+<PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1"/>
+</ItemGroup></Project>

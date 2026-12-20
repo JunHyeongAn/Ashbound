@@ -21,12 +21,49 @@ namespace Ashbound.Editor
             DrawSettings<CameraSettings>("카메라 · 높을수록 멀리", "_viewPercent", "시야 (%)", 121);
             DrawSettings<MovementSettings>("여행자 · 다음 Play부터 적용", "_playerPercent", "캐릭터 크기 (%)", 70);
             DrawSettings<MovementSettings>("플레이어", "_speed", "이동 속도 (칸/초)", 4);
+            DrawSaves();
             DrawWorld();
             DrawInteraction();
             DrawDialogue();
             DrawDaylight();
             DrawVillage();
             EditorGUILayout.EndScrollView();
+        }
+
+        private bool _saveOpen;
+
+        private void DrawSaves()
+        {
+            _saveOpen = EditorGUILayout.Foldout(_saveOpen, "저장 · 기능 키", true);
+            if (!_saveOpen) return;
+            var settings = AssetDatabase.LoadAssetAtPath<SaveSettings>(Folder + "SaveSettings.asset");
+            if (!settings)
+            {
+                EditorGUILayout.HelpBox("SaveSettings.asset을 확인하세요.", MessageType.Error);
+                return;
+            }
+            using (var data = new SerializedObject(settings))
+            {
+                void Field(string field, string text) =>
+                    EditorGUILayout.PropertyField(data.FindProperty(field), new GUIContent(text));
+                Field("_auto", "대화 종료 시 자동 저장");
+                Field("_hud", "저장 안내와 소지품");
+                Field("_save", "수동 저장 F키 번호");
+                Field("_manual", "수동 불러오기 F키");
+                Field("_latest", "자동 불러오기 F키");
+                data.ApplyModifiedProperties();
+            }
+            if (GUILayout.Button("저장 설정 기본값 복원"))
+            {
+                var initial = CreateInstance<SaveSettings>();
+                Undo.RecordObject(settings, "저장 설정 복원");
+                EditorUtility.CopySerializedManagedFieldsOnly(initial, settings);
+                EditorUtility.SetDirty(settings);
+                DestroyImmediate(initial);
+            }
+            if (!settings.Valid) EditorGUILayout.HelpBox("키 번호가 중복됩니다.", MessageType.Warning);
+            else if (GUILayout.Button("저장 설정 적용")) AssetDatabase.SaveAssetIfDirty(settings);
+            EditorGUILayout.SelectableLabel(UnityEngine.Application.persistentDataPath + "/Ashbound");
         }
 
         private bool _worldOpen;

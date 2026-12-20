@@ -30,6 +30,14 @@ namespace Ashbound.Domain
             return true;
         }
 
+        /// <summary>수면은 소수 분을 버리고 지정한 정각에 도착한다. 예약은 평소처럼 실행한다.</summary>
+        internal void AdvanceUntil(int target)
+        {
+            if (_advancing || target <= AbsoluteMinute) throw new InvalidOperationException();
+            _elapsed = 0;
+            Advance(target - AbsoluteMinute);
+        }
+
         /// <summary>게임 분만큼 진행한다. 0은 정지이며 역행·재진입·비정상 값은 거부한다.</summary>
         public void Advance(double minutes)
         {

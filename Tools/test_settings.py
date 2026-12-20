@@ -13,7 +13,7 @@ def guid(path):
 class SettingsTests(unittest.TestCase):
     def test_settings_links(self):
         scene = (GAME/'Scenes/Village.unity').read_text()
-        for name in ('WorldSettings', 'DialogueSettings', 'InteractionSettings', 'DaylightSettings', 'CameraSettings', 'WorldScaleSettings', 'MovementSettings', 'VillageSettings'):
+        for name in ('SaveSettings', 'WorldSettings', 'DialogueSettings', 'InteractionSettings', 'DaylightSettings', 'CameraSettings', 'WorldScaleSettings', 'MovementSettings', 'VillageSettings'):
             asset = GAME/f'Settings/{name}.asset'
             self.assertIn(guid(GAME/f'Runtime/Unity/{name}.cs'), asset.read_text())
             self.assertIn(guid(asset), scene)

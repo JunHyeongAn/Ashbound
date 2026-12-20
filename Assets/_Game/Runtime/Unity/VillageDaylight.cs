@@ -13,7 +13,8 @@ namespace Ashbound.Unity
         [SerializeField, Tooltip("지면 투영용 셰이더")] private Shader _shadowShader;
 
         private VillageDialogue _dialogue;
-        private WorldClock _clock;
+        private SessionHost _host;
+        private WorldClock _clock => _host.Session.Clock;
         private VillageSigns _buildings;
         private Transform _player;
         private Material _material;
@@ -33,7 +34,7 @@ namespace Ashbound.Unity
         private void Start()
         {
             _dialogue = GetComponent<VillageDialogue>();
-            _clock = GetComponent<SessionHost>().Session.Clock;
+            _host = GetComponent<SessionHost>();
             if (!_daylight || !_shadowShader)
             {
                 Debug.LogError("[AB-010] 시간 설정과 그림자 셰이더 연결을 확인하세요.", this);
