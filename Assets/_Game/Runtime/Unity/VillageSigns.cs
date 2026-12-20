@@ -15,6 +15,9 @@ namespace Ashbound.Unity
         private readonly Transform[] _posts = new Transform[5];
         private readonly Sprite[] _sprites = new Sprite[5];
 
+        /// <summary>표지 시트의 고정 순서로 실제 조사 기준점을 제공한다.</summary>
+        public Transform Post(int index) => _posts[index];
+
         private void Start()
         {
             if (!_buildings || _buildings.width != 320 || _buildings.height != 64 || !_layout || !_layout.IsValid() || !_signs || _signs.width != 60 || _signs.height != 16)

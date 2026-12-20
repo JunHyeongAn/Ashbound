@@ -21,9 +21,52 @@ namespace Ashbound.Editor
             DrawSettings<CameraSettings>("카메라 · 높을수록 멀리", "_viewPercent", "시야 (%)", 121);
             DrawSettings<MovementSettings>("여행자 · 다음 Play부터 적용", "_playerPercent", "캐릭터 크기 (%)", 70);
             DrawSettings<MovementSettings>("플레이어", "_speed", "이동 속도 (칸/초)", 4);
+            DrawInteraction();
             DrawDaylight();
             DrawVillage();
             EditorGUILayout.EndScrollView();
+        }
+
+        private bool _interactionOpen;
+
+        private void DrawInteraction()
+        {
+            _interactionOpen = EditorGUILayout.Foldout(_interactionOpen, "상호작용 · 입구 조사", true);
+            if (!_interactionOpen) return;
+            var asset = AssetDatabase.LoadAssetAtPath<InteractionSettings>(Folder + "InteractionSettings.asset");
+            if (!asset)
+            {
+                EditorGUILayout.HelpBox("InteractionSettings.asset을 확인하세요.", MessageType.Error);
+                return;
+            }
+            using (var data = new SerializedObject(asset))
+            {
+                EditorGUILayout.PropertyField(data.FindProperty("_range"), new GUIContent("거리 (칸)"));
+                EditorGUILayout.PropertyField(data.FindProperty("_seconds"), new GUIContent("표시 시간 (초)"));
+                EditorGUILayout.HelpBox("문구를 비우면 해당 표지는 조사 대상에서 제외됩니다.", MessageType.Info);
+                var notes = data.FindProperty("_notes");
+                if (notes.arraySize == Names.Length)
+                {
+                    for (int i = 0; i < Names.Length; i++)
+                    {
+                        EditorGUILayout.LabelField(Names[i]);
+                        var note = notes.GetArrayElementAtIndex(i);
+                        note.stringValue = EditorGUILayout.TextArea(note.stringValue, EditorStyles.textArea,
+                            GUILayout.MinHeight(38));
+                    }
+                }
+                else EditorGUILayout.HelpBox("문구가 5개여야 합니다. 기본값 복원으로 복구하세요.", MessageType.Error);
+                data.ApplyModifiedProperties();
+            }
+            if (GUILayout.Button("상호작용 기본값 복원"))
+            {
+                var initial = CreateInstance<InteractionSettings>();
+                Undo.RecordObject(asset, "조사 설정 복원");
+                EditorUtility.CopySerializedManagedFieldsOnly(initial, asset);
+                EditorUtility.SetDirty(asset);
+                DestroyImmediate(initial);
+            }
+            if (GUILayout.Button("상호작용 저장")) AssetDatabase.SaveAssetIfDirty(asset);
         }
 
         private bool _lightingOpen = true;

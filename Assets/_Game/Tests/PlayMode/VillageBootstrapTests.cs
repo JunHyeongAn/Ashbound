@@ -4,6 +4,8 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace Ashbound.Tests.PlayMode
 {
@@ -121,6 +123,51 @@ namespace Ashbound.Tests.PlayMode
             Assert.That(shadow.sharedMaterial.shader.isSupported, Is.True);
             Assert.That(shadow.enabled, Is.EqualTo(shadow.sharedMaterial.GetFloat("_Opacity") > 0));
             cycle.PreviewMinute = -1;
+        }
+
+        /// <summary>실제 선분을 막았다가 열고 가상 키보드로 한 번만 조사되는지 확인한다.</summary>
+        [UnityTest, Category("AB-007")]
+        public IEnumerator Village_Interact_BlocksWallThenAcceptsOneHold()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneUtility.GetBuildIndexByScenePath(Path), LoadSceneMode.Single);
+            yield return null;
+            var interaction = Object.FindFirstObjectByType<VillageInteraction>();
+            var sign = interaction.GetComponent<VillageSigns>().Post(0);
+            var body = interaction.GetComponentInChildren<PlayerMotor>().GetComponent<Rigidbody2D>();
+            float unit = interaction.transform.lossyScale.x;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var obstacle = new GameObject("AB-007 선분 차단");
+            int count = 0;
+            string received = null;
+            void Record(string id) { count++; received = id; }
+            interaction.Inspected += Record;
+            try
+            {
+                // 기본 시장 앞의 빈 공간에 발을 놓고 발 반경 바깥쪽에 얇은 벽을 만든다.
+                body.position = (Vector2)sign.position + Vector2.down * (.48f * unit);
+                obstacle.transform.position = sign.position + Vector3.down * (.10f * unit);
+                obstacle.AddComponent<BoxCollider2D>().size = new Vector2(.4f, .04f) * unit;
+                Physics2D.SyncTransforms();
+                yield return null;
+                Assert.That(interaction.CurrentId, Is.Not.EqualTo("market"));
+                obstacle.SetActive(false);
+                yield return null;
+                Assert.That(interaction.CurrentId, Is.EqualTo("market"));
+
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
+                yield return new WaitForSecondsRealtime(InputSystem.settings.defaultHoldTime + .25f);
+                yield return null;
+                Assert.That(received, Is.EqualTo("market"));
+                Assert.That(count, Is.EqualTo(1));
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+            }
+            finally
+            {
+                interaction.Inspected -= Record;
+                InputSystem.RemoveDevice(keyboard);
+                Object.Destroy(obstacle);
+            }
         }
 
         /// <summary>다음 테스트가 마을 오브젝트를 발견하지 않도록 임시 빈 씬으로 교체한다.</summary>

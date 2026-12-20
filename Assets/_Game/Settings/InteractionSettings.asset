@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de9bb6eb8ed64149876654a1f52b255f, type: 3}
+  m_Name: InteractionSettings
+  m_EditorClassIdentifier:
+  _range: 1.5
+  _seconds: 3
+  _notes:
+  - "빵 바구니가 텅 비었다. 가격표에는 어제 값이 지워져 있다."
+  - "문에 붉은 밀랍 봉인이 붙어 있다. 안쪽에서 곡식 냄새가 난다."
+  - "닻줄이 아직 젖어 있다. 누군가 새벽에 배를 댔다."
+  - "경비 교대 표식 아래에 배급 마감 시각이 적혀 있다. 오후 6시."
+  - "문턱에 익숙한 흠집이 있다. 집에 돌아왔다."

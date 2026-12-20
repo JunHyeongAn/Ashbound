@@ -1,0 +1,153 @@
+using System;
+using Ashbound.Domain;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Ashbound.Unity
+{
+    /// <summary>마을 표지를 조사한다. Input System의 Hold 판정과 UI를 대상 선정 규칙에서 분리한다.</summary>
+    [DefaultExecutionOrder(200)]
+    [RequireComponent(typeof(VillageSigns))]
+    public sealed class VillageInteraction : MonoBehaviour
+    {
+        [SerializeField, Tooltip("조사 거리와 지점별 문구")] private InteractionSettings _interaction;
+        private static readonly string[] Ids = { "market", "warehouse", "dock", "gate", "home" };
+        private readonly InteractionFocus _focus = new InteractionFocus();
+        private readonly RaycastHit2D[] _hits = new RaycastHit2D[8];
+        private VillageSigns _signs;
+        private Rigidbody2D _player;
+        private InputAction _action;
+        private string _notice;
+        private float _until;
+        private int _selected = -1;
+        private GUIStyle _style;
+        private Font _font;
+
+        /// <summary>유효한 Hold 완료 시 한 번 발생한다. 구독자는 비활성화 시 해제한다.</summary>
+        public event Action<string> Inspected;
+
+        /// <summary>현재 조사할 수 있는 지점 ID다. 대상이 없으면 null이다.</summary>
+        public string CurrentId => _selected < 0 ? null : Ids[_selected];
+
+        private void Start()
+        {
+            _signs = GetComponent<VillageSigns>();
+            var motor = GetComponentInChildren<PlayerMotor>();
+            if (!_interaction || !motor || !_signs.enabled)
+            {
+                Debug.LogError("[AB-007] 플레이어·표지·조사 설정 연결을 확인하세요.", this);
+                enabled = false;
+                return;
+            }
+            _player = motor.GetComponent<Rigidbody2D>();
+            _action = InputSystem.actions.FindAction("Player/Interact", true);
+            Subscribe();
+        }
+
+        private void OnEnable()
+        {
+            if (_action != null) Subscribe();
+        }
+
+        private void Subscribe()
+        {
+            _action.started += Begin;
+            _action.performed += Finish;
+            _action.canceled += Cancel;
+            _action.Enable();
+        }
+
+        private void OnDisable()
+        {
+            if (_action == null) return;
+            _action.started -= Begin;
+            _action.performed -= Finish;
+            _action.canceled -= Cancel;
+            _focus.Cancel();
+            _selected = -1;
+            _notice = null;
+        }
+
+        private void Begin(InputAction.CallbackContext context)
+        {
+            Scan();
+            _focus.Press();
+            _notice = null;
+        }
+
+        private void Cancel(InputAction.CallbackContext context) => _focus.Cancel();
+
+        private void Finish(InputAction.CallbackContext context)
+        {
+            // 입력 콜백이 Update보다 먼저 실행될 수 있어 완료 시 물리 상태를 다시 확인한다.
+            Scan();
+            string id = _focus.Complete();
+            if (id == null) return;
+            _notice = _interaction.Note(_selected);
+            _until = Time.unscaledTime + _interaction.Seconds;
+            Inspected?.Invoke(id);
+        }
+
+        private void Update()
+        {
+            if (_action.enabled) Scan();
+            else
+            {
+                _focus.Cancel();
+                _selected = -1;
+                _notice = null;
+            }
+        }
+
+        private void Scan()
+        {
+            float range = _interaction.Range;
+            _focus.BeginScan(range);
+            for (int i = 0; i < Ids.Length; i++)
+            {
+                Transform post = _signs.Post(i);
+                if (!post || !post.gameObject.activeInHierarchy || string.IsNullOrWhiteSpace(_interaction.Note(i)))
+                    continue;
+                Vector2 target = post.position;
+                Vector2 delta = (target - _player.position) / transform.lossyScale.x;
+                if (delta.sqrMagnitude > range * range) continue;
+                _focus.Consider(Ids[i], delta.sqrMagnitude, ClearPath(target));
+            }
+            _focus.EndScan();
+            int next = Array.IndexOf(Ids, _focus.Current);
+            if (_selected != next) _notice = null;
+            _selected = next;
+        }
+
+        private bool ClearPath(Vector2 target)
+        {
+            // 선분 시작점에 있는 자기 발과 접근용 트리거만 무시한다.
+            var filter = new ContactFilter2D { useTriggers = false };
+            int count = Physics2D.Linecast(_player.position, target, filter, _hits);
+            for (int i = 0; i < count; i++)
+                if (_hits[i].rigidbody != _player) return false;
+            return count < _hits.Length;
+        }
+
+        private void OnGUI()
+        {
+            if (_selected < 0) return;
+            if (_style == null)
+            {
+                _font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR" }, 16);
+                _style = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, wordWrap = true, fontSize = 16 };
+                if (_font) _style.font = _font;
+            }
+            string key = _action.activeControl?.device is Gamepad ? "Y / △" : "E";
+            string label = _notice != null && Time.unscaledTime < _until
+                ? _notice : $"[ {key} 길게 ]   {_signs.Post(_selected).name} 조사";
+            float w = Mathf.Min(470, Screen.width - 16);
+            GUI.Box(new Rect((Screen.width-w)/2, Screen.height-82, w, 64), label, _style);
+        }
+
+        private void OnDestroy()
+        {
+            if (_font) Destroy(_font);
+        }
+    }
+}
