@@ -22,7 +22,7 @@ namespace Ashbound.Unity
         private DialogueSettings.Entry _entry;
         private List<string> _pages;
         private int _page;
-        private bool HasPage => _result == null && !_confirm && _flow.Selected == 0 && _page < _pages.Count;
+        private bool HasPage => _result == null && !_confirm && _flow.Selected == 0 && _pages != null && _page < _pages.Count;
         private bool HasNext => HasPage && _page + 1 < _pages.Count;
         private string _opening, _place, _result;
         private SessionHost _host;
@@ -74,6 +74,17 @@ namespace Ashbound.Unity
                 if (action.enabled) active.Add(action);
         }
 
+        // 같은 대화에서 구매·수면으로 조건이 바뀔 수 있으므로 첫 질문을 선택할 때 평가한다.
+        private void EvaluateReplies()
+        {
+            try { _pages = new DialogueGraph(_entry.replies).Read(World); }
+            catch (System.ArgumentException error)
+            {
+                Debug.LogWarning($"[AB-015] {_place} · {error.Message} 기본 답변을 사용합니다.", this);
+                _pages = new List<string>();
+            }
+        }
+
         private void Open(string id)
         {
             if (!_dialogue || !_motor || Locked) return;
@@ -81,12 +92,6 @@ namespace Ashbound.Unity
             _command = VillageStory.ActionAt(World, id);
             if (_entry == null || !_flow.Open(_command != VillageCommand.None)) return;
             _place = id;
-            try { _pages = new DialogueGraph(_entry.replies).Read(World); }
-            catch (System.ArgumentException error)
-            {
-                Debug.LogWarning($"[AB-015] {id} · {error.Message} 기본 답변을 사용합니다.", this);
-                _pages = new List<string>();
-            }
             _result = null;
             _confirm = false;
             _opening = _interaction.LastNote;
@@ -202,6 +207,7 @@ namespace Ashbound.Unity
                 _confirm = true;
                 _confirmIndex = 1; // 의도하지 않은 연속 확인은 취소로 처리한다.
             }
+            if (index == 0) EvaluateReplies();
             _page = 0;
             _flow.Submit(index);
         }

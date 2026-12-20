@@ -27,6 +27,16 @@ namespace Ashbound.Unity
         [SerializeField, Tooltip("끄면 짧은 조사 결과만 표시한다.")] private bool _enabled = true;
         [SerializeField, Range(14, 22), Tooltip("기준 화면에서의 본문 크기")] private int _fontSize = 17;
         [SerializeField] private Entry market = new Entry {
+            replies = new Domain.ReplyNode[] {
+                new Domain.ReplyNode { id = "share", condition = Domain.ReplyCondition.Shared,
+                    text = "가격표 모서리에 작은 글씨로 적혀 있다. “한 집에 한 줄씩. 줄을 못 서는 집은 내가 간다.”", next = "signature", otherwise = "ship" },
+                new Domain.ReplyNode { id = "signature", condition = Domain.ReplyCondition.Always,
+                    text = "그 밑에 제빵사가 서명을 받기 시작했다. 첫 줄에는 네 이름이 적혀 있다.", next = "", otherwise = "" },
+                new Domain.ReplyNode { id = "ship", condition = Domain.ReplyCondition.Shipped,
+                    text = "가격표 뒷면에 배삯 영수증이 붙어 있다. 어제 보낸 곡물을 다시 사 오는 데 든 돈이다.", next = "", otherwise = "missed" },
+                new Domain.ReplyNode { id = "missed", condition = Domain.ReplyCondition.Missed,
+                    text = "가격표가 뒤집혀 있다. “화덕 열쇠는 이웃에게 맡겼습니다. 첫 배로 떠납니다.”", next = "", otherwise = "" },
+            },
             title = "시장 · 빈 빵 가판대",
             first = "가격표 아래를 살핀다",
             firstReply = "두 닢, 세 닢, 다시 네 닢. 분필 자국이 겹쳐 있다. 마지막 숫자 옆에는 ‘외상 사절’이라고 적혀 있다.",
