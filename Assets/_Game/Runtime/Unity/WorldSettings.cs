@@ -20,6 +20,11 @@ namespace Ashbound.Unity
         [SerializeField, Range(18,23), Tooltip("귀가 시각")] private int _home = 22;
         [SerializeField, Range(1,10), Tooltip("사건에 따른 신뢰 증가량")] private int _trust = 1;
 
+        [SerializeField, Range(.5f, 4f), Tooltip("주민 보행 속도 (칸/초)")] private float _walkSpeed = 1.8f;
+        [SerializeField, Range(.5f, 1.25f), Tooltip("주민 원화 상대 크기")] private float _residentScale = .9f;
+        public float WalkSpeed => Mathf.Clamp(_walkSpeed,.5f,4);
+        public float ResidentScale => Mathf.Clamp(_residentScale,.5f,1.25f);
+
         /// <summary>정의가 잘못된 경우 새 세션을 만들기 전에 예외로 알린다.</summary>
         public WorldRules Snapshot() => new WorldRules(_coins, _stock, _price, _shareStock, _sharePrice,
             _shipStock, _shipPrice, _deadline, _dawn, _work, _inn, _home, _trust);

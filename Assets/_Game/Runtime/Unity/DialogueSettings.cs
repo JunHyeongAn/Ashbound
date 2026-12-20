@@ -60,6 +60,17 @@ namespace Ashbound.Unity
             secondReply = "“오늘도 가게를 열지 못했어. 시간 나면 시장에 들러 줘.” 빵집에서 온 편지다."
         };
 
+        [SerializeField, Tooltip("선택 행동의 표시 이름. 비우면 기본 문구를 사용한다.")]
+        private string[] _actions = new string[8];
+
+        /// <summary>명령 코드는 고정하고 화면 문구만 변경한다.</summary>
+        public string Caption(Domain.VillageCommand command)
+        {
+            int i = (int)command - 1;
+            return _actions != null && i >= 0 && i < _actions.Length && !string.IsNullOrWhiteSpace(_actions[i])
+                ? _actions[i] : Domain.VillageStory.Caption(command);
+        }
+
         /// <summary>대화창 본문 크기다.</summary>
         public int FontSize => Mathf.Clamp(_fontSize, 14, 22);
 

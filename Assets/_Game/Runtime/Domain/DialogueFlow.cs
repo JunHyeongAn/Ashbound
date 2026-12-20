@@ -8,15 +8,19 @@ namespace Ashbound.Domain
 
         /// <summary>현재 대화 단계다.</summary>
         public Stage State { get; private set; }
-        /// <summary>0과 1은 질문, 2는 종료다. 답변에서 돌아와도 같은 항목을 유지한다.</summary>
+        /// <summary>0과 1은 질문, 마지막 항목은 종료다. 답변에서 돌아와도 같은 항목을 유지한다.</summary>
         public int Selected { get; private set; }
         /// <summary>입력 해제 대기를 포함해 플레이어 조작과 세계 시계를 잠근다.</summary>
         public bool Locked => State != Stage.Closed;
 
-        /// <summary>이미 대화 중이면 요청을 거부한다.</summary>
-        public bool Open()
+        /// <summary>마지막 선택지는 항상 종료다.</summary>
+        public int ExitIndex { get; private set; } = 2;
+
+        /// <summary>두 기본 질문 다음에 선택 행동을 하나까지 추가한다.</summary>
+        public bool Open(bool extra = false)
         {
             if (Locked) return false;
+            ExitIndex = extra ? 3 : 2;
             Selected = 0;
             State = Stage.Questions;
             return true;
@@ -26,7 +30,7 @@ namespace Ashbound.Domain
         public void Move(int step)
         {
             if (State == Stage.Questions)
-                Selected = (Selected + System.Math.Sign(step) + 3) % 3;
+                Selected = (Selected + System.Math.Sign(step) + ExitIndex + 1) % (ExitIndex + 1);
         }
 
         /// <summary>답변의 확인 버튼은 목록으로, 목록의 종료 버튼은 해제 대기로 이동한다.</summary>
@@ -37,9 +41,9 @@ namespace Ashbound.Domain
                 State = Stage.Questions;
                 return;
             }
-            if (State != Stage.Questions || index < 0 || index > 2) return;
+            if (State != Stage.Questions || index < 0 || index > ExitIndex) return;
             Selected = index;
-            State = index == 2 ? Stage.Releasing : Stage.Answer;
+            State = index == ExitIndex ? Stage.Releasing : Stage.Answer;
         }
 
         /// <summary>답변에서 취소하면 한 단계 돌아가고, 질문에서 취소하면 닫는다.</summary>

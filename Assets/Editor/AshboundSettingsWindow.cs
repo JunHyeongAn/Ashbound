@@ -58,6 +58,8 @@ namespace Ashbound.Editor
                 Number("_work", "주민 출근 (시)");
                 Number("_inn", "여관 방문 (시)");
                 Number("_home", "귀가 (시)");
+                Number("_walkSpeed", "주민 보행 속도");
+                Number("_residentScale", "주민 크기");
                 Number("_trust", "신뢰 증가량");
                 data.ApplyModifiedProperties();
             }
@@ -120,6 +122,11 @@ namespace Ashbound.Editor
                 Field("firstReply", "답변 1", 90);
                 Field("second", "질문 2", 24);
                 Field("secondReply", "답변 2", 90);
+                var labels = data.FindProperty("_actions");
+                EditorGUILayout.LabelField("사건 행동 · 빈칸이면 기본 문구", EditorStyles.boldLabel);
+                for (int i = 0; i < labels.arraySize; i++)
+                    EditorGUILayout.PropertyField(labels.GetArrayElementAtIndex(i),
+                        new GUIContent(Domain.VillageStory.Caption((Domain.VillageCommand)(i + 1))));
                 data.ApplyModifiedProperties();
             }
             if (GUILayout.Button("선택 장소 대화 복원"))

@@ -25,3 +25,5 @@ MonoBehaviour:
   _inn: 18
   _home: 22
   _trust: 1
+  _walkSpeed: 1.8
+  _residentScale: 0.9

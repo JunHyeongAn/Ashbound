@@ -20,7 +20,15 @@ namespace Ashbound.Unity
         private InputActionMap _player, _ui;
         private InputAction _navigate, _submit, _cancel, _click, _point, _attack, _inspect;
         private DialogueSettings.Entry _entry;
-        private string _opening;
+        private string _opening, _place, _result;
+        private SessionHost _host;
+        private VillageCommand _command;
+        private bool _confirm;
+        private int _confirmIndex;
+        private WorldState World => _host.Session.World;
+
+        /// <summary>대화 종료 후 안정된 시점에 한 번 호출한다.</summary>
+        public event System.Action Closed;
         private bool _motorWasEnabled, _neutral;
         private int _openedFrame;
         private bool _releasedOnce;
@@ -35,6 +43,7 @@ namespace Ashbound.Unity
 
         private void Start()
         {
+            _host = GetComponent<SessionHost>();
             _interaction = GetComponent<VillageInteraction>();
             _motor = GetComponentInChildren<PlayerMotor>();
             _player = InputSystem.actions.FindActionMap("Player", true);
@@ -65,7 +74,11 @@ namespace Ashbound.Unity
         {
             if (!_dialogue || !_motor || Locked) return;
             _entry = _dialogue.Find(id);
-            if (_entry == null || !_flow.Open()) return;
+            _command = VillageStory.ActionAt(World, id);
+            if (_entry == null || !_flow.Open(_command != VillageCommand.None)) return;
+            _place = id;
+            _result = null;
+            _confirm = false;
             _opening = _interaction.LastNote;
             _openedFrame = Time.frameCount;
             _neutral = false;
@@ -111,31 +124,94 @@ namespace Ashbound.Unity
             {
                 bool held = Held(_inspect) || Held(_attack) || Held(_submit) || Held(_cancel) || Held(_click);
                 // 짧게 탭한 입력도 같은 프레임의 공격 판정으로 넘어가지 않게 한다.
-                if (_releasedOnce && _flow.TryRelease(held)) Restore();
+                if (_releasedOnce && _flow.TryRelease(held)) { Restore(); Closed?.Invoke(); }
                 _releasedOnce = !held;
                 return;
             }
-            if (_cancel.WasPressedThisFrame()) { _flow.Cancel(); return; }
+            if (_cancel.WasPressedThisFrame())
+            {
+                if (_result != null) Choose(0);
+                else { _confirm = false; _flow.Cancel(); }
+                return;
+            }
 
             // 누르고 있던 이동 키가 첫 질문을 건너뛰지 않도록 중립 상태를 한 번 거친다.
             float y = _navigate.ReadValue<Vector2>().y;
             if (Mathf.Abs(y) < .35f) _neutral = true;
             else if (_neutral && Mathf.Abs(y) > .6f)
             {
-                _flow.Move(y > 0 ? -1 : 1);
+                if (_confirm) _confirmIndex = 1 - _confirmIndex;
+                else _flow.Move(y > 0 ? -1 : 1);
                 _neutral = false;
             }
 
             bool answer = Stage == DialogueFlow.Stage.Answer;
             if (_submit.WasPressedThisFrame())
-                _flow.Submit(answer ? 0 : _flow.Selected);
+                Choose(_confirm ? _confirmIndex : answer ? 0 : _flow.Selected);
             else if (_click.WasPressedThisFrame())
             {
                 Vector2 point = _point.ReadValue<Vector2>();
                 point.y = Screen.height - point.y;
-                for (int i = 0; i < (answer ? 1 : 3); i++)
-                    if (ChoiceRect(i).Contains(point)) { _flow.Submit(i); break; }
+                for (int i = 0; i < RowCount; i++)
+                    if (ChoiceRect(i).Contains(point)) { Choose(i); break; }
             }
+        }
+
+        private int RowCount => _confirm ? 2 : Stage == DialogueFlow.Stage.Answer ? 1 : _flow.ExitIndex + 1;
+
+        private void Choose(int index)
+        {
+            if (_confirm)
+            {
+                _confirm = false;
+                if (index == 1) { _flow.Cancel(); return; }
+                _result = VillageStory.Execute(World, _place, _command);
+                return;
+            }
+
+            if (Stage == DialogueFlow.Stage.Answer)
+            {
+                _flow.Submit(0);
+                // 거래로 재고가 소진되거나 선택이 잠기면 목록을 다시 만든다.
+                if (_result != null)
+                {
+                    _result = null;
+                    _command = VillageStory.ActionAt(World, _place);
+                    _flow = new DialogueFlow();
+                    _flow.Open(_command != VillageCommand.None);
+                }
+                return;
+            }
+
+            _result = null;
+            if (index == 1 && _place == "market" && World.GateBlocked)
+                _result = VillageStory.Execute(World, _place, VillageCommand.Petition);
+            if (index == 2 && _command != VillageCommand.None)
+            {
+                _confirm = true;
+                _confirmIndex = 1; // 의도하지 않은 연속 확인은 취소로 처리한다.
+            }
+            _flow.Submit(index);
+        }
+
+        private string Caption(int index)
+        {
+            if (_confirm) return index == 0 ? "실행한다" : "결정하지 않고 돌아간다";
+            if (Stage == DialogueFlow.Stage.Answer) return "질문으로 돌아가기";
+            if (index == 0) return _entry.first;
+            if (index == 1) return _place == "market" && World.GateBlocked
+                ? _dialogue.Caption(VillageCommand.Petition) : _entry.second;
+            return index == 2 && _command != VillageCommand.None ? _dialogue.Caption(_command) : "그만 살펴본다";
+        }
+
+        private string Body()
+        {
+            if (_confirm) return VillageStory.Consequence(World, _command);
+            if (Stage != DialogueFlow.Stage.Answer) return VillageStory.Describe(World, _place, _opening);
+            if (_result != null) return _result;
+            if (_place == "gate" && _flow.Selected == 0)
+                return VillageStory.Describe(World, _place, _opening);
+            return _flow.Selected == 0 ? _entry.firstReply : _entry.secondReply;
         }
 
         private static Rect Panel
@@ -143,16 +219,16 @@ namespace Ashbound.Unity
             get
             {
                 float width = Mathf.Min(680, Screen.width - 20);
-                float height = Mathf.Min(300, Screen.height - 20);
+                float height = Mathf.Min(344, Screen.height - 20);
                 return new Rect((Screen.width - width) / 2, Screen.height - height - 10, width, height);
             }
         }
 
-        private static Rect ChoiceRect(int index)
+        private Rect ChoiceRect(int index)
         {
             Rect panel = Panel;
-            float h = panel.height * .145f;
-            return new Rect(panel.x + 16, panel.yMax - 12 - (3 - index) * h, panel.width - 32, h - 4);
+            float h = Mathf.Min(43f, panel.height * .13f);
+            return new Rect(panel.x + 16, panel.yMax - 12 - (RowCount - index) * h, panel.width - 32, h - 4);
         }
 
         private static void Fill(Rect rect, Color tint)
@@ -178,7 +254,7 @@ namespace Ashbound.Unity
             bool answer = Stage == DialogueFlow.Stage.Answer;
             if (Stage == DialogueFlow.Stage.Releasing)
             {
-                Rect strip = ChoiceRect(2);
+                Rect strip = ChoiceRect(RowCount - 1);
                 Fill(strip, new Color32(33,32,43,250));
                 _style.normal.textColor = ivory;
                 _style.alignment = TextAnchor.MiddleCenter;
@@ -193,15 +269,15 @@ namespace Ashbound.Unity
             _style.normal.textColor = gold;
             GUI.Label(new Rect(p.x+18,p.y+5,p.width-36,30), _entry.title, _style);
             _style.normal.textColor = ivory;
-            string text = answer ? (_flow.Selected == 0 ? _entry.firstReply : _entry.secondReply) : _opening;
+            string text = Body();
             GUI.Label(new Rect(p.x+18,p.y+34,p.width-36,ChoiceRect(0).y-p.y-38), text, _style);
-            for (int i = 0; i < (answer ? 1 : 3); i++)
+            for (int i = 0; i < RowCount; i++)
             {
                 var r = ChoiceRect(i);
-                bool selected = answer || i == _flow.Selected;
+                bool selected = _confirm ? i == _confirmIndex : answer || i == _flow.Selected;
                 Fill(r, selected ? new Color32(35,81,88,255) : new Color32(54,49,56,255));
                 if (selected) Fill(new Rect(r.x,r.y,4,r.height), gold);
-                string caption = answer ? "질문으로 돌아가기" : i == 0 ? _entry.first : i == 1 ? _entry.second : "그만 살펴본다";
+                string caption = Caption(i);
                 GUI.Label(new Rect(r.x+12,r.y,r.width-20,r.height), caption, _style);
             }
             GUI.color = old;
