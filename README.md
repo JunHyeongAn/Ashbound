@@ -9,9 +9,9 @@
 | 항목 | 현재 상태 |
 |---|---|
 | 저장소 | [JunHyeongAn/Ashbound](https://github.com/JunHyeongAn/Ashbound) · 기본 브랜치 `master` |
-| 확인 기준 | AB-008 구현 커밋 `78454c5`. 최신 작업은 §6 검증 기록과 §7 인계를 참고한다. |
-| 현재 구현 | 마을 이동·조사·대화, 시간·조명, F01 배급·거래·수면, 주민과 신뢰 |
-| 다음 | **§2.9** 대화 입력 전환 검증 → AB-009 세계 상태 초기화와 정의 등록 |
+| 확인 기준 | AB-020~023 구현 커밋 `613d47c`. 최신 작업은 §6 검증 기록과 §7 인계를 참고한다. |
+| 현재 구현 | 마을 이동·조사·대화, 시간·조명, F01 배급·거래·수면, 주민과 신뢰, 수동·자동 저장 |
+| 다음 | **AB-023** Unity에서 §2.11 저장 조작과 §6 재시작 검증 → AB-014 주민 프리팹 및 AB-015 대화 그래프 보완 |
 | 검증 대기 | 초기 Windows Play와 AB-003 초기화 로그 확인. 이후 Unity Test Runner 전체 결과 및 편집기 수동 확인 필요 |
 | 첫 시연 목표 | 같은 아침 저장에서 세 경로를 플레이하고 다음 날 시장, 경비, 주민의 차이를 확인한 뒤 재접속해도 유지 |
 | 문서 읽는 순서 | §2 실행 → §3 기획 → §4 구조 → §5 작업 → §6 테스트 → §7 커밋과 인계 |
@@ -87,7 +87,7 @@ python3 -B -m unittest discover -s Tools -v
 1. Unity를 닫고 §2에 따라 master를 최신 상태로 맞춘다. 프로젝트를 다시 열어 컴파일이 끝나면 Play가 꺼진 상태에서 **Window → General → Test Runner**를 연다. 현재 씬 변경은 먼저 저장한다.
 2. **EditMode → Run All**에서 `GameSession_NewGame_StartsAtEightOnDayOne`의 녹색 표시를 확인한다. 새 세션의 절대 분이 480인지 검사한다.
 3. **PlayMode → Run All**에서 `SessionHost_AfterOneFrame_KeepsOriginalSession`의 녹색 표시를 확인한다. 자동으로 Play에 진입하므로 따로 ▶를 누르지 않는다. 임시 오브젝트를 만들어 한 프레임 뒤 같은 세션인지 검사한 후 제거한다. SampleScene에 컴포넌트를 직접 추가할 필요가 없다.
-4. 결과를 `AB-002 | Unity 버전 | EditMode 통과/실패/건너뜀 | PlayMode 통과/실패/건너뜀 | Console 첫 오류` 순서로 §6에 남긴다. 현재 전체 실행 시 EditMode 28/0/0, PlayMode 7/0/0이 예상된다. 0건이면 검색 필터를 지우고 Console 컴파일 오류와 Package Manager의 Test Framework 설치를 확인한다.
+4. 결과를 `AB-002 | Unity 버전 | EditMode 통과/실패/건너뜀 | PlayMode 통과/실패/건너뜀 | Console 첫 오류` 순서로 §6에 남긴다. 현재 전체 실행 시 EditMode 37/0/0, PlayMode 8/0/0이 예상된다. 0건이면 검색 필터를 지우고 Console 컴파일 오류와 Package Manager의 Test Framework 설치를 확인한다.
 
 실행 경로는 `SessionHost.Awake → GameSession → WorldTime.StartMinute`이다. 시작 시각은 08시이며 §2.7에 따라 진행한다. Village 씬에 호스트 하나를 배치했다. 새 테스트는 해당 모드 폴더 아래에 두고 §6 규칙을 따른다. Python 검사는 어셈블리 참조와 플랫폼 설정만 검증한다.
 
@@ -207,6 +207,22 @@ Village에서 표지에 접근해 하단 안내가 나타나면 **E를 길게 �
 
 **구현 경로** · GameSession.World가 시계·시장·주민·선택 상태를 소유한다. WorldDefinitions에서 필수 ID를 확인한다. VillageStory가 현재 위치와 단계에 따른 명령을 선택하고 실행 직전에 다시 검사한다. VillageLife는 상태를 읽어 진열과 위치를 표시한다. 편집 가능한 일반 대화 그래프와 주민별 독립 프리팹은 아직 없으며 F01 전용으로 고정된 명령과 동적 오브젝트를 쓴다.
 
+### 2.11 저장과 재시작
+
+**세 갈래를 빠르게 비교하려면** Village에서 Play를 누르고 Game 창을 클릭한 뒤 첫날 아침에 **F5**를 누른다. 저장 완료 문구를 확인한다. §2.10의 한 경로를 진행하고 집에서 잔 뒤 시장과 성문을 살펴본다. **F9**로 아침에 돌아가 다른 선택을 한다. 세 경로를 다 볼 때까지 F5를 다시 누르면 아침 기록이 교체되므로 주의한다.
+
+| 기본 키 | 동작 | 파일 |
+|---|---|---|
+| F5 | 현재 상태를 수동 슬롯에 저장 | slot-01.json |
+| F9 | 수동 슬롯으로 복귀 | slot-01.json |
+| F8 | 가장 최근에 대화를 닫은 시점으로 복귀 | auto.json |
+
+- 시작하면 새 회차가 열린다. 이전 자동 기록을 이어갈 때는 **첫 대화를 닫기 전에 F8**을 누른다. 단순 조사 대화를 닫아도 자동 슬롯이 바뀐다. 대화 중이거나 입력 해제를 기다릴 때는 기능 키가 동작하지 않는다.
+- **Ashbound → 게임 설정 → 저장 · 기능 키**에서 자동 저장과 잔액 안내를 켜거나 끄고 서로 다른 F1~F12 번호를 지정한다. SaveSettings.asset에 저장한다. 중복 키는 수동 입력을 막는다. Unity 자체 단축키와 겹치면 다른 번호를 쓴다.
+- 파일은 UnityEngine.Application.persistentDataPath 아래 Ashbound 폴더에 있다. 읽기 실패 시 현재 회차는 유지된다. 원본 누락·손상 시 .bak을 확인하고 정상 백업이 있으면 복원한다. 정상 저장을 다시 하면 손상 원본은 .invalid로 남는다. 상위 버전은 해당 버전을 지원하는 빌드로 연다. 쓰기 실패 시 폴더 권한과 여유 공간을 확인한 뒤 F5로 재시도한다.
+
+**개발 인계** · VillageSave가 JsonUtility와 슬롯을 연결한다. FileSaveStore는 임시 파일을 다시 읽어 검증한 뒤 교체한다. SaveData v1은 회차 규칙, 절대 분과 소수 분, 선택과 시각, 새벽 전후 구매 수, 잔액·재고, 마을 로컬 좌표를 담는다. Restore는 새 GameSession에서 구매와 사건을 재현해 기억·예약을 복원하고 잔액·재고를 대조한다. 검증 후 SessionHost.Replace로 교체한다. 설정을 바꿔도 저장 당시의 세계 규칙을 쓴다. 주민은 일정 위치로 돌아가며 걷던 경로는 저장하지 않는다. 플레이어 위치가 막혔으면 중앙으로 옮긴다. 별도 보상이나 소비를 추가할 때는 재현 가능하도록 버전과 변환 테스트를 함께 갱신한다.
+
 ## 3. 첫 플레이 경험
 
 작은 강변 마을에서 시작한다. 아침에는 생선 상자가 길에 쌓이고 저녁에는 나룻배가 묶인다. 기근이 심해지면 시장의 빈 천막과 멈춘 화덕으로 변화가 보인다. 직접 제작한 도트, 실루엣, 팔레트와 효과음을 쓴다. 밝은 일상과 사건 이후의 변화가 읽히도록 한다.
@@ -325,10 +341,10 @@ E 입력 → InteractionPresenter → ChooseOutcome(eventId, optionId)
 | AB-017 | 완료 | 011 | 빵 거래 명령 구현. 잔액·재고 부족 시 돈과 가방 모두 불변 | E |
 | AB-018 | 검토 | 016,017 | 시장 진열·성문 차단·부두 소품·후속 대화에 A/B/C 반영 | P/M |
 | AB-019 | 검토 | 016 | 시계 HUD와 귀가 수면 구현. 첫날 아침에서 익일 06시까지 건너뛰어도 C 발생 | P |
-| AB-020 | 대기 | 012,017 | 버전 1 DTO와 변환기 구현. 미결·확정·적용 상태 모두 왕복 일치 | E |
-| AB-021 | 대기 | 020 | 파일 저장소와 백업 복구 구현. 손상·쓰기 실패·상위 버전에서 기존 데이터 보존 | E |
-| AB-022 | 대기 | 018,019,021 | 저장·불러오기 UI와 대화 후 자동 저장 연결. 실패 안내와 재시도 지원 | P |
-| AB-023 | 대기 | 005,022 | §6 세 경로를 새 게임과 재시작에서 검증. 결과와 화면 증거 기록 | E/P/M |
+| AB-020 | 검토 | 012,017 | 버전 1 DTO와 변환기 구현. 미결·확정·적용 상태 모두 왕복 일치 | E |
+| AB-021 | 검토 | 020 | 파일 저장소와 백업 복구 구현. 손상·쓰기 실패·상위 버전에서 기존 데이터 보존 | E |
+| AB-022 | 검토 | 018,019,021 | 저장·불러오기 UI와 대화 후 자동 저장 연결. 실패 안내와 재시도 지원 | P |
+| AB-023 | 검토 | 005,022 | §6 세 경로를 새 게임과 재시작에서 검증. 결과와 화면 증거 기록 | E/P/M |
 
 ### 첫 시연 이후 · 제안 순서
 
@@ -373,6 +389,8 @@ E 입력 → InteractionPresenter → ChooseOutcome(eventId, optionId)
 
 ### 실행 방법
 
+Unity 없이 규칙을 검사하려면 .NET 8 SDK로 저장소 루트에서 `dotnet test Tools/DomainTests`를 실행한다. 첫 실행은 NuGet 복원이 필요하다. Domain, Application과 EditMode 소스만 빌드한다. FirstVillageTests는 외부 실행에서 System.Text.Json, Unity에서는 JsonUtility를 쓴다. 기본 설정으로 PlayMode의 Share_SaveAndReload_RestoresMarketAndGate를 실행하면 임시 폴더에서 가상 키보드로 수동 슬롯과 시장·성문 표시를 검사한다. 자동 슬롯과 앱 재시작은 수동 시나리오에서 별도로 확인한다.
+
 AB-002 이후 Unity의 **Window → General → Test Runner**에서 EditMode와 PlayMode를 각각 Run All 한다. CLI는 프로젝트를 연 에디터를 닫고 라이선스가 활성화된 환경에서 저장소 루트 기준으로 실행한다. `UNITY_EDITOR`는 해당 버전 실행 파일의 절대 경로다.
 
 ```bash
@@ -410,6 +428,7 @@ done
 | AB-004·007 | 1071d8e, 9083219 · Debian 13 | .NET NUnit 14/14, Python 15/15, 설정 6/6 통과. 원화 배치 합성 확인 | Unity 미설치. PlayMode 배율·벽 차단·입력 및 한글 표시 미확인 |
 | AB-008 | 78454c5 · Debian 13 · .NET 8.0.408 | NUnit 18/18, Python 16/16, 설정 6/6 통과. 실패·건너뜀 0 | Unity 미설치. 입력 맵 전환, 실제 화면, PlayMode 미확인 |
 | AB-009~019 | 1a01871, 609ef37 · Debian 13 | .NET 8 NUnit 28/28, Python 16/16. 마감·동시각·거절·수면·구매·주민 일정 통과 | Unity 미설치. 주민 경로·대화·표시 검증 대기 |
+| AB-020~023 | 613d47c · Debian 13 | .NET 8 NUnit 37/37, Python 16/16, 설정 6/6. A/B/C 18:01 저장, 05:59 복원, 06:00 적용과 반복 로드·수면 통과 | Unity 미설치로 E/P 및 실제 재시작·화면 증거 대기 |
 
 새 행에는 작업 ID, 날짜, 검증한 코드 리비전, OS·Unity 버전, E/P별 실행·실패·건너뜀 수, 수동 결과, 증거 위치, 미실행 사유를 적는다.
 
@@ -473,5 +492,6 @@ ChoiceResult ChooseOutcome(string optionId);
 | AB-007 · Codex · 9083219 | 표지 조사와 입력 상태 분리 | InteractionFocus, VillageInteraction, InteractionSettings · §2.8 | Unity 확인 후 AB-008에서 대화 열기 및 맵 전환 연결 |
 | AB-008 · Codex · 78454c5 | 질문 목록과 입력 해제 대기를 분리했다 | DialogueFlow, VillageDialogue, DialogueSettings, VillageDaylight, AshboundSettingsWindow · §2.9 | Unity 확인 뒤 AB-009에서 GameSession과 WorldClock을 유지하며 WorldState 연결 |
 | AB-009~019 · Codex · 609ef37 | 닫힌 마을 범위에서 F01 세 경로 연결 | WorldState, VillageStory, VillageLife, WorldSettings · §2.10 | 다음은 시계와 진행 상태 복원 |
+| AB-020~023 · Codex · 613d47c | 원본을 보호하도록 새 세션 검증 후 교체 | SaveData, FileSaveStore, VillageSave, SaveSettings · §2.11 | §6 통과 범위 확인 후 VillageBootstrapTests의 저장 테스트부터 Unity 실행 |
 
 새 기록에는 담당, 작업 ID, 기준 커밋, 결정과 근거, 변경 경로, 마지막 성공 단계, 실패 재현법, 다음에 열 파일을 포함한다. 설계가 바뀌면 해당 본문도 갱신해 현재 규칙을 한 곳에서 찾을 수 있게 한다.
