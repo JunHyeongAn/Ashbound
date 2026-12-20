@@ -9,10 +9,10 @@
 | 항목 | 현재 상태 |
 |---|---|
 | 저장소 | [JunHyeongAn/Ashbound](https://github.com/JunHyeongAn/Ashbound) · 기본 브랜치 `master` |
-| 확인 기준 | 기준 `f08d2d3` · 편집기 도구 `4d1cfca` · AB-002 세션과 테스트는 `6446c3b` 기준 |
-| 완료 | AB-000 기획 및 기술 설계 초안 작성. 문서만 변경 |
-| 다음 | **§2.8** 입구 조사 및 캐릭터 크기 확인 → AB-008 대화 입력 전환 |
-| 진행 중 / 차단 | AB-001과 AB-002 모두 master 반영 (cea815b). Windows Play 확인. AB-001 Console·패키지 변경 및 AB-003 초기화 로그 확인. AB-002~004 Unity 테스트 결과 미확인 |
+| 확인 기준 | AB-008 구현 커밋 `78454c5`. 최신 작업은 §6 검증 기록과 §7 인계를 참고한다. |
+| 현재 구현 | 마을 이동·조사, 설정 도구, 시계·낮밤, 다섯 지점의 질문과 답변 |
+| 다음 | **§2.9** 대화 입력 전환 검증 → AB-009 세계 상태 초기화와 정의 등록 |
+| 검증 대기 | 초기 Windows Play와 AB-003 초기화 로그 확인. 이후 Unity Test Runner 전체 결과 및 편집기 수동 확인 필요 |
 | 첫 시연 목표 | 같은 아침 저장에서 세 경로를 플레이하고 다음 날 시장, 경비, 주민의 차이를 확인한 뒤 재접속해도 유지 |
 | 문서 읽는 순서 | §2 실행 → §3 기획 → §4 구조 → §5 작업 → §6 테스트 → §7 커밋과 인계 |
 
@@ -87,7 +87,7 @@ python3 -B -m unittest discover -s Tools -v
 1. Unity를 닫고 §2에 따라 master를 최신 상태로 맞춘다. 프로젝트를 다시 열어 컴파일이 끝나면 Play가 꺼진 상태에서 **Window → General → Test Runner**를 연다. 현재 씬 변경은 먼저 저장한다.
 2. **EditMode → Run All**에서 `GameSession_NewGame_StartsAtEightOnDayOne`의 녹색 표시를 확인한다. 새 세션의 절대 분이 480인지 검사한다.
 3. **PlayMode → Run All**에서 `SessionHost_AfterOneFrame_KeepsOriginalSession`의 녹색 표시를 확인한다. 자동으로 Play에 진입하므로 따로 ▶를 누르지 않는다. 임시 오브젝트를 만들어 한 프레임 뒤 같은 세션인지 검사한 후 제거한다. SampleScene에 컴포넌트를 직접 추가할 필요가 없다.
-4. 결과를 `AB-002 | Unity 버전 | EditMode 통과/실패/건너뜀 | PlayMode 통과/실패/건너뜀 | Console 첫 오류` 순서로 §6에 남긴다. 현재 전체 실행 시 EditMode 14/0/0, PlayMode 6/0/0이 예상된다. 0건이면 검색 필터를 지우고 Console 컴파일 오류와 Package Manager의 Test Framework 설치를 확인한다.
+4. 결과를 `AB-002 | Unity 버전 | EditMode 통과/실패/건너뜀 | PlayMode 통과/실패/건너뜀 | Console 첫 오류` 순서로 §6에 남긴다. 현재 전체 실행 시 EditMode 18/0/0, PlayMode 7/0/0이 예상된다. 0건이면 검색 필터를 지우고 Console 컴파일 오류와 Package Manager의 Test Framework 설치를 확인한다.
 
 실행 경로는 `SessionHost.Awake → GameSession → WorldTime.StartMinute`이다. 시작 시각은 08시이며 §2.7에 따라 진행한다. Village 씬에 호스트 하나를 배치했다. 새 테스트는 해당 모드 폴더 아래에 두고 §6 규칙을 따른다. Python 검사는 어셈블리 참조와 플랫폼 설정만 검증한다.
 
@@ -174,9 +174,25 @@ Unity 상단 **Ashbound → 게임 설정**을 연다. Village에서 Play 중에
 
 Village에서 표지에 접근해 하단 안내가 나타나면 **E를 길게 누른다**. 게임패드는 북쪽 버튼을 사용한다. 한 번 누르는 동안 한 번만 실행된다. 예를 들어 시장에서는 비어 있는 빵 바구니를 살피고 성문에서는 배급 마감 시각을 읽는다. 현재는 단서를 보여 주며 퀘스트 상태를 변경하지 않는다.
 
-- **Ashbound → 게임 설정 → 상호작용 · 입구 조사**에서 거리(0.5~5칸, 기본 1.5), 결과 표시 시간(1~8초, 기본 3), 다섯 문구를 편집한다. 빈 문구는 해당 입구를 비활성화한다. 변경은 다음 탐색·조사에 적용된다. 상호작용 저장으로 Assets/_Game/Settings/InteractionSettings.asset에 기록한다. Ctrl+Z 또는 상호작용 기본값 복원 후 다시 저장한다.
+- **Ashbound → 게임 설정 → 상호작용 · 입구 조사**에서 거리(0.5~5칸, 기본 1.5), 간단 조사 결과 표시 시간(1~8초, 기본 3), 다섯 문구를 편집한다. 빈 문구는 해당 입구를 비활성화한다. 변경은 다음 탐색·조사에 적용된다. 상호작용 저장으로 Assets/_Game/Settings/InteractionSettings.asset에 기록한다. Ctrl+Z 또는 상호작용 기본값 복원 후 다시 저장한다.
 - 입력은 Assets/Settings/InputSystem_Actions.inputactions의 Player/Interact → Hold를 사용한다. VillageInteraction은 물리 선분으로 건물과 상자를 검사한다. InteractionFocus는 통과 가능한 가장 가까운 표지를 고르고 동률이면 고정 ID의 순서(dock, gate, home, market, warehouse)를 따른다. 누르는 동안 이탈하거나 대상이 바뀌면 무효다. 맵 비활성화 시 안내를 숨긴다. AB-008에서는 Inspected 이벤트를 구독하고 해제한다.
-- **확인** · 기본 배치와 기본 조사 설정에서 시장 앞 짧게 누르기, 길게 유지, 놓고 다시 누르기, 도중 이탈을 비교한다. 거리를 5로 늘리고 집 뒤에서 벽을 통과해 집을 조사할 수 없는지 확인한 뒤 1.5로 복원한다. PlayMode의 Village_Interact_BlocksWallThenAcceptsOneHold는 시장 앞에 임시 벽과 가상 키보드를 사용한다. 한글은 운영체제의 맑은 고딕, Apple SD Gothic Neo 또는 Noto Sans CJK KR에 의존한다. 해당 글꼴이 없는 환경은 별도 글꼴 검증이 필요하다.
+- **확인** · §2.9에서 대화창 사용을 잠시 끄고 기본 배치와 기본 조사 설정에서 시장 앞 짧게 누르기, 길게 유지, 놓고 다시 누르기, 도중 이탈을 비교한다. 거리를 5로 늘리고 집 뒤에서 벽을 통과해 집을 조사할 수 없는지 확인한 뒤 1.5로 복원한다. PlayMode의 Village_Interact_BlocksWallThenAcceptsOneHold는 시장 앞에 임시 벽과 가상 키보드를 사용한다. 한글은 운영체제의 맑은 고딕, Apple SD Gothic Neo 또는 Noto Sans CJK KR에 의존한다. 해당 글꼴이 없는 환경은 별도 글꼴 검증이 필요하다.
+
+### 2.9 대화와 선택지 편집 · AB-008
+
+**첫 실행** · Village에서 시장 표지 앞으로 이동해 E를 길게 누른다. 첫 문장은 §2.8의 조사 문구다. 가격표와 바구니 중 하나를 선택하고 답변을 읽은 뒤 질문으로 돌아가 다른 단서를 확인한다. 창고·부두·성문·집에서도 장소마다 두 질문을 제공한다. 이번 구현은 조사 대화까지이며 NPC 관계나 사건 결과는 변경하지 않는다.
+
+| 동작 | 키보드 | 게임패드 / 마우스 |
+|---|---|---|
+| 질문 이동 | ↑·↓ 또는 W·S | 방향 패드 또는 왼쪽 스틱 |
+| 선택·답변에서 돌아가기 | Enter | 남쪽 버튼 또는 해당 줄 클릭 |
+| 이전 단계·대화 종료 | Esc | 동쪽 버튼 또는 화면의 돌아가기·그만 살펴본다 선택 |
+
+**편집** · Ashbound → 게임 설정 → 대화 · 질문과 답변 → 장소 선택. 제목, 질문 두 개와 각각의 답변을 수정한 뒤 **대화 저장**을 누른다. 글자 크기는 14~22, 기본 17이다. Ctrl+Z로 취소하거나 **선택 장소 대화 복원** 후 다시 저장한다. 다른 장소와 글자 크기는 유지된다. 설정은 Assets/_Game/Settings/DialogueSettings.asset에 기록된다. 변경한 문구는 대화를 닫고 다시 조사해 확인한다.
+
+- 대화창 사용을 끄거나 해당 장소의 대화 필드가 비어 있으면 간단 조사 문구만 표시한다. §2.8의 조사 문구 자체가 비면 조사 대상에서 제외된다. 한글 글꼴은 §2.8과 같은 운영체제 의존성이 있다. 긴 글은 작은 화면에서 잘릴 수 있어 편집기 권장 길이를 확인한다.
+- **입력 계약** · VillageInteraction.Inspected → VillageDialogue → DialogueFlow. 대화 직전 켜진 액션을 저장하고 Player 맵과 PlayerMotor를 끈 뒤 UI 맵으로 입력받는다. VillageDaylight는 잠금 중에 세션 시계를 진행하지 않는다. 종료 후 조사·공격·확인·취소·클릭 버튼을 놓으면 기존 액션만 복구한다. 이동 키는 해제 조건에서 제외한다. 공격 기능 자체는 AB-031 범위다.
+- **재현** · 대화 중 D를 눌러도 발 위치와 시각이 고정돼야 한다. 답변에서 Esc 한 번은 질문 목록, 두 번째는 종료다. E를 누른 채 종료해도 다시 열리지 않아야 한다. 키를 놓은 뒤 이동과 재조사를 확인한다. 기본 설정에서 PlayMode의 Village_Dialogue_FreezesUntilButtonsReleased를 실행한다. AB-015에서 조건과 노드를 확장하고 AB-016에서 사건 명령을 연결한다.
 
 ## 3. 첫 플레이 경험
 
@@ -284,7 +300,7 @@ E 입력 → InteractionPresenter → ChooseOutcome(eventId, optionId)
 | AB-005 | 진행 | 004 | 픽셀 카메라와 정렬 설정. 16 PPU로 두 해상도에서 흔들림·가림 확인 | M |
 | AB-006 | 검토 | 004 | 시장·창고·부두·성문과 귀가 지점 배치. 각 지점 왕복 및 충돌 확인 | P/M |
 | AB-007 | 검토 | 006 | 가까운 대상 우선, 동률은 ID 순. 벽 뒤·범위 밖 제외. E 유지당 한 번 실행 | E/P |
-| AB-008 | 대기 | 007 | 상호작용 표시와 대화 입력 전환. 닫기 직후 공격·재개방 없음 | P |
+| AB-008 | 검토 | 007 | 상호작용 표시와 대화 입력 전환. 닫기 직후 공격·재개방 없음 | P |
 | AB-009 | 대기 | 002 | WorldState 초기값과 정의 등록기 작성. 중복·미등록 참조 거부 | E |
 | AB-010 | 검토 | 009 | 시계와 예약 큐 작성. 자정 통과, 동시각 순서, 일시정지 검증 | E |
 | AB-011 | 대기 | 010 | GameSession에 F01 확정·마감·익일 효과 구현. 중복과 늦은 요청 무효 | E |
@@ -379,6 +395,7 @@ done
 | AB-006·019·040 | b37b660 · Debian 13 | 설정 6건, Python 14건 통과. 실패·건너뜀 0 | Unity 미설치. PlayMode 미리보기·그림자 테스트와 셰이더 렌더링 확인 필요 |
 | AB-006 | 7157ba3 · Debian 13 · .NET 8 | NUnit 10/10, Python 14/14, 설정 6/6 통과. 기본 동선은 0.25칸 및 0.125칸 격자 검사 | Unity 미설치. 편집기 드래그·실제 왕복·충돌·가림·야간 표시 미확인 |
 | AB-004·007 | 1071d8e, 9083219 · Debian 13 | .NET NUnit 14/14, Python 15/15, 설정 6/6 통과. 원화 배치 합성 확인 | Unity 미설치. PlayMode 배율·벽 차단·입력 및 한글 표시 미확인 |
+| AB-008 | 78454c5 · Debian 13 · .NET 8.0.408 | NUnit 18/18, Python 16/16, 설정 6/6 통과. 실패·건너뜀 0 | Unity 미설치. 입력 맵 전환, 실제 화면, PlayMode 미확인 |
 
 새 행에는 작업 ID, 날짜, 검증한 코드 리비전, OS·Unity 버전, E/P별 실행·실패·건너뜀 수, 수동 결과, 증거 위치, 미실행 사유를 적는다.
 
@@ -440,5 +457,6 @@ ChoiceResult ChooseOutcome(string optionId);
 | AB-010·019·040·006 · Codex · ee898f1, b37b660 | 시계와 조명 분리, 상자 5개 개별 투영 | WorldClock.cs, VillageDaylight.cs, SunShadow.shader, DaylightSettings.asset · §2.7 | Village에서 실시간·미리보기와 밤 가독성 검증 후 MovementYard 지형 분리 |
 | AB-006 · Codex · 7157ba3 | 건물과 강변 배치, 입구 접근성 검사 | VillageRoutes, VillageSigns, AshboundSettingsWindow, Tools/draw_village.py · §2.6 | Unity 검증 뒤 AB-007에서 표지 Transform을 대상 위치로 사용 |
 | AB-007 · Codex · 9083219 | 표지 조사와 입력 상태 분리 | InteractionFocus, VillageInteraction, InteractionSettings · §2.8 | Unity 확인 후 AB-008에서 대화 열기 및 맵 전환 연결 |
+| AB-008 · Codex · 78454c5 | 질문 목록과 입력 해제 대기를 분리했다 | DialogueFlow, VillageDialogue, DialogueSettings, VillageDaylight, AshboundSettingsWindow · §2.9 | Unity 확인 뒤 AB-009에서 GameSession과 WorldClock을 유지하며 WorldState 연결 |
 
 새 기록에는 담당, 작업 ID, 기준 커밋, 결정과 근거, 변경 경로, 마지막 성공 단계, 실패 재현법, 다음에 열 파일을 포함한다. 설계가 바뀌면 해당 본문도 갱신해 현재 규칙을 한 곳에서 찾을 수 있게 한다.
