@@ -9,10 +9,10 @@
 | 항목 | 현재 상태 |
 |---|---|
 | 저장소 | [JunHyeongAn/Ashbound](https://github.com/JunHyeongAn/Ashbound) · 기본 브랜치 `master` |
-| 확인 기준 | 기준 `f08d2d3` · 편집기 도구 `4d1cfca` · 게임 코드와 Unity 테스트는 아직 없음 |
+| 확인 기준 | 기준 `f08d2d3` · 편집기 도구 `4d1cfca` · AB-002 세션과 테스트는 `6446c3b` 기준 |
 | 완료 | AB-000 기획 및 기술 설계 초안 작성. 문서만 변경 |
-| 다음 | **AB-001** 편집기 기준선 확인 → AB-002 어셈블리와 테스트 실행 경로 구축 |
-| 진행 중 / 차단 | AB-001 · `setup/AB-001-editor-baseline` · Windows Play 확인 · PR #2 검토 중 |
+| 다음 | **AB-002** §2.2 Test Runner 실행 → AB-003 Village 씬 구성 |
+| 진행 중 / 차단 | AB-001 · `setup/AB-001-editor-baseline` · Windows Play 확인 · PR #2 검토 중. AB-002 · setup/AB-002-test-assemblies · Unity 검증 대기 |
 | 첫 시연 목표 | 같은 아침 저장에서 세 경로를 플레이하고 다음 날 시장, 경비, 주민의 차이를 확인한 뒤 재접속해도 유지 |
 | 문서 읽는 순서 | §2 실행 → §3 기획 → §4 구조 → §5 작업 → §6 테스트 → §7 커밋과 인계 |
 
@@ -33,8 +33,8 @@ cd Ashbound
 git status --short --branch
 git fetch origin
 git log -1 --oneline
-# AB-001 병합 전에는 기존 원격 작업 브랜치로 이동. 병합 후에는 master 사용
-git switch setup/AB-001-editor-baseline
+# AB-002 병합 전 작업 브랜치. 병합 후에는 master 사용
+git switch setup/AB-002-test-assemblies
 ```
 
 기존 체크아웃이면 복제와 디렉터리 이동을 생략한다. Unity Hub에서 `Assets`, `Packages`, `ProjectSettings`가 함께 있는 루트를 추가한다. `ProjectSettings/ProjectVersion.txt`에 지정된 **6000.3.24f1**로 열고 패키지 복원이 끝나면 Console과 `Assets/Scenes/SampleScene.unity`의 Play 진입을 확인한다. 현재 빌드 등록 씬은 SampleScene 하나다. `Assets/Settings/Scenes/URP2DSceneTemplate.unity`는 템플릿이다. 최초 실행에서 버전 변경이나 패키지 일괄 갱신은 별도 작업으로 분리한다.
@@ -78,9 +78,18 @@ python3 -B -m unittest discover -s Tools -v
 | 씬 | SampleScene YAML, .meta GUID, EditorBuildSettings의 활성 항목 |
 | 입력 | 프로젝트 입력 방식, 액션 파일 GUID와 연결, Move 존재 여부와 Interact의 Hold 설정, UI 맵 |
 
-두 번째 명령은 임시 복사본에서 정상 상태, 비활성 씬, 입력 손상과 씬 메타 누락 동시 발생, 잠금 버전 불일치를 재현한다. 검사는 현재 Unity 직렬화 형식에 맞춰져 있다. 버전이나 씬을 의도적으로 변경할 때는 검사 기준과 테스트, 이 표를 함께 갱신한다. 두 명령 모두 Unity 컴파일이나 실제 Play 확인을 대신하지 않는다.
+두 번째 명령은 AB-002 어셈블리 검사 2건과 설정 회귀 검사 4건을 실행한다. 설정 검사는 임시 복사본에서 정상 상태, 비활성 씬, 입력 손상과 씬 메타 누락 동시 발생, 잠금 버전 불일치를 재현한다. 검사는 현재 Unity 직렬화 형식에 맞춰져 있다. 버전이나 씬을 의도적으로 변경할 때는 검사 기준과 테스트, 이 표를 함께 갱신한다. 두 명령 모두 Unity 컴파일이나 실제 Play 확인을 대신하지 않는다.
 
 **도구 추가 원칙** · 앞으로 제작자가 반복 편집하는 일정·대화·사건 정의에는 해당 기능 작업에서 편집 경로, 예시 데이터, 참조 오류 검증과 취소 또는 복구 방법을 함께 제공한다. 새 편집기 메뉴는 Ashbound 아래에 모으고 이 절에 사용법과 검증 내역을 연결한다.
+
+### 2.2 AB-002 · Unity 테스트 실행
+
+1. Unity를 닫고 위 작업 브랜치로 전환한다. 프로젝트를 다시 열어 컴파일이 끝나면 Play가 꺼진 상태에서 **Window → General → Test Runner**를 연다. 현재 씬 변경은 먼저 저장한다.
+2. **EditMode → Run All**에서 `GameSession_NewGame_StartsAtEightOnDayOne`의 녹색 표시를 확인한다. 새 세션의 절대 분이 480인지 검사한다.
+3. **PlayMode → Run All**에서 `SessionHost_AfterOneFrame_KeepsOriginalSession`의 녹색 표시를 확인한다. 자동으로 Play에 진입하므로 따로 ▶를 누르지 않는다. 임시 오브젝트를 만들어 한 프레임 뒤 같은 세션인지 검사한 후 제거한다. SampleScene에 컴포넌트를 직접 추가할 필요가 없다.
+4. 결과를 `AB-002 | Unity 버전 | EditMode 통과/실패/건너뜀 | PlayMode 통과/실패/건너뜀 | Console 첫 오류` 순서로 PR에 남긴다. 두 모드 각각 1/0/0이 예상된다. 0건이면 검색 필터를 지우고 Console 컴파일 오류와 Package Manager의 Test Framework 설치를 확인한다.
+
+실행 경로는 `SessionHost.Awake → GameSession → WorldTime.StartMinute`이다. 현재 시간은 고정값이며 전역 싱글턴이나 씬 배치는 없다. AB-003에서 씬마다 호스트 하나를 보장한다. 새 테스트는 해당 모드 폴더 아래에 두고 §6 규칙을 따른다. Python 검사는 어셈블리 참조와 플랫폼 설정만 검증한다.
 
 ## 3. 첫 플레이 경험
 
@@ -154,7 +163,7 @@ E 입력 → InteractionPresenter → ChooseOutcome(eventId, optionId)
 | ID | 상태 | 선행 | 변경 대상과 완료 조건 | 검증 |
 |---|---|---|---|---|
 | AB-001 | 검토 | 000 | §2 기준으로 SampleScene 진입, 오류·패키지 변경 유무와 OS 기록 | M |
-| AB-002 | 대기 | 001 | §4 어셈블리 5개 생성. 양쪽 테스트가 각각 한 건 이상 검색되고 실행됨 | E/P |
+| AB-002 | 진행 | 001 | §4 어셈블리 5개 생성. 양쪽 테스트가 각각 한 건 이상 검색되고 실행됨 | E/P |
 | AB-003 | 대기 | 002 | Village 씬과 Bootstrap 생성, 빌드 목록에 추가. 두 번 진입해도 세션 하나 | P |
 | AB-004 | 대기 | 003 | Player/Move를 Update에서 읽고 Rigidbody2D로 FixedUpdate 이동. 대각선 속도 제한, 벽 관통 방지 | P |
 | AB-005 | 대기 | 004 | 픽셀 카메라와 정렬 설정. 16 PPU 가안으로 두 해상도에서 흔들림·가림 확인 | M |
@@ -242,6 +251,7 @@ done
 | AB-000 | Git 초기 파일, 패키지, 씬과 입력 매핑 대조 | 문서 기준 확인 | 구현 및 Unity 테스트 미실행 |
 | AB-001 | 2026-12-20 UTC · `4d1cfca` · Debian 13 · Python 3.12.14 | §2.1 설정 6/6 및 테스트 4/4 통과, 실패·건너뜀 0. Packages와 ProjectSettings 변경 없음 | Unity 6000.3.24f1 미설치. E/P 미실행. 편집기 컴파일·Play·복원 후 diff 미확인 |
 | AB-001 | 2026-12-20 13:25:05 UTC · Windows 11 (10.0.26300) · Unity 6000.3.24f1 · PR #2 | 사용자 점검 창 보고 5/5 확인 (편집기 버전, SampleScene, 빌드 목록, 활성 씬, 실행 중) | Windows Console 오류 수와 패키지 복원 후 Git 차이는 보고에 포함되지 않음 |
+| AB-002 | 2026-12-20 UTC · Debian 13 · `6446c3b` | 설정 6/6, Python 테스트 6/6 통과, GUID 31개 중복 없음 | Unity 미설치로 E/P 각각 1건 미실행. §2.2 참조 |
 
 새 행에는 작업 ID, 날짜, 검증한 코드 리비전, OS·Unity 버전, E/P별 실행·실패·건너뜀 수, 수동 결과, 증거 위치, 미실행 사유를 적는다.
 
@@ -294,5 +304,6 @@ ChoiceResult ChooseOutcome(string optionId);
 |---|---|---|---|
 | AB-000 · docs/AB-000-project-plan | 선택의 지속성을 먼저 검증하려고 전투보다 마을 사건을 앞에 배치 | README.md · §6 | AB-001에서 기존 SampleScene 실행. 게임 코드 없음 |
 | AB-001 · Codex · setup/AB-001-editor-baseline | 편집기 없이도 설정 검사 가능하도록 분리 | Assets/Editor, Tools · §2.1 및 §6 | PR #2 · 사용자 실행 확인. AB-002 병행, Console 및 패키지 차이 확인 필요 |
+| AB-002 · Codex · setup/AB-002-test-assemblies | PR #2 기반. 순수 계층 및 Unity 실행 경로 분리 | Assets/_Game, Tools/test_assemblies.py · §2.2 | 두 모드 결과 기록 후 AB-003에서 Runtime/Unity/SessionHost.cs 재사용 |
 
 새 기록에는 담당, 작업 ID, 브랜치·PR, 결정과 근거, 변경 경로, 마지막 성공 단계, 실패 재현법, 다음에 열 파일을 포함한다. 설계가 바뀌면 해당 본문도 갱신해 현재 규칙을 한 곳에서 찾을 수 있게 한다.
