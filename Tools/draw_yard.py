@@ -88,7 +88,15 @@ def crate(x, y):
 
 for pos in [(192,82),(208,82),(80,46),(96,46),(80,62)]:
     crate(*pos)
-yard.save(ART/"Yard.png")
+# 중앙 320×180의 충돌 좌표를 유지하며 바깥쪽 수풀까지 그린다.
+outer = Image.new("RGBA", (480, 270), shade)
+outer.paste(yard, (80, 45))
+d = ImageDraw.Draw(outer)
+for _ in range(5000):
+    x, y = rng.randrange(480), rng.randrange(270)
+    if x < 81 or x >= 399 or y < 46 or y >= 224:
+        tuft(x, y, rng.choice([(ink, shade, moss), (shade, moss, leaf)]))
+outer.save(ART/"Yard.png")
 
 # 기호별 색은 모든 방향과 보행 프레임에서 공유한다. 빈 칸은 완전 투명이다.
 palette = dict(zip("xbrgtyslhfdw", [ink,wood,bark,gold,"#235158","#357779","#61a39a",

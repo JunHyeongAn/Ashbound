@@ -48,6 +48,16 @@ namespace Ashbound.Tests.PlayMode
                     FindObjectsInactive.Include, FindObjectsSortMode.None);
                 Assert.That(players.Length, Is.EqualTo(1));
                 Assert.That(players[0].GetComponent<SpriteRenderer>().sprite, Is.Not.Null);
+                // 이슈 #5. 화면 비율 전환 후에도 16:9 기준 배율에서 보정해야 한다.
+                var camera = Camera.main;
+                Assert.That(camera, Is.Not.Null);
+                foreach (float aspect in new[] { 16f / 9f, 4f / 3f, 16f / 9f })
+                {
+                    camera.aspect = aspect;
+                    yield return null;
+                    Assert.That(camera.orthographicSize, Is.EqualTo(aspect > 1.5f ? 6.1875f : 8.25f).Within(.001f));
+                }
+                camera.ResetAspect();
                 previous = hosts[0];
                 previousSession = hosts[0].Session;
             }
