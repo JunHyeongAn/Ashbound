@@ -24,6 +24,7 @@ namespace Ashbound.Editor
             DrawSaves();
             DrawWorld();
             DrawForest();
+            DrawAttack();
             DrawResidents();
             DrawInteraction();
             DrawDialogue();
@@ -170,6 +171,25 @@ namespace Ashbound.Editor
         private bool _forestOpen, _previewOpen;
         private DialogueSettings _scriptDraft;
         private int _routePreview;
+
+        private bool _attackOpen;
+        private void DrawAttack()
+        {
+            _attackOpen = EditorGUILayout.Foldout(_attackOpen, "숲 전투 · 기본 공격", true);
+            if (!_attackOpen) return;
+            var asset = AssetDatabase.LoadAssetAtPath<AttackSettings>(Folder + "AttackSettings.asset");
+            if (!asset) return;
+            using var data = new SerializedObject(asset);
+            void Field(string key, string label) =>
+                EditorGUILayout.PropertyField(data.FindProperty(key), new GUIContent(label));
+            Field("windup", "준비 시간 (초)");
+            Field("active", "판정 시간 (초)");
+            Field("recovery", "회복 시간 (초)");
+            Field("reach", "사거리 (칸)");
+            Field("angle", "판정 각도 (도)");
+            data.ApplyModifiedProperties();
+            if (GUILayout.Button("공격 설정 저장")) AssetDatabase.SaveAssetIfDirty(asset);
+        }
 
         private void DrawForest()
         {

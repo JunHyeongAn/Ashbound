@@ -15,6 +15,26 @@ namespace Ashbound.Tests.PlayMode
     {
         private const string Path = "Assets/_Game/Scenes/Village.unity";
 
+        [UnityTest, Category("AB-031")]
+        public IEnumerator ForestPractice_HeldButtonHitsOnce()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneUtility.GetBuildIndexByScenePath(Path));
+            yield return null;
+            var practice = Object.FindFirstObjectByType<ForestPractice>();
+            var body = practice.GetComponentInChildren<PlayerMotor>().GetComponent<Rigidbody2D>();
+            var pad = InputSystem.AddDevice<Gamepad>();
+            try
+            {
+                Assert.IsTrue(practice.GetComponent<ForestTravel>().MoveTo(true));
+                body.position = practice.transform.TransformPoint(Vector3.down);
+                InputSystem.QueueStateEvent(pad, new GamepadState { rightStick = Vector2.up }
+                    .WithButton(GamepadButton.West));
+                yield return new WaitForSeconds(.8f);
+                Assert.AreEqual(1, practice.Hits);
+            }
+            finally { InputSystem.RemoveDevice(pad); }
+        }
+
         /// <summary>이전 호스트가 정리되고 새 씬에 새 세션 하나만 존재해야 한다.</summary>
         [UnityTest]
         public IEnumerator Village_LoadedTwice_HasOneFreshSession()

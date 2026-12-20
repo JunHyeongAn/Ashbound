@@ -11,7 +11,7 @@
 | 저장소 | [JunHyeongAn/Ashbound](https://github.com/JunHyeongAn/Ashbound) · 기본 브랜치 `master` |
 | 확인 기준 | AB-014·015 보완 커밋 `322baee`. 최신 작업은 §6 검증 기록과 §7 인계를 참고한다. |
 | 현재 구현 | 마을 이동·조사·대화, 시간·조명, F01 배급·거래·수면, 주민별 프리팹과 조건별 대화, 수동·자동 저장 |
-| 다음 | **AB-023** Unity에서 §2.11~2.13 저장·주민·대화 및 §6 재시작 확인 및 §2.14 숲 왕복·대본 교체 확인 |
+| 다음 | **AB-023** Unity에서 §2.11~2.13 저장·주민·대화 및 §6 재시작 확인 및 §2.14~2.15 숲 왕복·대본 교체·공격 확인 → AB-032 체력·스태미나 |
 | 검증 대기 | 초기 Windows Play와 AB-003 초기화 로그 확인. 이후 Unity Test Runner 전체 결과 및 편집기 수동 확인 필요 |
 | 첫 시연 목표 | 같은 아침 저장에서 세 경로를 플레이하고 다음 날 시장, 경비, 주민의 차이를 확인한 뒤 재접속해도 유지 |
 | 문서 읽는 순서 | §2 실행 → §3 기획 → §4 구조 → §5 작업 → §6 테스트 → §7 커밋과 인계 |
@@ -87,7 +87,7 @@ python3 -B -m unittest discover -s Tools -v
 1. Unity를 닫고 §2에 따라 master를 최신 상태로 맞춘다. 프로젝트를 다시 열어 컴파일이 끝나면 Play가 꺼진 상태에서 **Window → General → Test Runner**를 연다. 현재 씬 변경은 먼저 저장한다.
 2. **EditMode → Run All**에서 `GameSession_NewGame_StartsAtEightOnDayOne`의 녹색 표시를 확인한다. 새 세션의 절대 분이 480인지 검사한다.
 3. **PlayMode → Run All**에서 `SessionHost_AfterOneFrame_KeepsOriginalSession`의 녹색 표시를 확인한다. 자동으로 Play에 진입하므로 따로 ▶를 누르지 않는다. 임시 오브젝트를 만들어 한 프레임 뒤 같은 세션인지 검사한 후 제거한다. SampleScene에 컴포넌트를 직접 추가할 필요가 없다.
-4. 결과를 `AB-002 | Unity 버전 | EditMode 통과/실패/건너뜀 | PlayMode 통과/실패/건너뜀 | Console 첫 오류` 순서로 §6에 남긴다. 현재 전체 실행 시 EditMode 47/0/0, PlayMode 11/0/0이 예상된다. 0건이면 검색 필터를 지우고 Console 컴파일 오류와 Package Manager의 Test Framework 설치를 확인한다.
+4. 결과를 `AB-002 | Unity 버전 | EditMode 통과/실패/건너뜀 | PlayMode 통과/실패/건너뜀 | Console 첫 오류` 순서로 §6에 남긴다. 현재 전체 실행 시 EditMode 48/0/0, PlayMode 12/0/0이 예상된다. 0건이면 검색 필터를 지우고 Console 컴파일 오류와 Package Manager의 Test Framework 설치를 확인한다.
 
 실행 경로는 `SessionHost.Awake → GameSession → WorldTime.StartMinute`이다. 시작 시각은 08시이며 §2.7에 따라 진행한다. Village 씬에 호스트 하나를 배치했다. 새 테스트는 해당 모드 폴더 아래에 두고 §6 규칙을 따른다. Python 검사는 어셈블리 참조와 플랫폼 설정만 검증한다.
 
@@ -254,6 +254,14 @@ Village에서 표지에 접근해 하단 안내가 나타나면 **E를 길게 �
 
 **검증 및 인계** · TravelTests에서 이동 중 마감, 귀환 후 통행 금지, 이전 슬롯 변환을 확인한다. Unity PlayMode에서는 Forest_RoundTripKeepsSessionAndReplacesPosts와 ScriptCopy_IndependentSecondAnswer를 실행한다. 이어서 위 절차로 실제 키 입력과 대본 백업 복구를 확인한다. 숲의 두 인물은 고정 위치의 대화 상대다.
 
+### 2.15 숲에서 기본 공격 연습 · AB-031
+
+성문을 통해 숲에 들어가 중앙 짚 과녁 한 칸 아래에 선다. 마우스를 과녁에 맞추고 왼쪽 버튼을 누른다. 게임패드는 오른쪽 스틱으로 조준하고 서쪽 버튼(X 또는 □)으로 공격한다. 준비 중에는 느낌표가 보인다. 판정 구간에 표적이 사거리와 각도 안에 있으면 HITS가 1 오른다. 버튼을 놓고 회복이 끝난 뒤 다시 누른다. 대화나 귀환은 공격을 취소한다. 횟수는 연습용이며 로드하면 초기화된다.
+
+**Ashbound → 게임 설정 → 숲 전투 · 기본 공격**에서 준비·판정·회복 시간(기본 0.16·0.12·0.28초), 사거리(1.8칸), 전체 판정 각도(80도)를 바꾸고 공격 설정 저장을 누른다. AttackSettings.asset의 값은 다음 공격 시작 때 읽는다. 성능이나 배속을 비교할 때는 세계 시계와 독립된 실제 게임플레이 초를 기준으로 한다.
+
+**개발 인계** · ForestPractice는 입력, 조준 표시와 표적을 관리한다. AttackSwing은 단계와 대상별 중복 적중을 검사한다. AttackSwingTests는 긴 프레임과 반복 입력을 확인하고 ForestPractice_HeldButtonHitsOnce는 가상 패드와 실제 씬을 사용한다. .NET 테스트 48개, Python 17개, 설정 6개 통과. Unity PlayMode 실행 및 실제 조작 확인은 대기 중이다.
+
 ## 3. 첫 플레이 경험
 
 작은 강변 마을에서 시작한다. 아침에는 생선 상자가 길에 쌓이고 저녁에는 나룻배가 묶인다. 기근이 심해지면 시장의 빈 천막과 멈춘 화덕으로 변화가 보인다. 직접 제작한 도트, 실루엣, 팔레트와 효과음을 쓴다. 밝은 일상과 사건 이후의 변화가 읽히도록 한다.
@@ -382,7 +390,7 @@ E 입력 → InteractionPresenter → ChooseOutcome(eventId, optionId)
 | ID | 상태 | 선행 | 변경 대상과 완료 조건 | 검증 |
 |---|---|---|---|---|
 | AB-030 | 검토 | 023 | 숲과 마을 왕복, 주민 2명·건물 5곳까지 확장. 이동 중 예약 유지 | P/M |
-| AB-031 | 대기 | 030 | 조준·공격 준비/판정/회복 구현. 공격 한 번에 대상당 한 번 적중 | E/P |
+| AB-031 | 검토 | 030 | 조준·공격 준비/판정/회복 구현. 공격 한 번에 대상당 한 번 적중 | E/P |
 | AB-032 | 대기 | 031 | 체력·스태미나·방어·패링 구현. 판정 직전/직후와 자원 부족 검증 | E/P |
 | AB-033 | 대기 | 032 | Space 회피와 무적 구간, 달리기 비용 연결. 점프 중복과 벽 통과 없음 | P |
 | AB-034 | 대기 | 033 | 적 3종의 추적·이탈·항복과 사망 처리. 항복자 처분이 다음 대화에 반영 | E/P |
