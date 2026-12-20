@@ -11,7 +11,9 @@ namespace Ashbound.Unity
     public sealed class VillageInteraction : MonoBehaviour
     {
         [SerializeField, Tooltip("조사 거리와 지점별 문구")] private InteractionSettings _interaction;
-        private static readonly string[] Ids = { "market", "warehouse", "dock", "gate", "home" };
+        private static readonly string[] Ids = { "market", "warehouse", "dock", "gate", "home", "ranger", "herbalist", "return" };
+        private ForestTravel _travel;
+        private Transform Post(int i) => i < 5 ? _signs.Post(i) : _travel.Post(i - 5);
         private readonly InteractionFocus _focus = new InteractionFocus();
         private readonly RaycastHit2D[] _hits = new RaycastHit2D[8];
         private VillageSigns _signs;
@@ -34,6 +36,7 @@ namespace Ashbound.Unity
 
         private void Start()
         {
+            _travel = GetComponent<ForestTravel>();
             _signs = GetComponent<VillageSigns>();
             var motor = GetComponentInChildren<PlayerMotor>();
             if (!_interaction || !motor || !_signs.enabled)
@@ -86,7 +89,13 @@ namespace Ashbound.Unity
             Scan();
             string id = _focus.Complete();
             if (id == null) return;
-            _notice = _interaction.Note(_selected);
+            if (id == "return")
+            {
+                _travel.MoveTo(false);
+                _selected = -1;
+                return;
+            }
+            _notice = _selected < 5 ? _interaction.Note(_selected) : Post(_selected).name;
             _until = Time.unscaledTime + _interaction.Seconds;
             Inspected?.Invoke(id);
         }
@@ -106,10 +115,11 @@ namespace Ashbound.Unity
         {
             float range = _interaction.Range;
             _focus.BeginScan(range);
-            for (int i = 0; i < Ids.Length; i++)
+            bool outside = _travel && _travel.Outside;
+            for (int i = outside ? 5 : 0; i < (outside ? Ids.Length : 5); i++)
             {
-                Transform post = _signs.Post(i);
-                if (!post || !post.gameObject.activeInHierarchy || string.IsNullOrWhiteSpace(_interaction.Note(i)))
+                Transform post = Post(i);
+                if (!post || !post.gameObject.activeInHierarchy || (i < 5 && string.IsNullOrWhiteSpace(_interaction.Note(i))))
                     continue;
                 Vector2 target = post.position;
                 Vector2 delta = (target - _player.position) / transform.lossyScale.x;
@@ -143,7 +153,7 @@ namespace Ashbound.Unity
             }
             string key = _action.activeControl?.device is Gamepad ? "Y / △" : "E";
             string label = _notice != null && Time.unscaledTime < _until
-                ? _notice : $"[ {key} 길게 ]   {_signs.Post(_selected).name} 조사";
+                ? _notice : $"[ {key} 길게 ]   {Post(_selected).name} 조사";
             float w = Mathf.Min(470, Screen.width - 16);
             GUI.Box(new Rect((Screen.width-w)/2, Screen.height-82, w, 64), label, _style);
         }

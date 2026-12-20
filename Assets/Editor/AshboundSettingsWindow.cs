@@ -23,6 +23,7 @@ namespace Ashbound.Editor
             DrawSettings<MovementSettings>("플레이어", "_speed", "이동 속도 (칸/초)", 4);
             DrawSaves();
             DrawWorld();
+            DrawForest();
             DrawResidents();
             DrawInteraction();
             DrawDialogue();
@@ -164,7 +165,88 @@ namespace Ashbound.Editor
 
         private bool _dialogueOpen;
         private int _place;
-        private static readonly string[] PlaceIds = { "market", "warehouse", "dock", "gate", "home" };
+        private static readonly string[] PlaceIds = { "market", "warehouse", "dock", "gate", "home", "ranger", "herbalist" };
+        private static readonly string[] DialogueNames = { "시장", "창고", "부두", "성문", "집", "숲지기", "약초꾼" };
+        private bool _forestOpen, _previewOpen;
+        private DialogueSettings _scriptDraft;
+        private int _routePreview;
+
+        private void DrawForest()
+        {
+            _forestOpen = EditorGUILayout.Foldout(_forestOpen, "숲길 · 이동과 위치", true);
+            if (!_forestOpen) return;
+            var asset = AssetDatabase.LoadAssetAtPath<ForestSettings>(Folder + "ForestSettings.asset");
+            if (!asset) { EditorGUILayout.HelpBox("숲 설정 파일을 확인하세요.", MessageType.Error); return; }
+            using (var data = new SerializedObject(asset))
+            {
+                void Field(string key, string name) =>
+                    EditorGUILayout.PropertyField(data.FindProperty(key), new GUIContent(name));
+                Field("_minutes", "편도 이동 시간 (분)");
+                Field("_size", "숲 인물과 표지 크기");
+                Field("_ranger", "숲지기");
+                Field("_herbalist", "약초꾼");
+                Field("_exit", "귀환 이정표");
+                data.ApplyModifiedProperties();
+            }
+            if (!asset.Valid)
+                EditorGUILayout.HelpBox("X ±7, Y ±3.5 안에 각 지점을 1.5칸 이상 떨어뜨려 두세요.", MessageType.Error);
+            else if (GUILayout.Button("숲 설정 저장")) AssetDatabase.SaveAssetIfDirty(asset);
+        }
+
+        // GUID가 씬에 연결된 원본은 유지한다. 사본 생성과 적용 모두 별도 에셋으로 백업한다.
+        private static DialogueSettings CopyScript(DialogueSettings source)
+        {
+            var path = AssetDatabase.GenerateUniqueAssetPath(Folder + "StoryDraft.asset");
+            var copy = Instantiate(source);
+            copy.name = System.IO.Path.GetFileNameWithoutExtension(path);
+            AssetDatabase.CreateAsset(copy, path);
+            EditorGUIUtility.PingObject(copy);
+            return copy;
+        }
+
+        private void PreviewStory(DialogueSettings asset)
+        {
+            _previewOpen = EditorGUILayout.Foldout(_previewOpen, "선택 장소 대본 미리보기", true);
+            if (!_previewOpen) return;
+            _routePreview = EditorGUILayout.Popup("진행 상태", _routePreview, new[] { "첫날", "배급 다음 날", "운송 다음 날", "방관 다음 날" });
+            var rules = AssetDatabase.LoadAssetAtPath<WorldSettings>(Folder + "WorldSettings.asset");
+            var notes = AssetDatabase.LoadAssetAtPath<InteractionSettings>(Folder + "InteractionSettings.asset");
+            if (!rules || !notes) return;
+            try
+            {
+                // 실제 세션과 파일을 변경하지 않는 독립 회차다.
+                var world = new Ashbound.Application.GameSession(rules.Snapshot()).World;
+                if (_routePreview == 1) world.Choose("warehouse", Domain.GrainRoute.Share);
+                if (_routePreview == 2) world.Choose("dock", Domain.GrainRoute.Ship);
+                if (_routePreview != 0) world.Sleep();
+                string place = PlaceIds[_place];
+                var entry = asset.Find(place);
+                string note = _place < 5 ? notes.Note(_place) : DialogueNames[_place];
+                if (entry == null || string.IsNullOrWhiteSpace(note))
+                {
+                    EditorGUILayout.HelpBox("대화 또는 입구 조사가 꺼져 있습니다.", MessageType.Warning);
+                    return;
+                }
+                EditorGUILayout.LabelField(entry.title, EditorStyles.boldLabel);
+                EditorGUILayout.HelpBox(string.IsNullOrWhiteSpace(entry.opening)
+                    ? Domain.VillageStory.Describe(world, place, note) : entry.opening, MessageType.None);
+                for (int i = 0; i < 2; i++)
+                {
+                    if (i == 1 && place == "market" && world.GateBlocked)
+                    {
+                        EditorGUILayout.LabelField(asset.Caption(Domain.VillageCommand.Petition));
+                        EditorGUILayout.HelpBox(Domain.VillageStory.Execute(world, place, Domain.VillageCommand.Petition), MessageType.None);
+                        continue;
+                    }
+                    EditorGUILayout.LabelField(i == 0 ? entry.first : entry.second);
+                    foreach (var page in entry.Pages(world, place, i, note))
+                        EditorGUILayout.HelpBox(page, MessageType.None);
+                }
+                var action = Domain.VillageStory.ActionAt(world, place);
+                if (action != Domain.VillageCommand.None) EditorGUILayout.LabelField("행동", asset.Caption(action));
+            }
+            catch (System.ArgumentException e) { EditorGUILayout.HelpBox(e.Message, MessageType.Error); }
+        }
 
         private void DrawDialogue()
         {
@@ -176,13 +258,22 @@ namespace Ashbound.Editor
                 EditorGUILayout.HelpBox("DialogueSettings.asset을 확인하세요.", MessageType.Error);
                 return;
             }
+            var live = asset;
+            _scriptDraft = (DialogueSettings)EditorGUILayout.ObjectField("편집할 대본 사본", _scriptDraft, typeof(DialogueSettings), false);
+            if (_scriptDraft) asset = _scriptDraft;
+            EditorGUILayout.HelpBox(asset == live ? "현재 게임에 연결된 원본입니다." : "사본을 편집 중입니다. 적용할 때 원본을 자동 백업합니다.", MessageType.Info);
+            if (GUILayout.Button("새 사본 만들어 편집"))
+            {
+                _scriptDraft = CopyScript(asset);
+                return;
+            }
             using (var data = new SerializedObject(asset))
             {
                 EditorGUILayout.PropertyField(data.FindProperty("_enabled"), new GUIContent("대화창 사용"));
                 EditorGUILayout.PropertyField(data.FindProperty("_fontSize"), new GUIContent("글자 크기"));
-                _place = EditorGUILayout.Popup("장소", _place, Names);
+                _place = EditorGUILayout.Popup("장소", _place, DialogueNames);
                 var entry = data.FindProperty(PlaceIds[_place]);
-                EditorGUILayout.HelpBox("첫 문장은 입구 조사 설정에서 편집합니다. 짧은 문장으로 작성하세요.", MessageType.Info);
+                EditorGUILayout.PropertyField(entry.FindPropertyRelative("opening"), new GUIContent("첫 문장 · 빈칸은 자동"));
                 void Field(string key, string label, int limit)
                 {
                     var value = entry.FindPropertyRelative(key);
@@ -200,6 +291,8 @@ namespace Ashbound.Editor
                 Field("secondReply", "답변 2", 90);
                 EditorGUILayout.PropertyField(entry.FindPropertyRelative("replies"),
                     new GUIContent("질문 1 · 조건별 답변"), true);
+                EditorGUILayout.PropertyField(entry.FindPropertyRelative("secondReplies"),
+                    new GUIContent("질문 2 · 조건별 답변"), true);
                 EditorGUILayout.HelpBox("첫 항목에서 시작합니다. 조건이 맞으면 Text를 보여 준 뒤 Next로, 아니면 Otherwise로 갑니다. 빈 연결은 종료입니다.", MessageType.Info);
                 var labels = data.FindProperty("_actions");
                 EditorGUILayout.LabelField("사건 행동 · 빈칸이면 기본 문구", EditorStyles.boldLabel);
@@ -224,7 +317,12 @@ namespace Ashbound.Editor
             {
                 // 대화창을 꺼도 원본을 검증할 수 있게 직렬화된 장소 데이터를 읽는다.
                 var source = asset.Source(place);
-                try { _ = new Domain.DialogueGraph(source.replies); }
+                try
+                {
+                    if (source == null || !source.Valid) throw new System.ArgumentException("제목과 질문·답변을 모두 입력하세요.");
+                    _ = new Domain.DialogueGraph(source.replies);
+                    _ = new Domain.DialogueGraph(source.secondReplies);
+                }
                 catch (System.ArgumentException error)
                 {
                     valid = false;
@@ -232,7 +330,21 @@ namespace Ashbound.Editor
                 }
             }
             using (new EditorGUI.DisabledScope(!valid))
+            {
                 if (GUILayout.Button("대화 저장")) AssetDatabase.SaveAssetIfDirty(asset);
+                if (asset != live && GUILayout.Button("원본 백업 후 이 사본 적용"))
+                {
+                    var backup = CopyScript(live);
+                    if (!AssetDatabase.Contains(backup)) return;
+                    Undo.RecordObject(live, "대본 교체");
+                    EditorUtility.CopySerializedManagedFieldsOnly(asset, live);
+                    EditorUtility.SetDirty(live);
+                    AssetDatabase.SaveAssetIfDirty(live);
+                    Debug.Log("[AB-015] 교체 전 대본 · " + AssetDatabase.GetAssetPath(backup), backup);
+                    _scriptDraft = null;
+                }
+            }
+            if (valid) PreviewStory(asset);
         }
 
         private bool _interactionOpen;

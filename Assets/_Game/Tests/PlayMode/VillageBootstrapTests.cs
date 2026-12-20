@@ -98,6 +98,59 @@ namespace Ashbound.Tests.PlayMode
             }
         }
 
+        /// <summary>같은 세션에서 지도와 표지가 교체되고 양쪽에 그림자가 연결되어야 한다.</summary>
+        [UnityTest, Category("AB-030")]
+        public IEnumerator Forest_RoundTripKeepsSessionAndReplacesPosts()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneUtility.GetBuildIndexByScenePath(Path));
+            yield return null;
+            var host = Object.FindFirstObjectByType<SessionHost>();
+            host.GetComponent<VillageSave>().enabled = false;
+            var session = host.Session;
+            var travel = host.GetComponent<ForestTravel>();
+            var gate = host.GetComponent<VillageSigns>().Post(3);
+            var body = host.GetComponentInChildren<PlayerMotor>().GetComponent<Rigidbody2D>();
+            int start = session.AbsoluteMinute;
+            Assert.IsTrue(travel.MoveTo(true));
+            Assert.AreEqual(start + travel.Minutes, session.AbsoluteMinute);
+            Assert.IsFalse(gate.gameObject.activeInHierarchy);
+            Assert.IsTrue(travel.Post(0).gameObject.activeInHierarchy);
+            Assert.IsNotNull(travel.Post(1).Find("Sun shadow"));
+            Assert.AreEqual((Vector2)travel.Post(2).position, body.position);
+            yield return null;
+            Assert.AreEqual("return", host.GetComponent<VillageInteraction>().CurrentId);
+            Assert.IsTrue(travel.MoveTo(false));
+            yield return null;
+            Assert.AreSame(session, host.Session);
+            Assert.IsFalse(travel.Outside);
+            Assert.IsTrue(gate.gameObject.activeInHierarchy);
+            Assert.AreEqual("gate", host.GetComponent<VillageInteraction>().CurrentId);
+        }
+
+        /// <summary>두 번째 질문의 분기가 첫 질문의 대사를 바꾸지 않는지 확인한다.</summary>
+        [UnityTest, Category("AB-015")]
+        public IEnumerator ScriptCopy_IndependentSecondAnswer()
+        {
+            var script = ScriptableObject.CreateInstance<DialogueSettings>();
+            var copy = Object.Instantiate(script);
+            try
+            {
+                var original = script.Source("ranger");
+                var edited = copy.Source("ranger");
+                edited.secondReplies = new[] { new Ashbound.Domain.ReplyNode {
+                    id = "bread", text = "빵을 나눈다", condition = Ashbound.Domain.ReplyCondition.HasBread
+                }};
+                var w = new Ashbound.Application.GameSession().World;
+                Assert.AreEqual(edited.secondReply, edited.Pages(w,"ranger",1,"")[0]);
+                Assert.IsTrue(w.BuyBread());
+                Assert.AreEqual("빵을 나눈다", edited.Pages(w,"ranger",1,"")[0]);
+                Assert.AreEqual(original.secondReply, original.Pages(w,"ranger",1,"")[0]);
+                Assert.AreEqual(original.firstReply, edited.Pages(w,"ranger",0,"")[0]);
+            }
+            finally { Object.Destroy(copy); Object.Destroy(script); }
+            yield return null;
+        }
+
         /// <summary>씬 재진입과 방관 후 다음 날의 예외 일정을 실제 표지 위치와 대조한다.</summary>
         [UnityTest, Category("AB-014")]
         public IEnumerator Residents_ReturnOnceAndBakerLeavesForDock()

@@ -99,6 +99,8 @@ namespace Ashbound.Unity
             {
                 var data = slot.Read(out bool backup);
                 var candidate = data.Restore();
+                // 먼저 대상 지역 충돌체를 켜야 마을 건물이 숲의 저장 위치를 밀어내지 않는다.
+                GetComponent<ForestTravel>().Display(candidate.InForest);
                 Vector2 pos = transform.TransformPoint(new Vector3(data.tileX,data.tileY,0));
                 // 건물 재배치나 캐릭터 배율 변경으로 위치가 막혔으면 검증된 마을 중심으로 돌아온다.
                 float radius = _body.GetComponent<CircleCollider2D>().radius * transform.lossyScale.x;
@@ -112,7 +114,11 @@ namespace Ashbound.Unity
             }
             catch (FileNotFoundException) { Report(label + " 저장 기록이 없습니다."); }
             catch (DirectoryNotFoundException) { Report(label + " 저장 기록이 없습니다."); }
-            catch (Exception error) { Report(label + " 불러오기 실패 · " + error.Message); }
+            catch (Exception error)
+            {
+                GetComponent<ForestTravel>()?.Display(_host.Session.InForest);
+                Report(label + " 불러오기 실패 · " + error.Message);
+            }
         }
 
         private void OnGUI()

@@ -4,12 +4,14 @@ using Ashbound.Domain;
 
 namespace Ashbound.Application
 {
-    /// <summary>F01 전용 버전 1. JsonUtility가 읽는 필드 이름과 규칙 배열 순서를 유지한다.</summary>
+    /// <summary>F01 전용 버전 2. JsonUtility가 읽는 필드 이름과 규칙 배열 순서를 유지한다.</summary>
     [Serializable]
     public sealed class SaveData
     {
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 2;
         public int version;
+        /// <summary>v1은 마을 고정, v2는 village 또는 forest다.</summary>
+        public string area;
         public string eventId;
         public int[] rules;
         public int minute;
@@ -31,7 +33,8 @@ namespace Ashbound.Application
                 minute = session.AbsoluteMinute, fraction = w.Clock.MinuteOfDay % 1,
                 route = (int)w.Route, decision = w.DecisionMinute,
                 boughtBefore = w.BoughtBeforeDawn, boughtAfter = w.Bread - w.BoughtBeforeDawn,
-                coins = w.Coins, stock = w.Stock, tileX = x, tileY = y, endMarker = "ashbound-v1"
+                coins = w.Coins, stock = w.Stock, tileX = x, tileY = y, area = session.InForest ? "forest" : "village",
+                endMarker = "ashbound-v2"
             };
         }
 
@@ -44,7 +47,9 @@ namespace Ashbound.Application
         public GameSession Restore()
         {
             if (version > CurrentVersion) throw new NotSupportedException("더 새 버전의 저장 파일입니다.");
-            Require(version == 1 && endMarker == "ashbound-v1" && eventId == "event.grain");
+            Require(eventId == "event.grain");
+            if (version == 1) Require(endMarker == "ashbound-v1" && string.IsNullOrEmpty(area));
+            else Require(version == 2 && endMarker == "ashbound-v2" && (area == "forest" || area == "village"));
             Require(rules != null && rules.Length == 13 && minute >= WorldTime.StartMinute &&
                 minute < int.MaxValue - 2880 && fraction >= 0 && fraction < 1);
             Require(Math.Abs(tileX) <= 8 && Math.Abs(tileY) <= 4.25f);
@@ -68,6 +73,7 @@ namespace Ashbound.Application
             Require(w.Applied || boughtAfter == 0);
             for (int i=0; i<boughtAfter; i++) Require(w.BuyBread());
             Require(coins == w.Coins && stock == w.Stock);
+            candidate.RestoreArea(area == "forest");
             return candidate;
         }
     }

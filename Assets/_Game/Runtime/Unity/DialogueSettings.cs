@@ -10,13 +10,29 @@ namespace Ashbound.Unity
         [Serializable]
         public sealed class Entry
         {
+            [Tooltip("첫 문장 재정의. 빈칸이면 상황 설명을 자동 생성한다.")] public string opening;
             [Tooltip("표시 이름")] public string title;
             [Tooltip("첫 번째 질문")] public string first;
             [Tooltip("첫 번째 답변")] public string firstReply;
             [Tooltip("첫 질문의 조건별 답변. 첫 항목부터 시작하고 빈 연결에서 끝난다.")]
             public Domain.ReplyNode[] replies = Array.Empty<Domain.ReplyNode>();
             [Tooltip("두 번째 질문")] public string second;
+            [Tooltip("두 번째 질문도 첫 질문과 독립적으로 조건을 평가한다.")]
+            public Domain.ReplyNode[] secondReplies = Array.Empty<Domain.ReplyNode>();
             [Tooltip("두 번째 답변")] public string secondReply;
+
+            /// <summary>편집기 미리보기와 실제 대화가 같은 우선순위로 본문을 선택한다.</summary>
+            public System.Collections.Generic.List<string> Pages(Domain.WorldState world, string place, int question, string note)
+            {
+                var pages = new Domain.DialogueGraph(question == 0 ? replies : secondReplies).Read(world);
+                if (pages.Count == 0)
+                {
+                    if (question == 0 && place == "gate" && string.IsNullOrWhiteSpace(opening))
+                        pages.Add(Domain.VillageStory.Describe(world, place, note));
+                    else pages.Add(question == 0 ? firstReply : secondReply);
+                }
+                return pages;
+            }
 
             /// <summary>편집 중 비어 있는 항목이 있으면 기존 조사 방식으로 돌아간다.</summary>
             public bool Valid => !string.IsNullOrWhiteSpace(title) && !string.IsNullOrWhiteSpace(first)
@@ -72,6 +88,24 @@ namespace Ashbound.Unity
             secondReply = "“오늘도 가게를 열지 못했어. 시간 나면 시장에 들러 줘.” 빵집에서 온 편지다."
         };
 
+        [SerializeField] private Entry ranger = new Entry {
+            title = "숲지기",
+            opening = "길가의 소나무에 새로 난 칼자국이 있다.",
+            first = "나무의 표식을 묻는다",
+            firstReply = "“같은 길로 두 번 돌아오지 않으려고 새겨 둔 거야.”",
+            second = "마을로 가는 길을 묻는다",
+            secondReply = "“남쪽 이정표에서 내리막길을 따라가면 성문이 보여.”",
+        };
+
+        [SerializeField] private Entry herbalist = new Entry {
+            title = "약초꾼",
+            opening = "누군가 꽃대만 남기고 뿌리를 파냈다.",
+            first = "바구니를 살펴본다",
+            firstReply = "쓴풀 뿌리 사이에 푸른 실로 묶은 편지가 보인다.",
+            second = "편지의 주인을 묻는다",
+            secondReply = "“성 안에 있는 동생 거예요. 어제부터 답이 없네요.”",
+        };
+
         [SerializeField, Tooltip("선택 행동의 표시 이름. 비우면 기본 문구를 사용한다.")]
         private string[] _actions = new string[8];
 
@@ -98,7 +132,7 @@ namespace Ashbound.Unity
         {
             return id switch {
                 "market" => market, "warehouse" => warehouse, "dock" => dock,
-                "gate" => gate, "home" => home, _ => null
+                "gate" => gate, "home" => home, "ranger" => ranger, "herbalist" => herbalist, _ => null
             };
         }
     }

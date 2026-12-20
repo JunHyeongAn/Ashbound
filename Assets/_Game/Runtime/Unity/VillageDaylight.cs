@@ -46,7 +46,7 @@ namespace Ashbound.Unity
             _buildings = GetComponent<VillageSigns>();
             var motor = GetComponentInChildren<PlayerMotor>();
             if (motor) _player = motor.transform;
-            _views = GetComponentsInChildren<SpriteRenderer>();
+            _views = GetComponentsInChildren<SpriteRenderer>(true);
             _material = new Material(_shadowShader);
             foreach (var view in _views)
                 if (view.sortingOrder > 0)

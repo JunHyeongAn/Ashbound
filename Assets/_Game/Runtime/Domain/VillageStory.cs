@@ -26,6 +26,7 @@ namespace Ashbound.Domain
         /// <summary>첫날의 손익과 다음 날의 후속 단서를 표시한다. 수치는 회차 규칙에서 읽는다.</summary>
         public static string Describe(WorldState w, string place, string note)
         {
+            if (place == "ranger" || place == "herbalist") return note;
             var r = w.Rules;
             string cutoff = $"{r.Deadline / 60:00}:00";
             string market = $"빵 {w.Stock}개 · 개당 {w.Price}닢 · 소지금 {w.Coins}닢 · 가방 {w.Bread}개";
@@ -55,7 +56,7 @@ namespace Ashbound.Domain
             VillageCommand.Ship => "공식 운송을 승인한다",
             VillageCommand.Rest => "다음 새벽까지 잔다",
             VillageCommand.Buy => "빵 한 개를 산다",
-            VillageCommand.Pass => "성문 통행을 요청한다",
+            VillageCommand.Pass => "성문을 지나 숲으로 간다",
             VillageCommand.Petition => "제빵사에게 탄원서를 부탁한다",
             VillageCommand.Escort => "호송 일감을 묻는다",
             VillageCommand.Persuade => "제빵사에게 남아 달라고 부탁한다",
@@ -90,7 +91,7 @@ namespace Ashbound.Domain
                     return $"{w.Clock.Day}일째 아침. " + Describe(w,"market","");
                 case VillageCommand.Buy:
                     return w.BuyBread() ? $"빵을 샀다. 가방 {w.Bread}개 · 남은 돈 {w.Coins}닢." : "소지금이 부족하다.";
-                case VillageCommand.Pass: return w.GateBlocked ? "경비가 길을 막았다. 시장에서 탄원서를 부탁해 보자." : "경비가 통행을 허가했다. 바깥 지역은 아직 열리지 않았다.";
+                case VillageCommand.Pass: return w.GateBlocked ? "경비가 길을 막았다. 시장에서 탄원서를 부탁해 보자." : "경비가 통행을 허가했다.";
                 case VillageCommand.Petition: return "“당신 덕에 화덕에 불을 붙였어요. 이웃들에게도 서명을 받아 볼게요.”";
                 case VillageCommand.Escort: return "“다음 배에는 호위가 필요해. 강 상류에 도적이 있거든.”";
                 case VillageCommand.Persuade: return "“하루만 더 기다려 보지. 내일도 밀이 오지 않으면 떠날 거야.”";

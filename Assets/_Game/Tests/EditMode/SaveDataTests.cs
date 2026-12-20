@@ -43,7 +43,7 @@ namespace Ashbound.Tests.EditMode
             var dto = SaveData.Capture(session,0,0);
             dto.version = 100;
             Assert.Throws<NotSupportedException>(() => dto.Restore());
-            dto.version = 1;
+            dto.version = SaveData.CurrentVersion;
             dto.route = 42;
             Assert.Throws<InvalidDataException>(() => dto.Restore());
             dto.route = 0;
@@ -62,7 +62,7 @@ namespace Ashbound.Tests.EditMode
             SaveData Decode(string value)
             {
                 var dto = SaveData.Capture(new GameSession(),0,0);
-                if (value == "future") dto.version = 2;
+                if (value == "future") dto.version = SaveData.CurrentVersion + 1;
                 else if (value != "valid") throw new ArgumentException();
                 return dto;
             }

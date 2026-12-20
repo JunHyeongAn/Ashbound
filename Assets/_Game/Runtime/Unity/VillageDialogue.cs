@@ -22,7 +22,7 @@ namespace Ashbound.Unity
         private DialogueSettings.Entry _entry;
         private List<string> _pages;
         private int _page;
-        private bool HasPage => _result == null && !_confirm && _flow.Selected == 0 && _pages != null && _page < _pages.Count;
+        private bool HasPage => _result == null && !_confirm && _flow.Selected < 2 && _pages != null && _page < _pages.Count;
         private bool HasNext => HasPage && _page + 1 < _pages.Count;
         private string _opening, _place, _result;
         private SessionHost _host;
@@ -74,10 +74,10 @@ namespace Ashbound.Unity
                 if (action.enabled) active.Add(action);
         }
 
-        // 같은 대화에서 구매·수면으로 조건이 바뀔 수 있으므로 첫 질문을 선택할 때 평가한다.
-        private void EvaluateReplies()
+        // 같은 대화에서 구매·수면으로 조건이 바뀔 수 있으므로 질문을 선택할 때 평가한다.
+        private void EvaluateReplies(int question)
         {
-            try { _pages = new DialogueGraph(_entry.replies).Read(World); }
+            try { _pages = _entry.Pages(World, _place, question, _opening); }
             catch (System.ArgumentException error)
             {
                 Debug.LogWarning($"[AB-015] {_place} · {error.Message} 기본 답변을 사용합니다.", this);
@@ -180,6 +180,17 @@ namespace Ashbound.Unity
             {
                 _confirm = false;
                 if (index == 1) { _flow.Cancel(); return; }
+                if (_command == VillageCommand.Pass && _place == "gate" && !World.GateBlocked)
+                {
+                    if (GetComponent<ForestTravel>().MoveTo(true))
+                    {
+                        // 성공 시 마을 질문으로 돌아가지 않고 입력을 놓은 뒤 자동 저장한다.
+                        _flow.Cancel();
+                        _flow.Cancel();
+                    }
+                    else _result = "지금은 숲길을 이용할 수 없다.";
+                    return;
+                }
                 _result = VillageStory.Execute(World, _place, _command);
                 return;
             }
@@ -207,7 +218,7 @@ namespace Ashbound.Unity
                 _confirm = true;
                 _confirmIndex = 1; // 의도하지 않은 연속 확인은 취소로 처리한다.
             }
-            if (index == 0) EvaluateReplies();
+            if (index < 2 && _result == null) EvaluateReplies(index);
             _page = 0;
             _flow.Submit(index);
         }
@@ -224,11 +235,16 @@ namespace Ashbound.Unity
 
         private string Body()
         {
+            if (_confirm && _command == VillageCommand.Pass)
+                return World.GateBlocked ? "경비가 통행을 막고 있다." :
+                    $"숲까지 {GetComponent<ForestTravel>().Minutes}분 걸린다. 이동 중에도 시간이 흐른다.";
             if (_confirm) return VillageStory.Consequence(World, _command);
-            if (Stage != DialogueFlow.Stage.Answer) return VillageStory.Describe(World, _place, _opening);
+            if (Stage != DialogueFlow.Stage.Answer)
+                return !string.IsNullOrWhiteSpace(_entry.opening) ? _entry.opening :
+                    VillageStory.Describe(World, _place, _opening);
             if (_result != null) return _result;
             if (HasPage) return _pages[_page];
-            if (_place == "gate" && _flow.Selected == 0)
+            if (_place == "gate" && _flow.Selected == 0 && string.IsNullOrWhiteSpace(_entry.opening))
                 return VillageStory.Describe(World, _place, _opening);
             return _flow.Selected == 0 ? _entry.firstReply : _entry.secondReply;
         }
