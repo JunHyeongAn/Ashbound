@@ -12,7 +12,7 @@
 | 확인 기준 | 기준 `f08d2d3` · 편집기 도구 `4d1cfca` · 게임 코드와 Unity 테스트는 아직 없음 |
 | 완료 | AB-000 기획 및 기술 설계 초안 작성. 문서만 변경 |
 | 다음 | **AB-001** 편집기 기준선 확인 → AB-002 어셈블리와 테스트 실행 경로 구축 |
-| 진행 중 / 차단 | AB-001 · `setup/AB-001-editor-baseline` · §2.1 점검 창 검증 필요 (Unity 미설치) |
+| 진행 중 / 차단 | AB-001 · `setup/AB-001-editor-baseline` · Windows Play 확인 · PR #2 검토 중 |
 | 첫 시연 목표 | 같은 아침 저장에서 세 경로를 플레이하고 다음 날 시장, 경비, 주민의 차이를 확인한 뒤 재접속해도 유지 |
 | 문서 읽는 순서 | §2 실행 → §3 기획 → §4 구조 → §5 작업 → §6 테스트 → §7 커밋과 인계 |
 
@@ -153,7 +153,7 @@ E 입력 → InteractionPresenter → ChooseOutcome(eventId, optionId)
 
 | ID | 상태 | 선행 | 변경 대상과 완료 조건 | 검증 |
 |---|---|---|---|---|
-| AB-001 | 차단 | 000 | §2 기준으로 SampleScene 진입, 오류·패키지 변경 유무와 OS 기록 | M |
+| AB-001 | 검토 | 000 | §2 기준으로 SampleScene 진입, 오류·패키지 변경 유무와 OS 기록 | M |
 | AB-002 | 대기 | 001 | §4 어셈블리 5개 생성. 양쪽 테스트가 각각 한 건 이상 검색되고 실행됨 | E/P |
 | AB-003 | 대기 | 002 | Village 씬과 Bootstrap 생성, 빌드 목록에 추가. 두 번 진입해도 세션 하나 | P |
 | AB-004 | 대기 | 003 | Player/Move를 Update에서 읽고 Rigidbody2D로 FixedUpdate 이동. 대각선 속도 제한, 벽 관통 방지 | P |
@@ -241,6 +241,7 @@ done
 |---|---|---|---|
 | AB-000 | Git 초기 파일, 패키지, 씬과 입력 매핑 대조 | 문서 기준 확인 | 구현 및 Unity 테스트 미실행 |
 | AB-001 | 2026-12-20 UTC · `4d1cfca` · Debian 13 · Python 3.12.14 | §2.1 설정 6/6 및 테스트 4/4 통과, 실패·건너뜀 0. Packages와 ProjectSettings 변경 없음 | Unity 6000.3.24f1 미설치. E/P 미실행. 편집기 컴파일·Play·복원 후 diff 미확인 |
+| AB-001 | 2026-12-20 13:25:05 UTC · Windows 11 (10.0.26300) · Unity 6000.3.24f1 · PR #2 | 사용자 점검 창 보고 5/5 확인 (편집기 버전, SampleScene, 빌드 목록, 활성 씬, 실행 중) | Windows Console 오류 수와 패키지 복원 후 Git 차이는 보고에 포함되지 않음 |
 
 새 행에는 작업 ID, 날짜, 검증한 코드 리비전, OS·Unity 버전, E/P별 실행·실패·건너뜀 수, 수동 결과, 증거 위치, 미실행 사유를 적는다.
 
@@ -292,6 +293,6 @@ ChoiceResult ChooseOutcome(string optionId);
 | 작업 / 브랜치 | 결정과 이유 | 변경 파일 / 검증 | 다음 행동과 주의점 |
 |---|---|---|---|
 | AB-000 · docs/AB-000-project-plan | 선택의 지속성을 먼저 검증하려고 전투보다 마을 사건을 앞에 배치 | README.md · §6 | AB-001에서 기존 SampleScene 실행. 게임 코드 없음 |
-| AB-001 · Codex · setup/AB-001-editor-baseline | 편집기 없이도 설정 검사 가능하도록 분리 | Assets/Editor, Tools · §2.1 및 §6 | Unity에서 프로젝트 점검 창 열기 → SampleScene 실행 결과와 패키지 변경 기록 후 AB-002 진행 |
+| AB-001 · Codex · setup/AB-001-editor-baseline | 편집기 없이도 설정 검사 가능하도록 분리 | Assets/Editor, Tools · §2.1 및 §6 | PR #2 · 사용자 실행 확인. AB-002 병행, Console 및 패키지 차이 확인 필요 |
 
 새 기록에는 담당, 작업 ID, 브랜치·PR, 결정과 근거, 변경 경로, 마지막 성공 단계, 실패 재현법, 다음에 열 파일을 포함한다. 설계가 바뀌면 해당 본문도 갱신해 현재 규칙을 한 곳에서 찾을 수 있게 한다.
