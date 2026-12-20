@@ -1,0 +1,10 @@
+{
+    "name": "Ashbound.Unity",
+    "rootNamespace": "Ashbound.Unity",
+    "references": [
+        "Ashbound.Domain",
+        "Ashbound.Application",
+        "Unity.InputSystem"
+    ],
+    "noEngineReferences": false
+}
