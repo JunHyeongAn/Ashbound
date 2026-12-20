@@ -27,7 +27,7 @@ namespace Ashbound.Unity
                     new Vector2(.5f, 0), 16, 0, SpriteMeshType.FullRect);
                 var view = _posts[i].gameObject.AddComponent<SpriteRenderer>();
                 view.sprite = _sprites[i];
-                // 배경 0, 표지 1, 플레이어 2 순서로 가림을 방지한다.
+                // 배경 -2, 그림자 -1, 표지 1, 플레이어 2 순서로 가림을 방지한다.
                 view.sortingOrder = 1;
             }
         }

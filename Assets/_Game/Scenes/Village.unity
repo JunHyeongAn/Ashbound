@@ -363,6 +363,7 @@ GameObject:
   - component: {fileID: 719394803}
   - component: {fileID: 719394804}
   - component: {fileID: 719394805}
+  - component: {fileID: 719394806}
   m_Layer: 0
   m_Name: VillageBootstrap
   m_TagString: Untagged
@@ -406,6 +407,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2185112a21fb462eb1a9abc80b9f44e7, type: 3}
   m_Name:
   m_EditorClassIdentifier:
+  _crateTexture: {fileID: 2800000, guid: d0af288743f34a30b4a6b586dce48050, type: 3}
   _yard: {fileID: 2800000, guid: 6cb94fbc157343b088e078126e7927af, type: 3}
   _traveler: {fileID: 2800000, guid: 6719ee17cebe4fc69e0ff8f8cdacc2b4, type: 3}
   _worldScale: {fileID: 11400000, guid: 5184f8c543424c00be94a213de740d65, type: 2}
@@ -425,6 +427,20 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   _signs: {fileID: 2800000, guid: cbcefde895c44a3787e2b89498e84803, type: 3}
   _layout: {fileID: 11400000, guid: 6166af70be584c2393989c758f332209, type: 2}
+--- !u!114 &719394806
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 719394800}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4deac5af45124c4b9efef6cdc9ebdde8, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  _daylight: {fileID: 11400000, guid: b05c8a309ae24ea6a0a34f4ecc1ca6c7, type: 2}
+  _shadowShader: {fileID: 4800000, guid: 0dd8eb06412942e2993c347ebc7a2838, type: 3}
 --- !u!4 &719394802
 Transform:
   m_ObjectHideFlags: 0

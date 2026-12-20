@@ -81,6 +81,33 @@ namespace Ashbound.Tests.PlayMode
             }
         }
 
+        /// <summary>시간 미리보기는 회차 시각을 고정하고 야간 직사 그림자를 숨긴다.</summary>
+        [UnityTest, Category("AB-010")]
+        public IEnumerator Daylight_Preview_StopsClockAndHidesNightShadows()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneUtility.GetBuildIndexByScenePath(Path), LoadSceneMode.Single);
+            yield return null;
+            var cycle = Object.FindFirstObjectByType<VillageDaylight>();
+            Assert.That(cycle, Is.Not.Null);
+            var clock = cycle.GetComponent<SessionHost>().Session.Clock;
+            double before = clock.MinuteOfDay;
+            cycle.PreviewMinute = 0;
+            yield return null;
+            yield return null;
+            Assert.That(clock.MinuteOfDay, Is.EqualTo(before));
+            var player = cycle.transform.Find("Player");
+            var shadow = player.Find("Sun shadow").GetComponent<MeshRenderer>();
+            Assert.That(shadow.enabled, Is.False);
+            Assert.That(cycle.GetComponentsInChildren<MeshFilter>().Length, Is.GreaterThanOrEqualTo(11));
+            cycle.PreviewMinute = 720;
+            yield return null;
+            yield return null;
+            Assert.That(clock.MinuteOfDay, Is.EqualTo(before));
+            Assert.That(shadow.sharedMaterial.shader.isSupported, Is.True);
+            Assert.That(shadow.enabled, Is.EqualTo(shadow.sharedMaterial.GetFloat("_Opacity") > 0));
+            cycle.PreviewMinute = -1;
+        }
+
         /// <summary>다음 테스트가 마을 오브젝트를 발견하지 않도록 임시 빈 씬으로 교체한다.</summary>
         [UnityTearDown]
         public IEnumerator UnloadVillage()

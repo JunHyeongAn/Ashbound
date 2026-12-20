@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c396ee90402047b2964846d0c0226e51, type: 3}
+  m_Name: DaylightSettings
+  m_EditorClassIdentifier:
+  _rate: 1
+  _sunrise: 6
+  _sunset: 18
+  _day: {r: 1, g: 1, b: 1, a: 1}
+  _dusk: {r: 1, g: 0.65, b: 0.43, a: 1}
+  _night: {r: 0.36, g: 0.45, b: 0.71, a: 1}
+  _opacity: 0.46
+  _length: 1
+  _showClock: 1

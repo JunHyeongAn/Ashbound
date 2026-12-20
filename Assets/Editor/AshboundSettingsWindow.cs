@@ -20,14 +20,77 @@ namespace Ashbound.Editor
             DrawSettings<WorldScaleSettings>("마을 전체 · 다음 Play부터 적용", "_scalePercent", "에셋 크기 (%)", 75);
             DrawSettings<CameraSettings>("카메라 · 높을수록 멀리", "_viewPercent", "시야 (%)", 121);
             DrawSettings<MovementSettings>("플레이어", "_speed", "이동 속도 (칸/초)", 4);
+            DrawDaylight();
             DrawVillage();
             EditorGUILayout.EndScrollView();
+        }
+
+        private bool _lightingOpen = true;
+
+        private void DrawDaylight()
+        {
+            _lightingOpen = EditorGUILayout.Foldout(_lightingOpen, "시간 · 낮밤 · 그림자", true);
+            if (!_lightingOpen) return;
+            var asset = AssetDatabase.LoadAssetAtPath<DaylightSettings>(Folder + "DaylightSettings.asset");
+            if (!asset)
+            {
+                EditorGUILayout.HelpBox("DaylightSettings.asset을 확인하세요.", MessageType.Error);
+                return;
+            }
+
+            using (var data = new SerializedObject(asset))
+            {
+                void Field(string key, string title) =>
+                    EditorGUILayout.PropertyField(data.FindProperty(key), new GUIContent(title));
+                Field("_rate", "게임 분 / 실제 초");
+                Field("_sunrise", "일출 (시)");
+                Field("_sunset", "일몰 (시)");
+                Field("_day", "한낮");
+                Field("_dusk", "박명");
+                Field("_night", "밤");
+                Field("_opacity", "그림자 농도");
+                Field("_length", "그림자 길이");
+                Field("_showClock", "시계 표시");
+                data.ApplyModifiedProperties();
+            }
+            if (GUILayout.Button("시간과 조명 기본값 복원"))
+            {
+                var initial = CreateInstance<DaylightSettings>();
+                Undo.RecordObject(asset, "시간과 조명 복원");
+                EditorUtility.CopySerializedManagedFieldsOnly(initial, asset);
+                EditorUtility.SetDirty(asset);
+                DestroyImmediate(initial);
+            }
+            if (GUILayout.Button("시간과 조명 저장")) AssetDatabase.SaveAssetIfDirty(asset);
+
+            if (!EditorApplication.isPlaying) return;
+            var light = Object.FindFirstObjectByType<VillageDaylight>();
+            if (!light) return;
+            EditorGUILayout.HelpBox("미리보기 중 시계가 멈춥니다. 실시간 복귀 또는 창 닫기로 해제하세요.", MessageType.Info);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("아침")) light.PreviewMinute = (asset.Sunrise + 2) * 60;
+                if (GUILayout.Button("정오")) light.PreviewMinute = 720;
+                if (GUILayout.Button("해질녘")) light.PreviewMinute = asset.Sunset * 60;
+                if (GUILayout.Button("밤")) light.PreviewMinute = 1320;
+            }
+            if (light.PreviewMinute >= 0)
+            {
+                int minute = light.PreviewMinute;
+                light.PreviewMinute = EditorGUILayout.IntSlider($"{minute / 60:00}:{minute % 60:00}", minute, 0, 1439);
+                if (GUILayout.Button("실시간 복귀")) light.PreviewMinute = -1;
+            }
         }
 
         private VillageSettings _draft;
 
         private void OnDisable()
         {
+            if (EditorApplication.isPlaying)
+            {
+                var light = Object.FindFirstObjectByType<VillageDaylight>();
+                if (light) light.PreviewMinute = -1;
+            }
             if (_draft) DestroyImmediate(_draft);
         }
 

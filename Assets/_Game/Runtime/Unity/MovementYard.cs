@@ -33,6 +33,9 @@ namespace Ashbound.Unity
             transform.localScale = new Vector3(scale, scale, 1f);
         }
 
+        [SerializeField, Tooltip("바닥과 독립된 16×16 나무 상자")]
+        private Texture2D _crateTexture;
+        private Sprite _crate;
         private Sprite _ground;
 
         private Camera _camera;
@@ -45,7 +48,7 @@ namespace Ashbound.Unity
 
         private void Start()
         {
-            if (!_cameraSettings || !_movementSettings || !_yard || !_traveler || _yard.width != 1344 || _yard.height != 768 ||
+            if (!_crateTexture || _crateTexture.width != 16 || _crateTexture.height != 16 || !_cameraSettings || !_movementSettings || !_yard || !_traveler || _yard.width != 1344 || _yard.height != 768 ||
                 _traveler.width != 72 || _traveler.height != 96)
             {
                 Debug.LogError("[AB-004] MovementYard 설정 및 원화 연결과 해상도를 확인하세요.", this);
@@ -59,7 +62,11 @@ namespace Ashbound.Unity
             }
             _ground = Sprite.Create(_yard, new Rect(0, 0, _yard.width, _yard.height), Vector2.one * .5f,
                 16, 0, SpriteMeshType.FullRect);
-            Child("Yard").AddComponent<SpriteRenderer>().sprite = _ground;
+            var floor = Child("Yard").AddComponent<SpriteRenderer>();
+            floor.sprite = _ground;
+            floor.sortingOrder = -2;
+            _crate = Sprite.Create(_crateTexture, new Rect(0, 0, 16, 16), new Vector2(.5f, 0),
+                16, 0, SpriteMeshType.FullRect);
             // 중앙 320×180 영역의 좌상단 픽셀 좌표. 위쪽 돌담에는 캐릭터 머리가 잘리지 않을 여백을 둔다.
             Block("North", 0, 0, 320, 27);
             Block("South", 0, 158, 320, 22);
@@ -87,6 +94,17 @@ namespace Ashbound.Unity
         private void Block(string label, int x, int y, int width, int height)
         {
             var box = Child(label).AddComponent<BoxCollider2D>();
+            // 상자 묶음에 속한 개별 원화를 같은 충돌 영역 기준으로 배치한다.
+            if (height == 16 && width % 16 == 0)
+            {
+                for (int left = x; left < x + width; left += 16)
+                {
+                    var view = Child("Crate").AddComponent<SpriteRenderer>();
+                    view.transform.localPosition = new Vector3(left + 8 - 160, 90 - y - height) / 16f;
+                    view.sprite = _crate;
+                    view.sortingOrder = 1;
+                }
+            }
             box.size = new Vector2(width, height) / 16f;
             box.offset = new Vector2(x + width * .5f - 160, 90 - y - height * .5f) / 16f;
         }
@@ -94,6 +112,7 @@ namespace Ashbound.Unity
         private void OnDestroy()
         {
             if (_ground != null) Destroy(_ground);
+            if (_crate != null) Destroy(_crate);
         }
     }
 }

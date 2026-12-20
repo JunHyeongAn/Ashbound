@@ -73,7 +73,7 @@ for x in (36, 283):
             tuft(x+rng.randrange(-4, 6), y+rng.randrange(-6, 7), (shade, leaf, lime))
 # 서로 다른 높이의 목재와 황동 띠로 보강한 이동 방해물.
 def crate(x, y):
-    d.rectangle((x+2, y+2, x+18, y+18), shade)
+
     d.rectangle((x, y, x+15, y+15), ink)
     for i in range(1, 15, 4):
         d.rectangle((x+i, y+1, x+min(i+2, 14), y+14), wood)
@@ -86,8 +86,11 @@ def crate(x, y):
     d.line((x+3, y+12, x+12, y+7), sand, 2)
 
 
-for pos in [(192,82),(208,82),(80,46),(96,46),(80,62)]:
-    crate(*pos)
+# 햇빛 방향은 런타임에서 바뀌므로 상자와 투영 그림자를 지면에 굽지 않는다.
+box = Image.new("RGBA", (16, 16))
+d = ImageDraw.Draw(box)
+crate(0, 0)
+box.save(ART/"Crate.png")
 # 중앙 320×180의 충돌 좌표를 유지하며 바깥쪽 수풀까지 그린다.
 outer = Image.new("RGBA", (1344, 768), shade)
 outer.paste(yard, (512, 294))

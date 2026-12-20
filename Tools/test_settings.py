@@ -13,10 +13,17 @@ def guid(path):
 class SettingsTests(unittest.TestCase):
     def test_settings_links(self):
         scene = (GAME/'Scenes/Village.unity').read_text()
-        for name in ('CameraSettings', 'WorldScaleSettings', 'MovementSettings', 'VillageSettings'):
+        for name in ('DaylightSettings', 'CameraSettings', 'WorldScaleSettings', 'MovementSettings', 'VillageSettings'):
             asset = GAME/f'Settings/{name}.asset'
             self.assertIn(guid(GAME/f'Runtime/Unity/{name}.cs'), asset.read_text())
             self.assertIn(guid(asset), scene)
+
+    def test_daylight_dependencies(self):
+        scene = (GAME/'Scenes/Village.unity').read_text()
+        self.assertIn(guid(GAME/'Art/SunShadow.shader'), scene)
+        self.assertIn(guid(GAME/'Runtime/Unity/VillageDaylight.cs'), scene)
+        self.assertIn('DaylightSettings.asset',
+                      (GAME.parent/'Editor/AshboundSettingsWindow.cs').read_text())
 
     def test_view_fits_backdrop(self):
         for percent in (100, 110, 121, 150):
