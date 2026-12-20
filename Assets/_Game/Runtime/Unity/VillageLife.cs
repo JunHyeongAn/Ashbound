@@ -10,6 +10,8 @@ namespace Ashbound.Unity
     {
         [SerializeField, Tooltip("주민 세 명과 사건 소품 시트")] private Texture2D _residents;
         [SerializeField, Tooltip("주민 이동과 크기 설정")] private WorldSettings _rules;
+        [SerializeField, Tooltip("제빵사, 경비, 뱃사공 순서")] private ResidentView[] _templates;
+        private readonly ResidentView[] _actors = new ResidentView[3];
         private readonly Sprite[] _sprites = new Sprite[9];
         private readonly SpriteRenderer[] _people = new SpriteRenderer[3];
         private readonly SpriteRenderer[] _loaves = new SpriteRenderer[4];
@@ -31,9 +33,10 @@ namespace Ashbound.Unity
             _host = GetComponent<SessionHost>();
             _signs = GetComponent<VillageSigns>();
             _dialogue = GetComponent<VillageDialogue>();
-            if (!_rules || !_residents || _residents.width != 144 || _residents.height != 24 || !_signs.enabled)
+            if (_templates == null || _templates.Length != 3 || System.Array.Exists(_templates, t => !t)
+                || !_rules || !_residents || _residents.width != 144 || _residents.height != 24 || !_signs.enabled)
             {
-                Debug.LogError("[AB-014] 주민 설정·표지·시트를 확인하세요.", this);
+                Debug.LogError("[AB-014] 주민 프리팹·설정·표지·시트를 확인하세요.", this);
                 enabled = false;
                 return;
             }
@@ -42,7 +45,11 @@ namespace Ashbound.Unity
             for (int i = 0; i < _sprites.Length; i++)
                 _sprites[i] = Sprite.Create(_residents,new Rect(16*i,0,16,24),new Vector2(.5f,0),16,0,SpriteMeshType.FullRect);
             for (int i = 0; i < 3; i++)
-                _people[i] = Make(_sprites[i], new[] { "제빵사", "경비", "뱃사공" }[i], Vector2.zero, 2);
+            {
+                _actors[i] = Instantiate(_templates[i], transform, false);
+                _actors[i].name = _templates[i].name;
+                _people[i] = _actors[i].Bind(_sprites);
+            }
             for (int i = 0; i < 4; i++)
                 _loaves[i] = Make(_sprites[3], "빵", At(0) + new Vector2(-1.05f + .69f*i, .89f), 2, .68f);
             _barrier = Make(_sprites[4], "통행 금지", At(3) + new Vector2(.66f,.5f), 2);
@@ -89,8 +96,7 @@ namespace Ashbound.Unity
                 "market" => At(0), "dock" => At(2), "gate" => At(3),
                 "home" => At(4), _ => Vector2.zero
             };
-            Vector2 offset = location == "home" || location == "inn"
-                ? new Vector2(i-1, -.65f) : new Vector2(i == 2 ? .86f : -.86f, -.15f);
+            Vector2 offset = _actors[i].Offset(location);
             return Walkable(anchor + offset) ? anchor + offset : anchor;
         }
 
@@ -148,11 +154,11 @@ namespace Ashbound.Unity
             for (int i = 0; i < 3; i++)
             {
                 var actor = _people[i].transform;
-                actor.localScale = Vector3.one * _rules.ResidentScale;
+                actor.localScale = Vector3.one * (_rules.ResidentScale * _actors[i].Size);
                 if (_dialogue.Locked || _paths[i].Count == 0) continue;
                 Vector2 next = _paths[i].Peek();
                 Vector2 current = actor.localPosition;
-                var moved = Vector2.MoveTowards(current, next, Time.deltaTime * _rules.WalkSpeed);
+                var moved = Vector2.MoveTowards(current, next, Time.deltaTime * _rules.WalkSpeed * _actors[i].Speed);
                 if (moved.x != current.x) _people[i].flipX = moved.x < current.x;
                 actor.localPosition = moved;
                 if (moved == next) _paths[i].Dequeue();

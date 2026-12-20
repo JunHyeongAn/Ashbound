@@ -23,6 +23,7 @@ namespace Ashbound.Editor
             DrawSettings<MovementSettings>("플레이어", "_speed", "이동 속도 (칸/초)", 4);
             DrawSaves();
             DrawWorld();
+            DrawResidents();
             DrawInteraction();
             DrawDialogue();
             DrawDaylight();
@@ -121,6 +122,44 @@ namespace Ashbound.Editor
             EditorGUILayout.HelpBox($"현재 {w.Route} · 익일 적용 {w.Applied} · 빵 {w.Stock}개 / {w.Price}닢\n" +
                 $"제빵사 {w.Location(w.Baker)} 신뢰 {w.Baker.Trust} · 경비 {w.Location(w.Guard)}\n" +
                 $"뱃사공 {w.Location(w.Boatman)} 신뢰 {w.Boatman.Trust}", MessageType.Info);
+        }
+
+        private bool _residentOpen;
+        private int _resident;
+        private static readonly string[] ResidentNames = { "제빵사", "경비", "뱃사공" };
+        private static readonly string[] ResidentFiles = { "Baker", "Guard", "Boatman" };
+
+        // 실행 중 인스턴스에만 저장하고 잃어버리는 일이 없도록 원본 프리팹을 편집한다.
+        private void DrawResidents()
+        {
+            _residentOpen = EditorGUILayout.Foldout(_residentOpen, "주민별 외형과 경유지", true);
+            if (!_residentOpen) return;
+            _resident = EditorGUILayout.Popup("주민", _resident, ResidentNames);
+            string path = "Assets/_Game/Prefabs/" + ResidentFiles[_resident] + ".prefab";
+            var root = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (!root || !root.TryGetComponent<ResidentView>(out var actor))
+            {
+                EditorGUILayout.HelpBox(path + " 연결을 확인하세요.", MessageType.Error);
+                return;
+            }
+            EditorGUILayout.HelpBox("세계 설정에 개인 배율을 곱합니다. 위치는 기준점에서 오른쪽과 위쪽이 양수입니다. 다음 마을 진입부터 반영됩니다.", MessageType.Info);
+            using (var data = new SerializedObject(actor))
+            {
+                void Field(string key, string label) =>
+                    EditorGUILayout.PropertyField(data.FindProperty(key), new GUIContent(label));
+                Field("_column", "주민 시트 열");
+                Field("_size", "크기 배율");
+                Field("_speed", "속도 배율");
+                Field("_work", "근무지 입구 기준");
+                Field("_inn", "공터 중심 기준");
+                Field("_home", "집 입구 기준");
+                data.ApplyModifiedProperties();
+            }
+            if (GUILayout.Button("선택 주민 저장"))
+            {
+                PrefabUtility.SavePrefabAsset(root, out bool success);
+                if (!success) Debug.LogError("[AB-014] 저장 실패 · " + path);
+            }
         }
 
         private bool _dialogueOpen;

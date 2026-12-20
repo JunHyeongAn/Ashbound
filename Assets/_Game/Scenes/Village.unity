@@ -486,6 +486,10 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   _rules: {fileID: 11400000, guid: 116538677ec649d080c892f60bde6f4b, type: 2}
+  _templates:
+  - {fileID: 11400000, guid: ad828c7067144e43a8f323fe7d9a77d1, type: 3}
+  - {fileID: 11400000, guid: a32c9963ad2646478f23c87465df2862, type: 3}
+  - {fileID: 11400000, guid: 3629701571a9443d96a8dd648b742a49, type: 3}
   _residents: {fileID: 2800000, guid: b164d4f823ad48fa856a49eccbdeb392, type: 3}
 --- !u!114 &719394810
 MonoBehaviour:

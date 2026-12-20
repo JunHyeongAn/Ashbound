@@ -11,6 +11,20 @@ def guid(path):
 
 
 class SettingsTests(unittest.TestCase):
+    def test_resident_prefabs(self):
+        scene = (GAME/'Scenes/Village.unity').read_text()
+        links = scene.split('  _templates:', 1)[1].split('  _residents:', 1)[0]
+        expected = []
+        for i, name in enumerate(('Baker', 'Guard', 'Boatman')):
+            prefab = GAME/f'Prefabs/{name}.prefab'
+            expected.append(guid(prefab))
+            content = prefab.read_text()
+            self.assertIn(guid(GAME/'Runtime/Unity/ResidentView.cs'), content)
+            self.assertIn(f'_column: {i}', content)
+            for field in ('work', 'inn', 'home'):
+                self.assertIn(f'_{field}:', content)
+        self.assertEqual(expected, re.findall(r'fileID: 11400000, guid: (\w+)', links))
+
     def test_settings_links(self):
         scene = (GAME/'Scenes/Village.unity').read_text()
         for name in ('SaveSettings', 'WorldSettings', 'DialogueSettings', 'InteractionSettings', 'DaylightSettings', 'CameraSettings', 'WorldScaleSettings', 'MovementSettings', 'VillageSettings'):

@@ -98,6 +98,43 @@ namespace Ashbound.Tests.PlayMode
             }
         }
 
+        /// <summary>씬 재진입과 방관 후 다음 날의 예외 일정을 실제 표지 위치와 대조한다.</summary>
+        [UnityTest, Category("AB-014")]
+        public IEnumerator Residents_ReturnOnceAndBakerLeavesForDock()
+        {
+            for (int visit = 0; visit < 2; visit++)
+            {
+                yield return SceneManager.LoadSceneAsync(SceneUtility.GetBuildIndexByScenePath(Path));
+                yield return null;
+                var host = Object.FindFirstObjectByType<SessionHost>();
+                host.GetComponent<VillageSave>().enabled = false;
+                var signs = host.GetComponent<VillageSigns>();
+                var actors = Object.FindObjectsByType<ResidentView>(FindObjectsSortMode.None);
+                Assert.AreEqual(3, actors.Length);
+                int CountNear(int post)
+                {
+                    int count = 0;
+                    foreach (var actor in actors)
+                        if (Vector3.Distance(actor.transform.localPosition, signs.Post(post).localPosition) < 1.3f)
+                            count++;
+                    return count;
+                }
+                Assert.AreEqual(1, CountNear(0));
+                Assert.AreEqual(1, CountNear(2));
+                Assert.AreEqual(1, CountNear(3));
+                host.Session.World.Sleep();
+                yield return null;
+                yield return null;
+                Assert.AreEqual(1, CountNear(2));
+                Assert.AreEqual(2, CountNear(4));
+                host.Session.Clock.Advance(120);
+                yield return null;
+                yield return null;
+                Assert.AreEqual(2, CountNear(2));
+                Assert.AreEqual(1, CountNear(3));
+            }
+        }
+
         /// <summary>가상 키보드로 별도 폴더에 저장하고 새 세션과 마을 표시까지 확인한다.</summary>
         [UnityTest, Category("AB-023")]
         public IEnumerator Share_SaveAndReload_RestoresMarketAndGate()
