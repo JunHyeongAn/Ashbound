@@ -13,7 +13,7 @@ def guid(path):
 class SettingsTests(unittest.TestCase):
     def test_settings_links(self):
         scene = (GAME/'Scenes/Village.unity').read_text()
-        for name in ('InteractionSettings', 'DaylightSettings', 'CameraSettings', 'WorldScaleSettings', 'MovementSettings', 'VillageSettings'):
+        for name in ('DialogueSettings', 'InteractionSettings', 'DaylightSettings', 'CameraSettings', 'WorldScaleSettings', 'MovementSettings', 'VillageSettings'):
             asset = GAME/f'Settings/{name}.asset'
             self.assertIn(guid(GAME/f'Runtime/Unity/{name}.cs'), asset.read_text())
             self.assertIn(guid(asset), scene)
@@ -33,6 +33,18 @@ class SettingsTests(unittest.TestCase):
         self.assertIn(guid(GAME/'Runtime/Unity/VillageDaylight.cs'), scene)
         self.assertIn('DaylightSettings.asset',
                       (GAME.parent/'Editor/AshboundSettingsWindow.cs').read_text())
+
+    def test_dialogue_wiring(self):
+        scene = (GAME/'Scenes/Village.unity').read_text()
+        self.assertIn(guid(GAME/'Runtime/Unity/VillageDialogue.cs'), scene)
+        data = (GAME/'Settings/DialogueSettings.asset').read_text(encoding='utf-8-sig')
+        for place in ('market', 'warehouse', 'dock', 'gate', 'home'):
+            self.assertIn('  ' + place + ':', data)
+        import json
+        actions = json.loads((GAME.parent/'Settings/InputSystem_Actions.inputactions').read_text())
+        maps = {m['name']: {a['name'] for a in m['actions']} for m in actions['maps']}
+        self.assertTrue({'Attack', 'Interact', 'Move'} <= maps['Player'])
+        self.assertTrue({'Navigate', 'Submit', 'Cancel', 'Click', 'Point'} <= maps['UI'])
 
     def test_view_fits_backdrop(self):
         for percent in (100, 110, 121, 150):

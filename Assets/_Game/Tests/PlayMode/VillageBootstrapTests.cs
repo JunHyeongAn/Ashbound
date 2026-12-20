@@ -170,6 +170,77 @@ namespace Ashbound.Tests.PlayMode
             }
         }
 
+        /// <summary>기본 설정에서 E 조사부터 질문 선택과 입력 반환까지 실제 UI 맵을 거친다.</summary>
+        [UnityTest, Category("AB-008")]
+        public IEnumerator Village_Dialogue_FreezesUntilButtonsReleased()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneUtility.GetBuildIndexByScenePath(Path), LoadSceneMode.Single);
+            yield return null;
+            var dialogue = Object.FindFirstObjectByType<VillageDialogue>();
+            var sign = dialogue.GetComponent<VillageSigns>().Post(0);
+            var motor = dialogue.GetComponentInChildren<PlayerMotor>();
+            var body = motor.GetComponent<Rigidbody2D>();
+            var clock = dialogue.GetComponent<SessionHost>().Session.Clock;
+            var player = InputSystem.actions.FindActionMap("Player", true);
+            var attack = player.FindAction("Attack", true);
+            bool attackBefore = attack.enabled;
+            int attacks = 0;
+            void CountAttack(InputAction.CallbackContext context) => attacks++;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                attack.Enable();
+                attack.performed += CountAttack;
+                body.position = sign.position;
+                Physics2D.SyncTransforms();
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
+                yield return new WaitForSecondsRealtime(InputSystem.settings.defaultHoldTime + .25f);
+                yield return null;
+                Assert.That(dialogue.Stage, Is.EqualTo(Domain.DialogueFlow.Stage.Questions));
+                Assert.That(player.enabled, Is.False);
+                Assert.That(motor.enabled, Is.False);
+                double time = clock.MinuteOfDay;
+                Vector2 feet = body.position;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Enter));
+                yield return null;
+                yield return null;
+                Assert.That(dialogue.Stage, Is.EqualTo(Domain.DialogueFlow.Stage.Answer));
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.D));
+                yield return new WaitForFixedUpdate();
+                yield return null;
+                Assert.That(body.position, Is.EqualTo(feet));
+                Assert.That(clock.MinuteOfDay, Is.EqualTo(time));
+
+                // Esc 두 번으로 목록과 종료를 거친다. E를 누른 동안은 재개방을 막아야 한다.
+                for (int i = 0; i < 2; i++)
+                {
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E, Key.Escape));
+                    yield return null;
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
+                    yield return null;
+                }
+                Assert.That(dialogue.Stage, Is.EqualTo(Domain.DialogueFlow.Stage.Releasing));
+                Assert.That(player.enabled, Is.False);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+                yield return null;
+                yield return null;
+                Assert.That(dialogue.Locked, Is.False);
+                Assert.That(player.FindAction("Interact", true).enabled, Is.True);
+                Assert.That(motor.enabled, Is.True);
+                Assert.That(attack.enabled, Is.True);
+                Assert.That(attacks, Is.Zero);
+            }
+            finally
+            {
+                dialogue.enabled = false;
+                attack.performed -= CountAttack;
+                if (!attackBefore) attack.Disable();
+                InputSystem.RemoveDevice(keyboard);
+            }
+        }
+
         /// <summary>다음 테스트가 마을 오브젝트를 발견하지 않도록 임시 빈 씬으로 교체한다.</summary>
         [UnityTearDown]
         public IEnumerator UnloadVillage()

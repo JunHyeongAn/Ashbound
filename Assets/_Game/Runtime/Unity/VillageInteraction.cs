@@ -29,6 +29,9 @@ namespace Ashbound.Unity
         /// <summary>현재 조사할 수 있는 지점 ID다. 대상이 없으면 null이다.</summary>
         public string CurrentId => _selected < 0 ? null : Ids[_selected];
 
+        /// <summary>Inspected 콜백 동안 대화 첫 문장으로 가져올 수 있는 조사 결과다.</summary>
+        public string LastNote => _notice;
+
         private void Start()
         {
             _signs = GetComponent<VillageSigns>();

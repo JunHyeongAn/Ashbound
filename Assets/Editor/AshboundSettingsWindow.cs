@@ -22,9 +22,62 @@ namespace Ashbound.Editor
             DrawSettings<MovementSettings>("여행자 · 다음 Play부터 적용", "_playerPercent", "캐릭터 크기 (%)", 70);
             DrawSettings<MovementSettings>("플레이어", "_speed", "이동 속도 (칸/초)", 4);
             DrawInteraction();
+            DrawDialogue();
             DrawDaylight();
             DrawVillage();
             EditorGUILayout.EndScrollView();
+        }
+
+        private bool _dialogueOpen;
+        private int _place;
+        private static readonly string[] PlaceIds = { "market", "warehouse", "dock", "gate", "home" };
+
+        private void DrawDialogue()
+        {
+            _dialogueOpen = EditorGUILayout.Foldout(_dialogueOpen, "대화 · 질문과 답변", true);
+            if (!_dialogueOpen) return;
+            var asset = AssetDatabase.LoadAssetAtPath<DialogueSettings>(Folder + "DialogueSettings.asset");
+            if (!asset)
+            {
+                EditorGUILayout.HelpBox("DialogueSettings.asset을 확인하세요.", MessageType.Error);
+                return;
+            }
+            using (var data = new SerializedObject(asset))
+            {
+                EditorGUILayout.PropertyField(data.FindProperty("_enabled"), new GUIContent("대화창 사용"));
+                EditorGUILayout.PropertyField(data.FindProperty("_fontSize"), new GUIContent("글자 크기"));
+                _place = EditorGUILayout.Popup("장소", _place, Names);
+                var entry = data.FindProperty(PlaceIds[_place]);
+                EditorGUILayout.HelpBox("첫 문장은 입구 조사 설정에서 편집합니다. 짧은 문장으로 작성하세요.", MessageType.Info);
+                void Field(string key, string label, int limit)
+                {
+                    var value = entry.FindPropertyRelative(key);
+                    EditorGUILayout.LabelField(label);
+                    value.stringValue = EditorGUILayout.TextArea(value.stringValue, GUILayout.MinHeight(limit > 40 ? 52 : 24));
+                    if (string.IsNullOrWhiteSpace(value.stringValue))
+                        EditorGUILayout.HelpBox("빈 항목이 있으면 이 장소는 간단 조사만 표시합니다.", MessageType.Warning);
+                    else if (value.stringValue.Length > limit)
+                        EditorGUILayout.HelpBox($"작은 화면에서는 {limit}자 이내를 권장합니다.", MessageType.Warning);
+                }
+                Field("title", "제목", 22);
+                Field("first", "질문 1", 24);
+                Field("firstReply", "답변 1", 90);
+                Field("second", "질문 2", 24);
+                Field("secondReply", "답변 2", 90);
+                data.ApplyModifiedProperties();
+            }
+            if (GUILayout.Button("선택 장소 대화 복원"))
+            {
+                var initial = CreateInstance<DialogueSettings>();
+                using (var defaults = new SerializedObject(initial))
+                using (var target = new SerializedObject(asset))
+                {
+                    target.CopyFromSerializedProperty(defaults.FindProperty(PlaceIds[_place]));
+                    target.ApplyModifiedProperties();
+                }
+                DestroyImmediate(initial);
+            }
+            if (GUILayout.Button("대화 저장")) AssetDatabase.SaveAssetIfDirty(asset);
         }
 
         private bool _interactionOpen;

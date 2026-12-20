@@ -1,0 +1,76 @@
+using System;
+using UnityEngine;
+
+namespace Ashbound.Unity
+{
+    /// <summary>고정 지점 ID에 연결할 조사 대화 원본. 첫 문장은 InteractionSettings에서 읽는다.</summary>
+    public sealed class DialogueSettings : ScriptableObject
+    {
+        /// <summary>한 장소의 두 가지 질문과 답변이다.</summary>
+        [Serializable]
+        public sealed class Entry
+        {
+            [Tooltip("표시 이름")] public string title;
+            [Tooltip("첫 번째 질문")] public string first;
+            [Tooltip("첫 번째 답변")] public string firstReply;
+            [Tooltip("두 번째 질문")] public string second;
+            [Tooltip("두 번째 답변")] public string secondReply;
+
+            /// <summary>편집 중 비어 있는 항목이 있으면 기존 조사 방식으로 돌아간다.</summary>
+            public bool Valid => !string.IsNullOrWhiteSpace(title) && !string.IsNullOrWhiteSpace(first)
+                && !string.IsNullOrWhiteSpace(firstReply) && !string.IsNullOrWhiteSpace(second)
+                && !string.IsNullOrWhiteSpace(secondReply);
+        }
+
+        [SerializeField, Tooltip("끄면 짧은 조사 결과만 표시한다.")] private bool _enabled = true;
+        [SerializeField, Range(14, 22), Tooltip("기준 화면에서의 본문 크기")] private int _fontSize = 17;
+        [SerializeField] private Entry market = new Entry {
+            title = "시장 · 빈 빵 가판대",
+            first = "가격표 아래를 살핀다",
+            firstReply = "두 닢, 세 닢, 다시 네 닢. 분필 자국이 겹쳐 있다. 마지막 숫자 옆에는 ‘외상 사절’이라고 적혀 있다.",
+            second = "바구니를 들어 본다",
+            secondReply = "바닥에 밀가루가 조금 남았다. 북쪽 창고의 붉은 밀랍 조각도 하나 묻어 있다."
+        };
+        [SerializeField] private Entry warehouse = new Entry {
+            title = "창고 · 잠긴 문",
+            first = "봉인을 들여다본다",
+            firstReply = "밀랍에는 성문 위와 같은 문장이 찍혀 있다. 봉인을 떼면 경비가 금방 알아챌 것이다.",
+            second = "문에 귀를 댄다",
+            secondReply = "포대를 끌어당기는 소리 사이로 목소리가 샌다. “해 지기 전에 배에 실어야 해.”"
+        };
+        [SerializeField] private Entry dock = new Entry {
+            title = "부두 · 젖은 잔교",
+            first = "널빤지 위의 흔적을 좇는다",
+            firstReply = "나뭇결 틈마다 보리 낟알이 끼어 있다. 수레바퀴 자국은 창고 쪽으로 이어진다.",
+            second = "뱃사공의 쪽지를 읽는다",
+            secondReply = "“빈 배로 돌아오지 말 것.” 종이 귀퉁이에 성문 경비대의 도장이 찍혀 있다."
+        };
+        [SerializeField] private Entry gate = new Entry {
+            title = "성문 · 경비대 게시판",
+            first = "배급 공고를 읽는다",
+            firstReply = "오후 여섯 시에 명부를 닫는다. 아래에는 서툰 글씨로 가족 수를 고친 흔적이 보인다.",
+            second = "교대표를 확인한다",
+            secondReply = "저녁 근무자는 교대 직후 창고 봉인을 확인한다. 오늘은 순찰 인원도 두 배다."
+        };
+        [SerializeField] private Entry home = new Entry {
+            title = "집 · 문턱",
+            first = "흠집을 손끝으로 짚는다",
+            firstReply = "작년 겨울에 장작을 쪼개다 도끼가 빗나갔던 자리다. 그때는 이웃에게 나눌 빵도 있었다.",
+            second = "문틈에 꽂힌 편지를 펼친다",
+            secondReply = "“오늘도 가게를 열지 못했어. 시간 나면 시장에 들러 줘.” 빵집에서 온 편지다."
+        };
+
+        /// <summary>대화창 본문 크기다.</summary>
+        public int FontSize => Mathf.Clamp(_fontSize, 14, 22);
+
+        /// <summary>비활성·미등록·불완전한 항목은 null을 반환한다.</summary>
+        public Entry Find(string id)
+        {
+            Entry entry = id switch {
+                "market" => market, "warehouse" => warehouse, "dock" => dock,
+                "gate" => gate, "home" => home, _ => null
+            };
+            return _enabled && entry != null && entry.Valid ? entry : null;
+        }
+    }
+}

@@ -1,0 +1,215 @@
+using System.Collections.Generic;
+using Ashbound.Domain;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
+
+namespace Ashbound.Unity
+{
+    /// <summary>조사 결과를 두 질문으로 확장하고 대화가 끝나면 이전 입력 상태를 복구한다.</summary>
+    [DefaultExecutionOrder(300)]
+    [RequireComponent(typeof(VillageInteraction))]
+    public sealed class VillageDialogue : MonoBehaviour
+    {
+        [SerializeField, Tooltip("입구별 질문과 답변")] private DialogueSettings _dialogue;
+        private readonly List<InputAction> _playerBefore = new List<InputAction>();
+        private readonly List<InputAction> _uiBefore = new List<InputAction>();
+        private DialogueFlow _flow = new DialogueFlow();
+        private VillageInteraction _interaction;
+        private PlayerMotor _motor;
+        private InputActionMap _player, _ui;
+        private InputAction _navigate, _submit, _cancel, _click, _point, _attack, _inspect;
+        private DialogueSettings.Entry _entry;
+        private string _opening;
+        private bool _motorWasEnabled, _neutral;
+        private int _openedFrame;
+        private bool _releasedOnce;
+        private GUIStyle _style;
+        private Font _font;
+
+        /// <summary>대화 종료 후 키를 놓기 전까지도 게임 진행을 정지한다.</summary>
+        public bool Locked => _flow.Locked;
+
+        /// <summary>표시 중인 단계를 확인한다. 저장 파일에는 기록하지 않는다.</summary>
+        public DialogueFlow.Stage Stage => _flow.State;
+
+        private void Start()
+        {
+            _interaction = GetComponent<VillageInteraction>();
+            _motor = GetComponentInChildren<PlayerMotor>();
+            _player = InputSystem.actions.FindActionMap("Player", true);
+            _ui = InputSystem.actions.FindActionMap("UI", true);
+            _navigate = _ui.FindAction("Navigate", true);
+            _submit = _ui.FindAction("Submit", true);
+            _cancel = _ui.FindAction("Cancel", true);
+            _point = _ui.FindAction("Point", true);
+            _click = _ui.FindAction("Click", true);
+            _attack = _player.FindAction("Attack", true);
+            _inspect = _player.FindAction("Interact", true);
+            _interaction.Inspected += Open;
+        }
+
+        private void OnEnable()
+        {
+            if (_interaction) _interaction.Inspected += Open;
+        }
+
+        private static void Capture(InputActionMap map, List<InputAction> active)
+        {
+            active.Clear();
+            foreach (var action in map.actions)
+                if (action.enabled) active.Add(action);
+        }
+
+        private void Open(string id)
+        {
+            if (!_dialogue || !_motor || Locked) return;
+            _entry = _dialogue.Find(id);
+            if (_entry == null || !_flow.Open()) return;
+            _opening = _interaction.LastNote;
+            _openedFrame = Time.frameCount;
+            _neutral = false;
+            _releasedOnce = false;
+            Capture(_player, _playerBefore);
+            Capture(_ui, _uiBefore);
+            // PlayerMotor.OnDisable에서 입력과 물리 속도를 즉시 0으로 만든다.
+            _motorWasEnabled = _motor.enabled;
+            _motor.enabled = false;
+            _player.Disable();
+            _ui.Enable();
+        }
+
+        // 맵 비활성화 후 IsPressed는 false가 되므로 실제 버튼 상태를 읽는다.
+        private static bool Held(InputAction action)
+        {
+            foreach (var control in action.controls)
+                if (control is ButtonControl button && button.isPressed) return true;
+            return false;
+        }
+
+        private void Restore()
+        {
+            _ui.Disable();
+            foreach (var action in _uiBefore) action.Enable();
+            foreach (var action in _playerBefore) action.Enable();
+            if (_motor) _motor.enabled = _motorWasEnabled;
+            _entry = null;
+        }
+
+        private void OnDisable()
+        {
+            if (_interaction) _interaction.Inspected -= Open;
+            if (!Locked) return;
+            _flow = new DialogueFlow();
+            Restore();
+        }
+
+        private void Update()
+        {
+            if (!Locked || Time.frameCount == _openedFrame) return;
+            if (Stage == DialogueFlow.Stage.Releasing)
+            {
+                bool held = Held(_inspect) || Held(_attack) || Held(_submit) || Held(_cancel) || Held(_click);
+                // 짧게 탭한 입력도 같은 프레임의 공격 판정으로 넘어가지 않게 한다.
+                if (_releasedOnce && _flow.TryRelease(held)) Restore();
+                _releasedOnce = !held;
+                return;
+            }
+            if (_cancel.WasPressedThisFrame()) { _flow.Cancel(); return; }
+
+            // 누르고 있던 이동 키가 첫 질문을 건너뛰지 않도록 중립 상태를 한 번 거친다.
+            float y = _navigate.ReadValue<Vector2>().y;
+            if (Mathf.Abs(y) < .35f) _neutral = true;
+            else if (_neutral && Mathf.Abs(y) > .6f)
+            {
+                _flow.Move(y > 0 ? -1 : 1);
+                _neutral = false;
+            }
+
+            bool answer = Stage == DialogueFlow.Stage.Answer;
+            if (_submit.WasPressedThisFrame())
+                _flow.Submit(answer ? 0 : _flow.Selected);
+            else if (_click.WasPressedThisFrame())
+            {
+                Vector2 point = _point.ReadValue<Vector2>();
+                point.y = Screen.height - point.y;
+                for (int i = 0; i < (answer ? 1 : 3); i++)
+                    if (ChoiceRect(i).Contains(point)) { _flow.Submit(i); break; }
+            }
+        }
+
+        private static Rect Panel
+        {
+            get
+            {
+                float width = Mathf.Min(680, Screen.width - 20);
+                float height = Mathf.Min(300, Screen.height - 20);
+                return new Rect((Screen.width - width) / 2, Screen.height - height - 10, width, height);
+            }
+        }
+
+        private static Rect ChoiceRect(int index)
+        {
+            Rect panel = Panel;
+            float h = panel.height * .145f;
+            return new Rect(panel.x + 16, panel.yMax - 12 - (3 - index) * h, panel.width - 32, h - 4);
+        }
+
+        private static void Fill(Rect rect, Color tint)
+        {
+            GUI.color = tint;
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+        }
+
+        private void OnGUI()
+        {
+            if (!Locked || _entry == null || Event.current.type != EventType.Repaint) return;
+            if (_style == null)
+            {
+                _font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR" }, 18);
+                _style = new GUIStyle(GUI.skin.label) { wordWrap = true, richText = false };
+                if (_font) _style.font = _font;
+            }
+            Color old = GUI.color;
+            var gold = new Color32(229,156,70,255);
+            var ivory = new Color32(255,225,176,255);
+            Rect p = Panel;
+            bool answer = Stage == DialogueFlow.Stage.Answer;
+            if (Stage == DialogueFlow.Stage.Releasing)
+            {
+                Rect strip = ChoiceRect(2);
+                Fill(strip, new Color32(33,32,43,250));
+                _style.normal.textColor = ivory;
+                _style.alignment = TextAnchor.MiddleCenter;
+                GUI.Label(strip, "누른 버튼을 놓으면 돌아갑니다", _style);
+                GUI.color = old;
+                return;
+            }
+            Fill(p, gold);
+            Fill(new Rect(p.x+2, p.y+2, p.width-4, p.height-4), new Color32(33,32,43,252));
+            _style.fontSize = Mathf.Min(_dialogue.FontSize, Mathf.Max(12, (int)(p.height / 13)));
+            _style.alignment = TextAnchor.MiddleLeft;
+            _style.normal.textColor = gold;
+            GUI.Label(new Rect(p.x+18,p.y+5,p.width-36,30), _entry.title, _style);
+            _style.normal.textColor = ivory;
+            string text = answer ? (_flow.Selected == 0 ? _entry.firstReply : _entry.secondReply) : _opening;
+            GUI.Label(new Rect(p.x+18,p.y+34,p.width-36,ChoiceRect(0).y-p.y-38), text, _style);
+            for (int i = 0; i < (answer ? 1 : 3); i++)
+            {
+                var r = ChoiceRect(i);
+                bool selected = answer || i == _flow.Selected;
+                Fill(r, selected ? new Color32(35,81,88,255) : new Color32(54,49,56,255));
+                if (selected) Fill(new Rect(r.x,r.y,4,r.height), gold);
+                string caption = answer ? "질문으로 돌아가기" : i == 0 ? _entry.first : i == 1 ? _entry.second : "그만 살펴본다";
+                GUI.Label(new Rect(r.x+12,r.y,r.width-20,r.height), caption, _style);
+            }
+            GUI.color = old;
+        }
+
+        private void OnDestroy()
+        {
+            if (_font) Destroy(_font);
+        }
+    }
+}

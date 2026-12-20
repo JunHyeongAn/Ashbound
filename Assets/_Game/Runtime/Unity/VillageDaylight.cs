@@ -12,6 +12,7 @@ namespace Ashbound.Unity
         [SerializeField, Tooltip("세계 시간과 조명 설정")] private DaylightSettings _daylight;
         [SerializeField, Tooltip("지면 투영용 셰이더")] private Shader _shadowShader;
 
+        private VillageDialogue _dialogue;
         private WorldClock _clock;
         private VillageSigns _buildings;
         private Transform _player;
@@ -31,6 +32,7 @@ namespace Ashbound.Unity
 
         private void Start()
         {
+            _dialogue = GetComponent<VillageDialogue>();
             _clock = GetComponent<SessionHost>().Session.Clock;
             if (!_daylight || !_shadowShader)
             {
@@ -52,6 +54,7 @@ namespace Ashbound.Unity
 
         private void Update()
         {
+            if (_dialogue && _dialogue.Locked) return;
             if (_preview < 0 && _daylight.Rate > 0 && Time.deltaTime > 0)
                 _clock.Advance(Time.deltaTime * (double)_daylight.Rate);
         }
