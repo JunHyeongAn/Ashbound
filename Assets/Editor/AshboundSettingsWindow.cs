@@ -16,10 +16,70 @@ namespace Ashbound.Editor
         private void OnGUI()
         {
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
-            EditorGUILayout.HelpBox("Play 중에도 설정 파일이 변경됩니다. Ctrl+Z로 취소할 수 있습니다.", MessageType.Info);
+            EditorGUILayout.HelpBox("카메라와 속도는 Play 중에도 즉시 변경됩니다. 마을은 적용 후 반영됩니다. Ctrl+Z로 취소할 수 있습니다.", MessageType.Info);
             DrawSettings<CameraSettings>("카메라 · 높을수록 멀리", "_viewPercent", "시야 (%)", 121);
             DrawSettings<MovementSettings>("플레이어", "_speed", "이동 속도 (칸/초)", 4);
+            DrawVillage();
             EditorGUILayout.EndScrollView();
+        }
+
+        private VillageSettings _draft;
+
+        private void OnDisable()
+        {
+            if (_draft) DestroyImmediate(_draft);
+        }
+
+        private void DrawVillage()
+        {
+            EditorGUILayout.LabelField("마을 표지 · 중심 기준 좌표", EditorStyles.boldLabel);
+            var layout = AssetDatabase.LoadAssetAtPath<VillageSettings>(Folder + "VillageSettings.asset");
+            if (!layout)
+            {
+                EditorGUILayout.HelpBox("VillageSettings.asset을 확인하세요.", MessageType.Error);
+                return;
+            }
+            // 숫자 입력 중의 불완전한 좌표는 실제 에셋과 분리한다.
+            if (!_draft)
+            {
+                _draft = Instantiate(layout);
+                _draft.hideFlags = HideFlags.HideAndDontSave;
+            }
+            using (var data = new SerializedObject(_draft))
+            {
+                void Position(string field, string label)
+                {
+                    var value = data.FindProperty(field);
+                    value.vector2Value = EditorGUILayout.Vector2Field(label, value.vector2Value);
+                }
+                Position("_market", "시장");
+                Position("_warehouse", "창고");
+                Position("_dock", "부두");
+                Position("_gate", "성문");
+                Position("_home", "귀가");
+                data.ApplyModifiedPropertiesWithoutUndo();
+            }
+            bool valid = _draft.IsValid();
+            if (!valid)
+                EditorGUILayout.HelpBox("X ±7.5, Y ±3.5 범위에서 상자를 피하고 표지 간격을 한 칸 이상 두세요.", MessageType.Warning);
+            using (new EditorGUI.DisabledScope(!valid))
+            {
+                if (GUILayout.Button("마을 배치 적용 및 저장"))
+                {
+                    Undo.RecordObject(layout, "마을 표지 배치");
+                    EditorUtility.CopySerializedManagedFieldsOnly(_draft, layout);
+                    EditorUtility.SetDirty(layout);
+                    AssetDatabase.SaveAssetIfDirty(layout);
+                }
+            }
+            if (GUILayout.Button("에셋에서 다시 읽기"))
+                EditorUtility.CopySerializedManagedFieldsOnly(layout, _draft);
+            if (GUILayout.Button("기본 배치 불러오기"))
+            {
+                DestroyImmediate(_draft);
+                _draft = CreateInstance<VillageSettings>();
+                _draft.hideFlags = HideFlags.HideAndDontSave;
+            }
         }
 
         private static void DrawSettings<T>(string title, string field, string label, int initial)

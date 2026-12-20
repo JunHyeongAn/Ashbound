@@ -13,7 +13,7 @@ def guid(path):
 class SettingsTests(unittest.TestCase):
     def test_settings_links(self):
         scene = (GAME/'Scenes/Village.unity').read_text()
-        for name in ('CameraSettings', 'MovementSettings'):
+        for name in ('CameraSettings', 'MovementSettings', 'VillageSettings'):
             asset = GAME/f'Settings/{name}.asset'
             self.assertIn(guid(GAME/f'Runtime/Unity/{name}.cs'), asset.read_text())
             self.assertIn(guid(asset), scene)
@@ -24,3 +24,32 @@ class SettingsTests(unittest.TestCase):
                 height = 180 * percent / 100 * max(1, (16/9)/aspect)
                 self.assertLessEqual(height, 384)
                 self.assertLessEqual(height*aspect, 672)
+
+    def test_walkable_routes(self):
+        """플레이어 반경을 고려한 1/8칸 격자로 생성 위치와 각 표지의 연결을 검사한다."""
+        layout = (GAME/'Settings/VillageSettings.asset').read_text()
+        positions = re.findall(r'\{x: ([-.\d]+), y: ([-.\d]+)\}', layout)
+        self.assertEqual(len(positions), 5)
+        code = (GAME/'Runtime/Unity/MovementYard.cs').read_text()
+        boxes = []
+        for values in re.findall(r'Block\("[^"]+", (\d+), (\d+), (\d+), (\d+)\)', code):
+            x, y, w, h = map(int, values)
+            boxes.append((x, y, x+w, y+h))
+        self.assertEqual(len(boxes), 7)
+
+        def free(x, y):
+            return all(max(left-x, 0, x-right)**2 + max(top-y, 0, y-bottom)**2 > (16*.32)**2
+                       for left, top, right, bottom in boxes)
+
+        seen = {(160, 90)}
+        stack = list(seen)
+        while stack:
+            x, y = stack.pop()
+            for point in ((x-2,y),(x+2,y),(x,y-2),(x,y+2)):
+                if point not in seen and 0 <= point[0] <= 320 and 0 <= point[1] <= 180 and free(*point):
+                    seen.add(point)
+                    stack.append(point)
+        for x, y in positions:
+            target = (160+16*float(x), 90-16*float(y))
+            self.assertTrue(free(*target))
+            self.assertTrue(any((a-target[0])**2 + (b-target[1])**2 <= 4 for a,b in seen))

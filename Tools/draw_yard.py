@@ -156,3 +156,23 @@ for row, pixels in enumerate((front, side, back)):
                     pen.point((4+x,2+y+(col==0)),palette[key])
         sheet.paste(frame,(24*col,32*row))
 sheet.save(ART/"Traveler.png")
+
+# AB-006. 시장 차양, 창고 상자, 닻, 성문, 집을 나타내는 12픽셀 표지.
+signs = Image.new("RGBA", (60, 16))
+pen = ImageDraw.Draw(signs)
+for i, icon in enumerate((
+    ("01111110","11111111","10110101","00000000","10000001","11111111","11111111"),
+    ("11111111","11000011","10100101","10011001","10100101","11000011","11111111"),
+    ("00011000","00100100","00011000","01111110","10011001","01011010","00111100"),
+    ("10100101","11111111","11111111","11000011","10000001","10000001","10000001"),
+    ("00011000","00111100","01111110","11111111","01100110","01100110","01100110"),
+)):
+    left = i * 12
+    pen.rectangle((left+4,9,left+7,15),ink)
+    pen.line((left+5,10,left+5,14),earth)
+    pen.rounded_rectangle((left,0,left+11,11),2,wood,ink)
+    for y, line in enumerate(icon):
+        for x, value in enumerate(line):
+            if value=="1":
+                pen.point((left+2+x,2+y),sun)
+signs.save(ART/"Signs.png")

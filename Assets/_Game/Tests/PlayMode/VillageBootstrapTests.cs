@@ -59,6 +59,16 @@ namespace Ashbound.Tests.PlayMode
                     Assert.That(camera.orthographicSize, Is.EqualTo(aspect > 1.5f ? baseline : baseline * 4f / 3f).Within(.001f));
                 }
                 camera.ResetAspect();
+
+                // 각 목적지의 발 위치에 실제 플레이어 충돌 반경만큼 공간이 있어야 한다.
+                foreach (string label in new[] { "시장", "창고", "부두", "성문", "귀가" })
+                {
+                    var sign = roots[0].transform.Find(label);
+                    Assert.That(sign, Is.Not.Null, label);
+                    Assert.That(sign.GetComponent<SpriteRenderer>().sprite, Is.Not.Null);
+                    foreach (var hit in Physics2D.OverlapCircleAll(sign.position, .32f))
+                        Assert.That(hit.gameObject, Is.SameAs(players[0].gameObject), label);
+                }
                 previous = hosts[0];
                 previousSession = hosts[0].Session;
             }
