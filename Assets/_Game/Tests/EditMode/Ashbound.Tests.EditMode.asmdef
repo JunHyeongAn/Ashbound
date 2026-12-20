@@ -1,0 +1,16 @@
+{
+    "name": "Ashbound.Tests.EditMode",
+    "rootNamespace": "Ashbound.Tests.EditMode",
+    "references": [
+        "Ashbound.Domain",
+        "Ashbound.Application"
+    ],
+    "noEngineReferences": false,
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "autoReferenced": false,
+    "includePlatforms": [
+        "Editor"
+    ]
+}

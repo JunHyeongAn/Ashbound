@@ -1,0 +1,15 @@
+{
+    "name": "Ashbound.Tests.PlayMode",
+    "rootNamespace": "Ashbound.Tests.PlayMode",
+    "references": [
+        "Ashbound.Domain",
+        "Ashbound.Application",
+        "Ashbound.Unity"
+    ],
+    "noEngineReferences": false,
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "autoReferenced": false,
+    "includePlatforms": []
+}
