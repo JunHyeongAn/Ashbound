@@ -11,6 +11,14 @@ namespace Ashbound.Unity
         private InputAction _move;
         private Vector2 _intent;
         private float _speed;
+        private MovementSettings _settings;
+
+        /// <summary>마을에서는 설정 파일을 참조해 도구의 변경을 즉시 반영한다.</summary>
+        public void Initialize(MovementSettings settings)
+        {
+            Initialize(settings.Speed);
+            _settings = settings;
+        }
 
         /// <summary>호출자가 제공한 초당 월드 단위 속도와 프로젝트 공용 입력을 연결한다.</summary>
         public void Initialize(float speed)
@@ -37,7 +45,7 @@ namespace Ashbound.Unity
         private void FixedUpdate()
         {
             if (_body != null)
-                _body.linearVelocity = CalculateVelocity(_intent, _speed);
+                _body.linearVelocity = CalculateVelocity(_intent, _settings ? _settings.Speed : _speed);
         }
 
         private void OnDisable()

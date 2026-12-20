@@ -5,38 +5,40 @@ namespace Ashbound.Unity
     /// <summary>AB-006 타일맵 도입 전까지 사용하는 이동 검증 공간. 모든 자식은 씬과 함께 제거된다.</summary>
     public sealed class MovementYard : MonoBehaviour
     {
-        [SerializeField, Tooltip("직접 그린 480×270 훈련장 원화")]
+        [SerializeField, Tooltip("직접 그린 672×384 훈련장 원화")]
         private Texture2D _yard;
         [SerializeField, Tooltip("24×32 픽셀 9칸 여행자 시트")]
         private Texture2D _traveler;
-        [SerializeField, Range(1f, 12f), Tooltip("Play 진입 시 적용할 초당 이동 거리. 한 칸은 16픽셀")]
-        private float _speed = 4f;
+        [SerializeField, Tooltip("시야와 화면 비율 보정")]
+        private CameraSettings _cameraSettings;
+        [SerializeField, Tooltip("플레이어 이동 속도")]
+        private MovementSettings _movementSettings;
+
+        /// <summary>현재 씬에 연결된 설정으로 계산한 16:9 기준 크기다.</summary>
+        public float ReferenceSize => _cameraSettings.SizeFor(16f / 9f);
+
         private Sprite _ground;
 
         private Camera _camera;
-        private float _baseSize;
-
-        // AB-005의 픽셀 카메라가 들어오기 전에도 좁은 Game 뷰에서 돌담이 잘리지 않게 한다.
+        // Play 중 설정 창에서 바꾼 시야를 다음 렌더 프레임에 적용한다.
         private void LateUpdate()
         {
-            if (_camera != null && _camera.aspect > 0f)
-                _camera.orthographicSize = _baseSize * Mathf.Max(1f, (16f / 9f) / _camera.aspect);
+            if (_cameraSettings && _camera != null && _camera.aspect > 0f)
+                _camera.orthographicSize = _cameraSettings.SizeFor(_camera.aspect);
         }
 
         private void Start()
         {
-            if (!_yard || !_traveler || _yard.width != 480 || _yard.height != 270 ||
+            if (!_cameraSettings || !_movementSettings || !_yard || !_traveler || _yard.width != 672 || _yard.height != 384 ||
                 _traveler.width != 72 || _traveler.height != 96)
             {
-                Debug.LogError("[AB-004] MovementYard 원화 연결과 해상도를 확인하세요.", this);
+                Debug.LogError("[AB-004] MovementYard 설정 및 원화 연결과 해상도를 확인하세요.", this);
                 return;
             }
 
             _camera = Camera.main;
             if (_camera != null)
             {
-                // 매 프레임 보정된 값에 다시 곱하지 않도록 씬의 기준 배율을 보관한다.
-                _baseSize = _camera.orthographicSize;
                 _camera.backgroundColor = new Color32(33, 32, 43, 255);
             }
             _ground = Sprite.Create(_yard, new Rect(0, 0, _yard.width, _yard.height), Vector2.one * .5f,
@@ -55,7 +57,7 @@ namespace Ashbound.Unity
             var body = player.AddComponent<Rigidbody2D>();
             var feet = player.AddComponent<CircleCollider2D>();
             feet.radius = .32f;
-            player.AddComponent<PlayerMotor>().Initialize(_speed);
+            player.AddComponent<PlayerMotor>().Initialize(_movementSettings);
             player.AddComponent<TravelerView>().Initialize(_traveler, body);
         }
 

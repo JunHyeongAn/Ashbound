@@ -9,7 +9,7 @@ class ArtTests(unittest.TestCase):
     def test_yard_and_sheet_references(self):
         game = Path(__file__).resolve().parents[1] / "Assets/_Game"
         scene = (game / "Scenes/Village.unity").read_text(encoding="utf-8-sig")
-        for name, size in (("Yard", (480, 270)), ("Traveler", (72, 96))):
+        for name, size in (("Yard", (672, 384)), ("Traveler", (72, 96))):
             with self.subTest(asset=name):
                 png = game / "Art" / (name + ".png")
                 self.assertEqual(struct.unpack(">II", png.read_bytes()[16:24]), size)
