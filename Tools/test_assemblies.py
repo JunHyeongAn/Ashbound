@@ -33,3 +33,11 @@ class AssemblyTests(unittest.TestCase):
                 self.assertEqual(data["includePlatforms"], ["Editor"] if mode == "EditMode" else [])
                 self.assertIn("Ashbound.Application", data["references"])
                 self.assertEqual("Ashbound.Unity" in data["references"], mode == "PlayMode")
+
+    def test_unity_application_is_qualified(self):
+        # AB-001. Ashbound.Application이 같은 이름의 Unity 타입을 가리는 CS0234 회귀 방지.
+        for folder in (ROOT, ROOT.parent / "Editor"):
+            for path in folder.rglob("*.cs"):
+                with self.subTest(source=path.name):
+                    self.assertNotRegex(path.read_text(encoding="utf-8-sig"),
+                                        r"(?<![\w.])Application\s*\.\s*(unityVersion|persistentDataPath)\b")

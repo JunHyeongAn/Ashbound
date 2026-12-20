@@ -33,8 +33,8 @@ namespace Ashbound.Editor
             string report = string.Join("\n", new[]
             {
                 $"AB-001 | {DateTime.UtcNow:u} | {SystemInfo.operatingSystem}",
-                $"Unity {Application.unityVersion}",
-                Line(Application.unityVersion == "6000.3.24f1", "편집기 버전", "Hub에서 6000.3.24f1로 열기"),
+                $"Unity {UnityEngine.Application.unityVersion}",
+                Line(UnityEngine.Application.unityVersion == "6000.3.24f1", "편집기 버전", "Hub에서 6000.3.24f1로 열기"),
                 Line(exists, "SampleScene", "씬과 .meta 파일 확인"),
                 Line(enabledInBuild, "빌드 목록", "Build Profiles의 Scene List 확인"),
                 Line(active, "활성 씬", "SampleScene 열기"),
