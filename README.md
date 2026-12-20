@@ -11,8 +11,8 @@
 | 저장소 | [JunHyeongAn/Ashbound](https://github.com/JunHyeongAn/Ashbound) · 기본 브랜치 `master` |
 | 확인 기준 | 기준 `f08d2d3` · 편집기 도구 `4d1cfca` · AB-002 세션과 테스트는 `6446c3b` 기준 |
 | 완료 | AB-000 기획 및 기술 설계 초안 작성. 문서만 변경 |
-| 다음 | **AB-002·003** §2.2~2.3 Unity 검증 → AB-004 실시간 이동 |
-| 진행 중 / 차단 | AB-001과 AB-002 모두 master 반영 (cea815b). Windows Play 확인. AB-001 Console·패키지 변경 및 AB-002·003 Unity 테스트 결과 미확인 |
+| 다음 | **AB-004** §2.4 이동 검증 → AB-005 픽셀 카메라 |
+| 진행 중 / 차단 | AB-001과 AB-002 모두 master 반영 (cea815b). Windows Play 확인. AB-001 Console·패키지 변경 및 AB-003 초기화 로그 확인. AB-002~004 Unity 테스트 결과 미확인 |
 | 첫 시연 목표 | 같은 아침 저장에서 세 경로를 플레이하고 다음 날 시장, 경비, 주민의 차이를 확인한 뒤 재접속해도 유지 |
 | 문서 읽는 순서 | §2 실행 → §3 기획 → §4 구조 → §5 작업 → §6 테스트 → §7 커밋과 인계 |
 
@@ -78,7 +78,7 @@ python3 -B -m unittest discover -s Tools -v
 | 씬 | SampleScene YAML, .meta GUID, EditorBuildSettings의 활성 항목 |
 | 입력 | 프로젝트 입력 방식, 액션 파일 GUID와 연결, Move 존재 여부와 Interact의 Hold 설정, UI 맵 |
 
-두 번째 명령은 AB-003 씬 참조 검사 2건, AB-002 어셈블리 및 이름 충돌 검사 3건과 설정 회귀 검사 4건을 실행한다. 설정 검사는 임시 복사본에서 정상 상태, 비활성 씬, 입력 손상과 씬 메타 누락 동시 발생, 잠금 버전 불일치를 재현한다. 검사는 현재 Unity 직렬화 형식에 맞춰져 있다. 버전이나 씬을 의도적으로 변경할 때는 검사 기준과 테스트, 이 표를 함께 갱신한다. 두 명령 모두 Unity 컴파일이나 실제 Play 확인을 대신하지 않는다.
+두 번째 명령은 AB-004 원화 검사 1건, AB-003 씬 참조 검사 2건, AB-002 어셈블리 및 이름 충돌 검사 3건과 설정 회귀 검사 4건을 실행한다. 설정 검사는 임시 복사본에서 정상 상태, 비활성 씬, 입력 손상과 씬 메타 누락 동시 발생, 잠금 버전 불일치를 재현한다. 검사는 현재 Unity 직렬화 형식에 맞춰져 있다. 버전이나 씬을 의도적으로 변경할 때는 검사 기준과 테스트, 이 표를 함께 갱신한다. 두 명령 모두 Unity 컴파일이나 실제 Play 확인을 대신하지 않는다.
 
 **도구 추가 원칙** · 앞으로 제작자가 반복 편집하는 일정·대화·사건 정의에는 해당 기능 작업에서 편집 경로, 예시 데이터, 참조 오류 검증과 취소 또는 복구 방법을 함께 제공한다. 새 편집기 메뉴는 Ashbound 아래에 모으고 이 절에 사용법과 검증 내역을 연결한다.
 
@@ -87,21 +87,30 @@ python3 -B -m unittest discover -s Tools -v
 1. Unity를 닫고 §2에 따라 master를 최신 상태로 맞춘다. 프로젝트를 다시 열어 컴파일이 끝나면 Play가 꺼진 상태에서 **Window → General → Test Runner**를 연다. 현재 씬 변경은 먼저 저장한다.
 2. **EditMode → Run All**에서 `GameSession_NewGame_StartsAtEightOnDayOne`의 녹색 표시를 확인한다. 새 세션의 절대 분이 480인지 검사한다.
 3. **PlayMode → Run All**에서 `SessionHost_AfterOneFrame_KeepsOriginalSession`의 녹색 표시를 확인한다. 자동으로 Play에 진입하므로 따로 ▶를 누르지 않는다. 임시 오브젝트를 만들어 한 프레임 뒤 같은 세션인지 검사한 후 제거한다. SampleScene에 컴포넌트를 직접 추가할 필요가 없다.
-4. 결과를 `AB-002 | Unity 버전 | EditMode 통과/실패/건너뜀 | PlayMode 통과/실패/건너뜀 | Console 첫 오류` 순서로 §6에 남긴다. AB-003 포함 전체 실행 시 EditMode 1/0/0, PlayMode 2/0/0이 예상된다. 0건이면 검색 필터를 지우고 Console 컴파일 오류와 Package Manager의 Test Framework 설치를 확인한다.
+4. 결과를 `AB-002 | Unity 버전 | EditMode 통과/실패/건너뜀 | PlayMode 통과/실패/건너뜀 | Console 첫 오류` 순서로 §6에 남긴다. AB-004 포함 전체 실행 시 EditMode 1/0/0, PlayMode 4/0/0이 예상된다. 0건이면 검색 필터를 지우고 Console 컴파일 오류와 Package Manager의 Test Framework 설치를 확인한다.
 
 실행 경로는 `SessionHost.Awake → GameSession → WorldTime.StartMinute`이다. 현재 시간은 고정값이다. Village 씬에 호스트 하나를 배치했다. 새 테스트는 해당 모드 폴더 아래에 두고 §6 규칙을 따른다. Python 검사는 어셈블리 참조와 플랫폼 설정만 검증한다.
 
 ### 2.3 AB-003 · Village 씬 열기와 재진입 확인
 
 1. Play를 종료하고 **Ashbound → Village 씬 열기**를 선택한다. 현재 씬은 교체되므로 저장 안내에서 작업 내용을 저장한다. 취소하면 현재 씬이 유지된다. 메뉴가 없다면 Console의 컴파일 오류를 확인하고 [Village.unity](Assets/_Game/Scenes/Village.unity)를 직접 연다. 기존 프로젝트 점검 창의 활성 씬 표시는 SampleScene 전용이다.
-2. Hierarchy에 Main Camera, Global Light 2D, VillageBootstrap이 보여야 한다. VillageBootstrap에는 SessionHost와 VillageBootstrap 컴포넌트가 한 개씩 있다. Play를 누르면 Console에 `[AB-003] Village 초기화 완료 · 시작 시각 480분`이 한 번 표시된다. 현재 Game 화면에는 카메라 배경만 보인다. 이동은 AB-004, 마을 배치는 AB-006에서 추가한다.
+2. Hierarchy에 Main Camera, Global Light 2D, VillageBootstrap이 보여야 한다. VillageBootstrap에는 SessionHost와 VillageBootstrap 컴포넌트가 한 개씩 있다. Play를 누르면 Console에 `[AB-003] Village 초기화 완료 · 시작 시각 480분`이 한 번 표시된다. AB-004부터는 §2.4의 훈련장이 보인다.
 3. Play를 종료하고 §2.2의 PlayMode에서 `Village_LoadedTwice_HasOneFreshSession`을 실행한다. 테스트는 빌드 인덱스로 씬을 두 번 단독 로드한다. 첫 호스트가 제거되고 두 번째 세션이 새로 생성되며, 매번 호스트와 초기화 컴포넌트가 하나씩인지 확인한다. 빌드 인덱스 오류가 나면 Build Profiles → Scene List에서 Village 활성 여부를 확인한다.
 
 세션은 씬 수명을 따른다. SessionHost.Awake가 생성하고 VillageBootstrap.Start가 같은 인스턴스를 참조한다. 현재 단독 재진입은 새 게임으로 시작한다. 지역 이동 중 상태 유지는 AB-030에서 다룬다. 메뉴는 씬 파일과 빌드 순서를 수정하지 않는다. 기본 빌드는 여전히 SampleScene에서 시작한다.
 
+### 2.4 AB-004 · 이동 훈련장 사용법
+
+1. **Ashbound → Village 씬 열기** 후 Hierarchy의 **VillageBootstrap → Movement Yard**에서 Yard와 Traveler가 연결되어 있는지 확인한다. Speed는 초당 월드 단위로 1~12, 기본값은 4다. 실행 전에 바꾸면 다음 Play부터 적용된다. 원복은 4로 설정한다.
+2. Game 뷰를 16:9로 맞추고 Play를 누른다. 화면 중앙의 청록색 여행자가 플레이어다. 배경과 캐릭터는 Play 중에 생성되고 종료 시 제거된다. Game 뷰를 클릭한 뒤 WASD 또는 방향키로 걷는다. 좌우 반전, 등 돌리기, 키를 놓을 때 정지와 마지막 방향 유지를 확인한다.
+3. 시작점에서 D를 유지한다. 오른쪽 상자 앞에서 멈춰야 한다. A로 빠져나와 W+D로 비스듬히 걷고 돌담 네 방향을 확인한다. 1초간 장애물 없는 곳에서 이동 거리는 직선과 대각선 모두 약 4칸이다. 좁은 화면에서는 전체를 보여 주도록 여백을 둔다.
+4. Test Runner에서 PlayMode의 AB-004 두 테스트를 실행한다. 가상 키보드 입력과 겹치지 않도록 실행 중에는 이동 키를 놓는다. 입력이 안 되면 Game 포커스와 Player/Move 활성 상태를 확인한다. 원화 오류는 아래 임포트 설정과 두 텍스처 연결부터 확인한다.
+
+**코드 경로** · MovementYard가 정적 벽 4개와 상자 충돌체 3개, Player를 만든다. PlayerMotor는 Update에서 공용 입력을 읽고 FixedUpdate에서 길이를 1로 제한한 속도를 Rigidbody2D에 적용한다. 발 반경은 0.32칸이고 회전과 중력은 꺼져 있다. TravelerView는 물리 위치 변화로 보행 프레임을 고른다. AB-005에서 임시 카메라 맞춤을 교체하고 AB-006에서 배경에 그린 소품을 개별 타일과 오브젝트로 분리한다.
+
 ## 3. 첫 플레이 경험
 
-작은 강변 마을에서 시작한다. 아침에는 생선 상자가 길에 쌓이고 저녁에는 나룻배가 묶인다. 기근이 심해지면 시장의 빈 천막과 멈춘 화덕으로 변화가 보인다. 직접 제작하거나 사용권을 확인한 도트, 실루엣, 팔레트와 효과음을 쓴다. 밝은 일상과 사건 이후의 변화가 읽히도록 한다.
+작은 강변 마을에서 시작한다. 아침에는 생선 상자가 길에 쌓이고 저녁에는 나룻배가 묶인다. 기근이 심해지면 시장의 빈 천막과 멈춘 화덕으로 변화가 보인다. 직접 제작한 도트, 실루엣, 팔레트와 효과음을 쓴다. 밝은 일상과 사건 이후의 변화가 읽히도록 한다.
 
 **첫 시연 범위**는 PC 싱글플레이, 시장·창고·성문을 걸어서 오가는 마을 한 곳, 제빵사·경비·뱃사공 세 명, 사건 한 건이다. 이동 → 단서 확인 → 행동 또는 방관 → 다음 날 관찰 → 저장 복원까지 먼저 연결한다. 전투와 숲은 그 뒤에 추가한다.
 
@@ -116,6 +125,32 @@ python3 -B -m unittest discover -s Tools -v
 | C 방관 | 18:00까지 미결이면 자동 확정. 배급 게시판 철거 | 빵 0개, 판매 중지. 제빵사가 시장 대신 부두에서 떠날 준비 | 부두에서 제빵사 설득 가능 |
 
 기본 빵 재고 3개, 단가 3닢, 소지금 10닢, 신뢰 0. 다음 날 재고는 한 번만 설정한다. 후속 대화는 첫 시연에서 조건부 첫 문장과 선택지까지 제공한다. 이후 연속 퀘스트는 확장 범위다. 세 분기 모두 귀가와 저장은 가능해야 한다.
+
+### 리소스 제작 기준 · 강변의 잿빛 아침
+
+**해당 기능을 맡은 에이전트가 필요한 모든 게임 리소스를 직접 제작하고 프로젝트에 연결한다.** 캐릭터·애니메이션·타일·소품·UI·아이콘·이펙트·효과음·배경음악 모두 포함한다. 사용자에게 별도 에셋 준비를 맡기지 않는다. 외부 게임의 원화·음원이나 에셋 팩을 가져오지 않는다. 아래는 AB-004의 첫 시각 기준이며 신규 리소스는 두 기준 원화와 나란히 비교한다.
+
+![돌담과 상자가 있는 훈련장](Assets/_Game/Art/Yard.png)
+![여행자 시트](Assets/_Game/Art/Traveler.png)
+
+| 대상 | 제작 규칙 |
+|---|---|
+| 시점과 크기 | 정투영 탑다운, 앞면과 윗면이 동시에 보이는 3/4 시점. 기준 화면 320×180, 16픽셀 한 칸, 16 PPU. 큰 사물은 발밑을 정렬 기준으로 삼는다. |
+| 명암 | 빛은 좌상단, 그림자는 우하단. 재질당 3~5단계 명암, 중요한 윤곽은 1픽셀. 원화에 흐림·보간을 넣지 않는다. |
+| 환경 | 윤곽 #21202B, 수풀 #253635 / #40583E / #657644, 돌 #45414A / #706966 / #A39A80, 흙 #89654D / #A47A54 / #BC9266. 낮은 채도의 생활 공간에 따뜻한 햇빛 #E2C48B를 둔다. |
+| 인물·UI | 여행자 망토 #235158 / #357779 / #61A39A, 목도리 #DF6032. 상호작용 강조는 황동 #E59C46. 색과 함께 형태·문자로 구분한다. 사건 전후 변화는 진열, 불빛, 인물 위치로도 표현한다. |
+| 애니메이션 | 여행자 한 칸 24×32, 발 피벗은 왼쪽 아래에서 (12,3). 시트 행은 정면·오른쪽·뒷면, 열은 정지·왼발·오른발. 왼쪽은 반전한다. 비대칭 장비는 별도 방향 제작을 검토한다. |
+| 소리와 효과 | 향후 직접 제작할 음원은 강물·마른 나무·천·쇠의 질감 중심. 반복음은 루프 경계와 대사 가림을 확인한다. 짧은 픽셀 효과는 몸과 상호작용 표시를 가리지 않게 한다. AB-004에는 음원이 없다. |
+
+**원화 생성 도구** · [Tools/draw_yard.py](Tools/draw_yard.py)가 원본이다. 게임 실행에는 Python이 필요 없다. 원화를 고칠 때만 루트에서 아래 명령을 실행한다. 두 PNG를 덮어쓰므로 먼저 변경사항을 보존하고 생성기에서 색상·좌표·문자 도트를 편집한다. 같은 시드 404를 유지한다. 되돌릴 때는 원본 스크립트와 PNG 두 개를 같은 리비전으로 복구한다.
+
+```bash
+python3 -m pip install Pillow==13.0.0
+python3 Tools/draw_yard.py
+python3 -B -m unittest discover -s Tools -v
+```
+
+Windows의 Python 실행 명령은 §2.1 참고. Assets/_Game/Art 아래 PNG는 Default Texture2D, NPOT None, Point, Clamp, 압축 없음, Mip Maps 해제로 유지한다. 런타임에서 Sprite.Create로 분할한다. 상자 위치 변경 시 MovementYard.Block의 좌상단 기준 픽셀 좌표도 맞춘다. 새 리소스는 원본·생성법·게임용 출력·Unity 메타·연결 위치·검증 결과를 함께 기록한다. AB-004에서는 1배 원화와 3배 확대 합성을 확인했고, 게임 내 정렬과 화면 비율은 Unity 검증 대상이다.
 
 ## 4. 프레임워크와 구현 계약
 
@@ -136,7 +171,7 @@ Assets/_Game/
   Tests/PlayMode/          Ashbound.Tests.PlayMode
 ```
 
-- 각 어셈블리 이름과 같은 `.asmdef`를 해당 폴더에 둔다. 참조는 Unity → Application → Domain 순서다. Unity에서 도메인 타입을 직접 사용할 때 Domain 참조도 명시한다. 순수 C# 계층인 Domain과 Application은 `No Engine References`를 켠다. Unity 쪽에서만 `Unity.InputSystem`을 참조한다.
+- 각 어셈블리 이름과 같은 `.asmdef`를 해당 폴더에 둔다. 참조는 Unity → Application → Domain 순서다. Unity에서 도메인 타입을 직접 사용할 때 Domain 참조도 명시한다. 순수 C# 계층인 Domain과 Application은 `No Engine References`를 켠다. Unity 런타임과 가상 키보드가 필요한 PlayMode 테스트에서만 `Unity.InputSystem`을 참조한다.
 - Domain은 정수 게임 분, 고정 ID, 상태와 규칙만 안다. Application은 `GameSession` 하나가 현재 상태를 소유하고 명령을 검증해 변경을 적용한다. 저장 인터페이스 `ISaveStore`의 파일 구현은 Unity 계층에서 주입한다.
 - 씬의 `VillageBootstrap`이 정의를 검사하고 세션, 입력, 뷰를 연결한다. 로드 시 기존 세션 구독을 해제하고 새 상태로 화면을 다시 그린다. `OnEnable` 구독은 `OnDisable`에서 대칭 해제한다. 정적 이벤트에 이전 플레이 상태를 남기지 않는다.
 - ScriptableObject는 편집용 정의만 보관한다. 시작 시 불변 데이터로 변환한다. 플레이 중 신뢰나 재고를 원본 에셋에 쓰지 않는다. ID는 `npc.baker`, `event.grain`, `item.bread`처럼 고정한다. 표시명, 배열 순서, Unity 인스턴스 번호를 저장 키로 쓰지 않는다.
@@ -173,8 +208,8 @@ E 입력 → InteractionPresenter → ChooseOutcome(eventId, optionId)
 | AB-001 | 검토 | 000 | §2 기준으로 SampleScene 진입, 오류·패키지 변경 유무와 OS 기록 | M |
 | AB-002 | 진행 | 001 | §4 어셈블리 5개 생성. 양쪽 테스트가 각각 한 건 이상 검색되고 실행됨 | E/P |
 | AB-003 | 검토 | 002 | Village 씬과 Bootstrap 생성, 빌드 목록에 추가. 두 번 진입해도 세션 하나 | P |
-| AB-004 | 대기 | 003 | Player/Move를 Update에서 읽고 Rigidbody2D로 FixedUpdate 이동. 대각선 속도 제한, 벽 관통 방지 | P |
-| AB-005 | 대기 | 004 | 픽셀 카메라와 정렬 설정. 16 PPU 가안으로 두 해상도에서 흔들림·가림 확인 | M |
+| AB-004 | 검토 | 003 | Player/Move를 Update에서 읽고 Rigidbody2D로 FixedUpdate 이동. 대각선 속도 제한, 벽 관통 방지 | P |
+| AB-005 | 대기 | 004 | 픽셀 카메라와 정렬 설정. 16 PPU로 두 해상도에서 흔들림·가림 확인 | M |
 | AB-006 | 대기 | 004 | 시장·창고·부두·성문과 귀가 지점 배치. 각 지점 왕복 및 충돌 확인 | P/M |
 | AB-007 | 대기 | 006 | 가까운 대상 우선, 동률은 ID 순. 벽 뒤·범위 밖 제외. E 유지당 한 번 실행 | E/P |
 | AB-008 | 대기 | 007 | 상호작용 표시와 대화 입력 전환. 닫기 직후 공격·재개방 없음 | P |
@@ -262,6 +297,8 @@ done
 | AB-002 | 2026-12-20 UTC · Debian 13 · `6446c3b` | 설정 6/6, Python 테스트 6/6 통과, GUID 31개 중복 없음 | Unity 미설치로 E/P 각각 1건 미실행. §2.2 참조 |
 | AB-003 | 2026-12-20 · Debian 13 · `3db24a8` | 설정 6/6 및 Python 8/8 통과, 실패·건너뜀 0. Tools/test_village.py로 빌드 등록과 컴포넌트 연결 확인 | Unity 미설치로 컴파일·E/P·수동 확인 미실행 |
 | AB-001 | 2026-12-20 · Debian 13 · 0445170 기준 | BaselineWindow의 CS0234 수정. UnityEngine.Application 명시, 수정 전 회귀 검사 실패 후 수정 뒤 Python 9건 통과 | Unity 재컴파일과 프로젝트 점검 창 확인 대기 |
+| AB-003 | 사용자 Unity 실행 보고 | Village 초기화 완료 · 시작 시각 480분 확인 | 재진입 자동 테스트 결과 별도 확인 |
+| AB-004 | 2026-12-20 · Debian 13 · 008df9c | 설정 6/6, Python 10/10 통과, 실패·건너뜀 0. PNG 2개 재생성 전후 SHA-256 일치 | Unity 미설치로 E/P, 이동·충돌 수동 검증 미실행 |
 
 새 행에는 작업 ID, 날짜, 검증한 코드 리비전, OS·Unity 버전, E/P별 실행·실패·건너뜀 수, 수동 결과, 증거 위치, 미실행 사유를 적는다.
 
@@ -316,5 +353,6 @@ ChoiceResult ChooseOutcome(string optionId);
 | AB-001 · Codex · setup/AB-001-editor-baseline | 편집기 없이도 설정 검사 가능하도록 분리 | Assets/Editor, Tools · §2.1 및 §6 | PR #2 · 사용자 실행 확인. AB-002 병행, Console 및 패키지 차이 확인 필요 |
 | AB-002 · Codex · setup/AB-002-test-assemblies | PR #2 기반. 순수 계층 및 Unity 실행 경로 분리 | Assets/_Game, Tools/test_assemblies.py · §2.2 | 두 모드 결과 기록 후 AB-003에서 Runtime/Unity/SessionHost.cs 재사용 |
 | AB-003 · Codex · 3db24a8 | 기존 시작 씬 유지, Village 단독 로드 | Assets/_Game/Scenes, Runtime/Unity, Tests/PlayMode, Assets/Editor/VillageMenu.cs, EditorBuildSettings, Tools/test_village.py | §2.3 검증 후 Village.unity에서 AB-004 시작 |
+| AB-004 · Codex · 008df9c | 자체 원화와 이동용 임시 훈련장 | Assets/_Game/Art, Runtime/Unity, Village.unity, Tests/PlayMode, Tools · §2.4 | Unity 결과 기록 후 AB-005에서 MovementYard.LateUpdate 교체 |
 
 새 기록에는 담당, 작업 ID, 기준 커밋, 결정과 근거, 변경 경로, 마지막 성공 단계, 실패 재현법, 다음에 열 파일을 포함한다. 설계가 바뀌면 해당 본문도 갱신해 현재 규칙을 한 곳에서 찾을 수 있게 한다.
