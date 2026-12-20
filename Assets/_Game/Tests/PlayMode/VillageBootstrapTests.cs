@@ -43,6 +43,11 @@ namespace Ashbound.Tests.PlayMode
                 if (entry > 0)
                     Assert.That(previous == null, Is.True, "이전 씬의 호스트가 남았습니다.");
 
+                // AB-004. 단독 재진입 시 이전 씬의 플레이어도 함께 정리돼야 한다.
+                var players = Object.FindObjectsByType<PlayerMotor>(
+                    FindObjectsInactive.Include, FindObjectsSortMode.None);
+                Assert.That(players.Length, Is.EqualTo(1));
+                Assert.That(players[0].GetComponent<SpriteRenderer>().sprite, Is.Not.Null);
                 previous = hosts[0];
                 previousSession = hosts[0].Session;
             }

@@ -4,7 +4,8 @@
     "references": [
         "Ashbound.Domain",
         "Ashbound.Application",
-        "Ashbound.Unity"
+        "Ashbound.Unity",
+        "Unity.InputSystem"
     ],
     "noEngineReferences": false,
     "optionalUnityReferences": [

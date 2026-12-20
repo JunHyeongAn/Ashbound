@@ -1,0 +1,50 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Ashbound.Unity
+{
+    /// <summary>입력 프레임과 물리 프레임 사이에서 최신 이동 의도를 보관한다.</summary>
+    [RequireComponent(typeof(Rigidbody2D))]
+    public sealed class PlayerMotor : MonoBehaviour
+    {
+        private Rigidbody2D _body;
+        private InputAction _move;
+        private Vector2 _intent;
+        private float _speed;
+
+        /// <summary>호출자가 제공한 초당 월드 단위 속도와 프로젝트 공용 입력을 연결한다.</summary>
+        public void Initialize(float speed)
+        {
+            _speed = Mathf.Max(0f, speed);
+            _body = GetComponent<Rigidbody2D>();
+            _body.gravityScale = 0;
+            _body.freezeRotation = true;
+            _body.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+            _move = InputSystem.actions.FindAction("Player/Move", true);
+            _move.Enable();
+        }
+
+        /// <summary>아날로그 입력 크기를 보존하면서 대각선 최대 속도를 제한한다.</summary>
+        public static Vector2 CalculateVelocity(Vector2 input, float speed) =>
+            Vector2.ClampMagnitude(input, 1f) * Mathf.Max(0f, speed);
+
+        private void Update()
+        {
+            // 공용 맵이 UI에서 비활성화되면 이전 방향으로 계속 걷지 않는다.
+            _intent = _move != null && _move.enabled ? _move.ReadValue<Vector2>() : Vector2.zero;
+        }
+
+        private void FixedUpdate()
+        {
+            if (_body != null)
+                _body.linearVelocity = CalculateVelocity(_intent, _speed);
+        }
+
+        private void OnDisable()
+        {
+            _intent = Vector2.zero;
+            if (_body != null)
+                _body.linearVelocity = Vector2.zero;
+        }
+    }
+}

@@ -1,0 +1,55 @@
+using UnityEngine;
+
+namespace Ashbound.Unity
+{
+    /// <summary>발밑을 기준으로 시트를 나누고 실제 이동 거리에 맞춰 보행을 표시한다.</summary>
+    public sealed class TravelerView : MonoBehaviour
+    {
+        private readonly Sprite[,] _frames = new Sprite[3, 3];
+        private SpriteRenderer _view;
+        private Rigidbody2D _body;
+        private Vector2 _last;
+        private int _row;
+        private float _distance;
+
+        /// <summary>위에서부터 정면·오른쪽·뒷면, 왼쪽부터 정지·왼발·오른발 순이다.</summary>
+        public void Initialize(Texture2D sheet, Rigidbody2D body)
+        {
+            _body = body;
+            _last = body.position;
+            _view = gameObject.AddComponent<SpriteRenderer>();
+            _view.sortingOrder = 1;
+            for (int row = 0; row < 3; row++)
+            for (int column = 0; column < 3; column++)
+            {
+                // 원화는 좌상단, Unity의 텍스처 좌표는 좌하단에서 시작한다.
+                var rect = new Rect(column * 24, (2 - row) * 32, 24, 32);
+                _frames[row, column] = Sprite.Create(sheet, rect, new Vector2(.5f, 3f/32f),
+                    16, 0, SpriteMeshType.FullRect);
+            }
+            _view.sprite = _frames[0, 0];
+        }
+
+        private void LateUpdate()
+        {
+            if (_body == null) return;
+            Vector2 delta = _body.position - _last;
+            _last = _body.position;
+            if (delta.sqrMagnitude > .000001f)
+            {
+                _row = Mathf.Abs(delta.x) > Mathf.Abs(delta.y) ? 1 : delta.y > 0 ? 2 : 0;
+                _view.flipX = _row == 1 && delta.x < 0;
+                _distance = (_distance + delta.magnitude) % 1.6f;
+            }
+            // 렌더 프레임 사이에 물리 갱신이 없을 수 있으므로 속도로 정지를 판정한다.
+            int phase = _body.linearVelocity.sqrMagnitude < .001f ? 0 : (int)(_distance / .4f);
+            _view.sprite = _frames[_row, phase == 1 ? 1 : phase == 3 ? 2 : 0];
+        }
+
+        private void OnDestroy()
+        {
+            foreach (var frame in _frames)
+                if (frame != null) Destroy(frame);
+        }
+    }
+}

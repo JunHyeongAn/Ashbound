@@ -1,0 +1,150 @@
+"""Ashbound 자체 픽셀 원화. Pillow로 고정 시드의 훈련장과 여행자 시트를 출력한다."""
+from pathlib import Path
+from random import Random
+
+from PIL import Image, ImageDraw
+
+ART = Path(__file__).resolve().parents[1] / "Assets/_Game/Art"
+rng = Random(404)
+ink, shade, moss, leaf, lime = "#21202b", "#253635", "#40583e", "#657644", "#a3a652"
+rock, grey, light, sun = "#45414a", "#706966", "#a39a80", "#e2c48b"
+dirt, earth, sand = "#89654d", "#a47a54", "#bc9266"
+wood, bark, gold = "#553634", "#814532", "#e59c46"
+yard = Image.new("RGBA", (320, 180), shade)
+d = ImageDraw.Draw(yard)
+
+
+def tuft(x, y, colors):
+    """잎은 왼쪽 위 가장자리에만 밝은 픽셀을 찍는다."""
+    base, mid, top = colors
+    d.ellipse((x-4, y-2, x+4, y+3), base)
+    for _ in range(5):
+        a, b = x+rng.randint(-3, 3), y+rng.randint(-2, 1)
+        d.rectangle((a, b, a+1, b+1), mid)
+        d.point((a, b-1), top)
+
+
+# 흙길이 돌담 안에서 십자로 만난다. 중앙은 캐릭터보다 명암 차이를 작게 한다.
+d.rectangle((25, 14, 295, 164), moss)
+for y in range(15, 165):
+    for x in range(25, 296):
+        if min(abs(x-160)*0.85, abs(y-90)) < 21+rng.randrange(12):
+            d.point((x, y), rng.choice([earth]*8+[dirt, sand]))
+for _ in range(1100):
+    x, y = rng.randrange(25, 296), rng.randrange(15, 165)
+    if abs(x-160)>34 and abs(y-90)>28:
+        d.line((x, y, x+1, y-2), rng.choice([leaf, shade, leaf]))
+        if rng.random()<0.09:
+            d.point((x, y-3), rng.choice([sun, gold]))
+    elif rng.random()<0.24:
+        d.line((x, y, x+3, y), dirt)
+        d.line((x, y-1, x+2, y-1), sand)
+for x in range(38, 288, 14):
+    for y in (81, 89, 97):
+        if rng.random()<0.45:
+            a = x+rng.randrange(4)
+            d.rounded_rectangle((a, y, a+10, y+5), 2, dirt)
+            d.rounded_rectangle((a, y-1, a+9, y+3), 1, sand)
+
+
+def stone(x, y, w, h):
+    d.rectangle((x, y, x+w-1, y+h+5), ink)
+    d.rectangle((x+1, y+2, x+w-2, y+h+4), rock)
+    d.rectangle((x, y, x+w-2, y+h-1), grey)
+    d.rectangle((x+1, y, x+w-3, y+h-3), light)
+    d.line((x+1, y, x+w-3, y), sun)
+    d.line((x+2, y+h, x+w-4, y+h), grey)
+    d.point((x+3, y+2), grey)
+
+
+for x in (22, 288):
+    for y in range(10, 158, 10):
+        stone(x, y, 10, 8)
+for y in (10, 158):
+    for x in range(22, 298, 12):
+        stone(x, y, 12, 6)
+for _ in range(1250):
+    x, y = rng.randrange(320), rng.randrange(180)
+    if x<21 or x>298 or y<10 or y>169:
+        tuft(x, y, rng.choice([(ink, shade, moss), (shade, moss, leaf)]))
+for x in (36, 283):
+    for y in (30, 147):
+        for _ in range(20):
+            tuft(x+rng.randrange(-4, 6), y+rng.randrange(-6, 7), (shade, leaf, lime))
+# 서로 다른 높이의 목재와 황동 띠로 보강한 이동 방해물.
+def crate(x, y):
+    d.rectangle((x+2, y+2, x+18, y+18), shade)
+    d.rectangle((x, y, x+15, y+15), ink)
+    for i in range(1, 15, 4):
+        d.rectangle((x+i, y+1, x+min(i+2, 14), y+14), wood)
+        d.line((x+i, y+1, x+i, y+14), bark)
+    for j in (1, 5, 13):
+        d.rectangle((x+1, y+j, x+14, y+j+1), earth)
+        d.line((x+1, y+j, x+14, y+j), gold)
+        for k in (2, 13):
+            d.point((x+k, y+j), ink)
+    d.line((x+3, y+12, x+12, y+7), sand, 2)
+
+
+for pos in [(192,82),(208,82),(80,46),(96,46),(80,62)]:
+    crate(*pos)
+yard.save(ART/"Yard.png")
+
+# 기호별 색은 모든 방향과 보행 프레임에서 공유한다. 빈 칸은 완전 투명이다.
+palette = dict(zip("xbrgtyslhfdw", [ink,wood,bark,gold,"#235158","#357779","#61a39a",
+                                     "#a43929","#df6032","#edac75","#784038",sun]))
+front = """
+.....xxxxxx.....
+...xxtyyyytxx...
+..xtyyssyyyytx..
+..xtysyyyyyttx..
+.xtsyyttttttttx.
+.xtytxxxxxxxxtx.
+.xttxbbdddbbbtx.
+.xtxbfffdfffbxx.
+.xtxbfxfffxfbxx.
+..xtbfffffdfbx..
+..xxtbdddddbtx..
+...xlhhhhlllx...
+..xlwhhhlllllx..
+.xttllllggltttx.
+.xtyttttggtyttx.
+.xyytssytttyytx.
+.xttxsyytttxttx.
+.xbbxbbggbbxbbx.
+.xffxyygtttxfdx.
+..xxtyyttrbtxx..
+..xtyyyttrbttx..
+.xttyyttttttttx.
+.xxtttxxxxxttxx.
+...xxx....xxx...
+""".strip().splitlines()
+back = front[:5]+[
+".xtyyyyyyyytttx.",".xtyyyyyyyttttx.",".xttyyyyytttttx.",".xtttyyyttttttx.",
+"..xttttttttttx..","..xxttttttttx...","...xllllllllx...","..xlhhhhhllllx..",
+".xttxbbbbbbxttx.",".xtyxrrrrrrxytx.",".xtyxggggggxytx.",".xttxbbggbbxttx.",
+".xbbxrrrrrrxbbx.",".xfdxbbbbbbxfdx."]+front[19:]
+side = front[:5]+[
+".xtyyyyyttxxxx..",".xtyyyyttxbbbx..",".xtyyyttxbfffx..",".xtyytttxffxfx..",
+"..xtytttxfffdxx.","..xxttttxdddx...","...xlhhhhhllx...","..xllhhllllllx..",
+".xbbrxttttxgtx..",".xrrxxyyytxgtx..",".xggxyyyttxttx..",".xrrxtttttxttx..",
+".xbbxbbbbbxbbx..","..xtxfffdxtttx.."]+front[19:]
+sheet=Image.new("RGBA",(72,96))
+for row, pixels in enumerate((front, side, back)):
+    for col in range(3):
+        frame=Image.new("RGBA",(24,32))
+        pen=ImageDraw.Draw(frame)
+        pen.ellipse((3,26,20,30),(28,22,33,105))
+        for i in range(2):
+            step = (0,1,-1)[col]*(1 if i else -1)
+            x=7+6*i+(step*2 if row==1 else 0)
+            y=29+step
+            pen.rectangle((x,22,x+3,y),ink)
+            pen.rectangle((x+1,24,x+2,y-1),wood)
+            pen.line((x+1,y-1,x+3,y-1),earth)
+        for y,line in enumerate(pixels):
+            for x,key in enumerate(line):
+                if key!='.':
+                    pen.point((4+x,2+y+(col==0)),palette[key])
+        sheet.paste(frame,(24*col,32*row))
+sheet.save(ART/"Traveler.png")
