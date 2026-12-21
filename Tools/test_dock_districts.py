@@ -30,7 +30,7 @@ class DockDistrictTests(unittest.TestCase):
         runtime = ROOT / "Assets/_Game/Runtime/Unity"
         for file, resource in {
             "MovementYard.cs":"DistrictGround", "VillageSetDressing.cs":"Props",
-            "TownVillagers.cs":"Townsfolk"
+            "TownVillagers.cs":"Townsfolk", "VillageLife.cs":"FoundingResidents"
         }.items():
             self.assertTrue((TOWN / (resource + ".png")).exists())
             self.assertIn("VillageExpansion/" + resource, (runtime / file).read_text())

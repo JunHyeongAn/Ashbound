@@ -25,7 +25,8 @@ def road(nodes, size, color):
 
 roads = [
     [(-18.5, .4),(-11.5, .6),(-6, 0),(0, 0),(6, -.6),(12,-2.5),(17,-2.1)],
-    [(0,-14),(0,-9),(-.8,-5),(0,0),(0,6),(3,9),(9,9),(16,8)],
+    [(0,-14),(0,-9),(-.8,-5),(0,0),(0,6),(2,9),(2,15.7)],
+    [(2,9),(9,9),(16,8)],
     [(-15,-11),(-15,-6),(-14.5,0),(-15.4,7.5),(-12,9),(-6,8.7),(2.8,9)],
     [(-15,-9),(-9,-9.5),(-3,-9),(3,-9),(9,-8.5),(15,-8),(16,-7),(15,-2),(15,3),(16,8)],
     [(-11,9),(-11,12),(-8,13)], [(9,9),(9,11.5),(12,12)],
@@ -97,7 +98,7 @@ for x in range(x0+6, x1, 21):
 # Old perimeter markers make the physical edge visible without boxing in the former town center.
 for yy in (-15, 15):
     for xx in range(-23,19):
-        if yy < 0 and abs(xx) < 2: continue
+        if (yy < 0 and abs(xx) < 2) or (yy > 0 and abs(xx - 2) < 2): continue
         x,y=point(xx + rng.uniform(-.23,.23), yy + rng.uniform(-.15,.15))
         if rng.random()<.8:
             d.polygon([(x-3,y),(x-1,y-3),(x+3,y-2),(x+5,y+1),(x-1,y+2)],

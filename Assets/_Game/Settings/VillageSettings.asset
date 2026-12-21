@@ -15,6 +15,6 @@ MonoBehaviour:
   _occlusionAlpha: 0.35
   _market: {x: -6, y: -2}
   _warehouse: {x: 5, y: 2}
-  _dock: {x: 6, y: -3}
-  _gate: {x: 0, y: 3}
+  _dock: {x: 16.5, y: -3.1}
+  _gate: {x: 2, y: 12.4}
   _home: {x: -2, y: -3}

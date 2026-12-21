@@ -576,13 +576,16 @@ namespace Ashbound.Editor
 
         private void DrawMap(VillageSettings layout)
         {
-            var area = GUILayoutUtility.GetAspectRect(2f);
+            var area = GUILayoutUtility.GetAspectRect(48f / 30f);
             EditorGUI.DrawRect(area, new Color(.13f, .19f, .18f));
-            float unit = area.width / 16;
+            float unit = area.width / 48;
             Vector2 Point(Vector2 p) => area.center + new Vector2(p.x, -p.y) * unit;
             Rect Zone(float x, float y, float w, float h) =>
                 new Rect(Point(new Vector2(x,y)), new Vector2(w,h)*unit);
             var obstacle = new Color(.53f,.33f,.16f);
+            EditorGUI.DrawRect(Zone(19,15,5,30), new Color(.15f,.29f,.32f));
+            EditorGUI.DrawRect(Zone(-24,13.85f,24.5f,.9f), new Color(.39f,.43f,.4f));
+            EditorGUI.DrawRect(Zone(3.5f,13.85f,20.5f,.9f), new Color(.39f,.43f,.4f));
             EditorGUI.DrawRect(Zone(2,.5f,2,1), obstacle);
             EditorGUI.DrawRect(Zone(-5,2.75f,2,1), obstacle);
             EditorGUI.DrawRect(Zone(-5,1.75f,1,1), obstacle);
@@ -611,9 +614,12 @@ namespace Ashbound.Editor
                 Vector2 delta = (e.mousePosition - area.center) / unit;
                 using (var data = new SerializedObject(layout))
                 {
-                    data.FindProperty(Fields[_drag]).vector2Value = new Vector2(
-                        Mathf.Clamp(Mathf.Round(delta.x*4)/4, -7.5f, 7.5f),
-                        Mathf.Clamp(Mathf.Round(-delta.y*4)/4, -3.5f, 3.5f));
+                    var point = new Vector2(Mathf.Round(delta.x * 4) / 4, Mathf.Round(-delta.y * 4) / 4);
+                    data.FindProperty(Fields[_drag]).vector2Value = _drag == 2
+                        ? new Vector2(Mathf.Clamp(point.x, 15.5f, 17.75f), Mathf.Clamp(point.y, -4.4f, -2.75f))
+                        : _drag == 3
+                            ? new Vector2(Mathf.Clamp(point.x, 1.55f, 2.45f), Mathf.Clamp(point.y, 11.75f, 12.5f))
+                            : new Vector2(Mathf.Clamp(point.x, -7.5f, 7.5f), Mathf.Clamp(point.y, -3.5f, 3.5f));
                     data.ApplyModifiedPropertiesWithoutUndo();
                 }
                 e.Use();
@@ -658,7 +664,8 @@ namespace Ashbound.Editor
                 data.ApplyModifiedPropertiesWithoutUndo();
             }
             DrawMap(_draft);
-            string reason = _draft.ValidationError();
+            string reason = _draft.LandmarkDraftError();
+            if (reason.Length == 0) reason = _draft.ValidationError();
             bool valid = reason.Length == 0;
             if (!valid) EditorGUILayout.HelpBox(reason, MessageType.Warning);
             using (new EditorGUI.DisabledScope(!valid))

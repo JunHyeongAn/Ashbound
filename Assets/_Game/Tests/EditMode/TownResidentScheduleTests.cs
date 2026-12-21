@@ -20,17 +20,66 @@ namespace Ashbound.Tests.EditMode
         }
 
         [Test]
-        public void SchedulesUseOutskirtsAndAvoidSolidBuildingAndRiverBounds()
+        public void SchedulesUseLanesAndKeepClearOfCoreBuildings()
         {
             foreach (var person in TownResidents.All)
-            for (int time = 0; time < 1440; time++)
+            for (double time = 0; time < 1440; time += .5)
             {
                 var p = person.Sample(time).Position;
                 Assert.That(p.X, Is.InRange(-17f, 17f), person.Id);
-                Assert.That(System.Math.Abs(p.Y), Is.LessThanOrEqualTo(9f), person.Id);
-                Assert.That(System.Math.Abs(p.Y) >= 6.5f || System.Math.Abs(p.X) == 15f,
-                    Is.True, person.Id + " uses an outer north/south or east/west lane.");
+                Assert.That(System.Math.Abs(p.Y), Is.LessThanOrEqualTo(10f), person.Id);
+                bool outskirts = System.Math.Abs(p.Y) >= 5.5f || System.Math.Abs(p.X) >= 15f;
+                bool courierLane = person.Id == "npc.yeoul" && System.Math.Abs(p.X) <= .75f && p.Y >= 2f;
+                Assert.That(outskirts || courierLane, Is.True,
+                    person.Id + " uses the outer paths or the courier's middle lane.");
             }
+        }
+
+        [Test]
+        public void EachShiftIncludesRepeatedMotionAndStopsWithoutDepartingItsVisit()
+        {
+            foreach (var person in TownResidents.All)
+            for (int i = 1; i < person.Visits.Count - 1; i++)
+            {
+                var visit = person.Visits[i];
+                int next = person.Visits[i + 1].Depart;
+                int starts = 0, pauses = 0;
+                bool moved = false;
+                for (double time = visit.Arrive; time < next; time += .25)
+                {
+                    var sample = person.Sample(time);
+                    Assert.That(sample.Activity, Is.EqualTo(visit.Activity), person.Id);
+                    Assert.That(sample.Line, Is.EqualTo(visit.Line), person.Id);
+                    if (sample.Moving && !moved) starts++;
+                    if (!sample.Moving && moved) pauses++;
+                    moved = sample.Moving;
+                }
+
+                Assert.That(starts, Is.GreaterThanOrEqualTo(8), person.Id); // 적어도 2회, 4구간씩
+                Assert.That(pauses, Is.GreaterThanOrEqualTo(8), person.Id);
+                var depart = person.Sample(next);
+                Assert.That(depart.Position.X, Is.EqualTo(visit.Position.X), person.Id);
+                Assert.That(depart.Position.Y, Is.EqualTo(visit.Position.Y), person.Id);
+            }
+        }
+
+        [Test]
+        public void CourierMovesNearSpawnWithinFirstEightMinutesAndSamplingNeverUsesFrameHistory()
+        {
+            var courier = TownResidents.All.Single(p => p.Id == "npc.yeoul");
+            var start = courier.Sample(WorldTime.StartMinute);
+            Assert.That(start.Position.X, Is.InRange(-.75f, .75f));
+            Assert.That(start.Position.Y, Is.InRange(2f, 3f));
+            Assert.That(Enumerable.Range(WorldTime.StartMinute, 8).Select(t => courier.Sample(t))
+                .Any(s => s.Moving && (s.Position.X != start.Position.X || s.Position.Y != start.Position.Y)), Is.True);
+
+            var fixedTime = courier.Sample(483.5);
+            courier.Sample(1255);
+            var sameTime = courier.Sample(483.5);
+            Assert.That(sameTime.Position.X, Is.EqualTo(fixedTime.Position.X));
+            Assert.That(sameTime.Position.Y, Is.EqualTo(fixedTime.Position.Y));
+            Assert.That(sameTime.Facing, Is.EqualTo(fixedTime.Facing));
+            Assert.That(sameTime.Moving, Is.EqualTo(fixedTime.Moving));
         }
 
         [Test]

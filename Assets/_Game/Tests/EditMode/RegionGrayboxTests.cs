@@ -8,6 +8,36 @@ namespace Ashbound.Tests.EditMode
     public sealed class RegionGrayboxTests
     {
         [Test]
+        public void FoundingLandmarksAlignWithNorthWallAndRiver()
+        {
+            const float y = VillageDistricts.NorthWallY;
+            const float x = VillageDistricts.GateX;
+            Assert.That(VillageDistricts.AtGate(0, 3), Is.False);
+            Assert.That(VillageDistricts.AtDock(6, -3), Is.False);
+            Assert.That(VillageDistricts.AtGate(x, VillageDistricts.GateApproachY), Is.True);
+            Assert.That(VillageDistricts.AtDock(VillageDistricts.DockX, VillageDistricts.DockY), Is.True);
+            Assert.That(VillageDistricts.PassesNorthWall(x, y, .32f), Is.True);
+            Assert.That(VillageDistricts.PassesNorthWall(x, y, .32f, closed: true), Is.False);
+            Assert.That(VillageDistricts.PassesNorthWall(x - 2, y, .32f), Is.False);
+            Assert.That(VillageDistricts.PassesNorthWall(x + 2, y, .32f), Is.False);
+        }
+
+        [Test]
+        public void FoundingResidentsChangeWorkSpotsWithoutChangingStoryLocations()
+        {
+            foreach (string place in new[] { "market", "gate", "dock", "inn" })
+            {
+                var first = VillageDistricts.WorkOffset(place, VillageDistricts.WorkLeg(481, 0, false));
+                var second = VillageDistricts.WorkOffset(place, VillageDistricts.WorkLeg(487, 0, false));
+                Assert.That(first, Is.Not.EqualTo((0f, 0f)));
+                Assert.That(first, Is.Not.EqualTo(second));
+            }
+            Assert.That(VillageDistricts.WorkLeg(487, 0, true), Is.Zero);
+            var gatePatrol = VillageDistricts.WorkOffset("gate", 2);
+            Assert.That(gatePatrol.y, Is.LessThan(0));
+        }
+
+        [Test]
         public void ExpandedVillageSaveKeepsCoordinatesAndOldSavesCannotEscapeOriginalMap()
         {
             var session = new Ashbound.Application.GameSession();
@@ -82,7 +112,7 @@ namespace Ashbound.Tests.EditMode
                 new RegionConnectionEdit("dock_crossroads", 1, RegionCondition.Opened),
             })
                 Assert.Throws<System.ArgumentException>(() => RegionConnectionEdit.Apply(basis, new[] { invalid }));
-            var village = new (float, float)[] { (-6, -2), (5, 2), (6, -3), (0, 3), (-2, -3) };
+            var village = new (float, float)[] { (-6, -2), (5, 2), (16.5f, -3.1f), (2, 12.4f), (-2, -3) };
             Assert.That(VillageRoutes.Validate(village, (0, -3.5f)), Is.Empty);
             Assert.That(VillageRoutes.Validate(village, (3, 0)), Is.Not.Empty);
             Assert.That(VillageRoutes.Validate(village, (-2, -3)), Is.Not.Empty);

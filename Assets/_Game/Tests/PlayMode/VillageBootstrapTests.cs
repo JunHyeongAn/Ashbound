@@ -104,6 +104,14 @@ namespace Ashbound.Tests.PlayMode
                     var wall = facade.GetComponent<BoxCollider2D>();
                     if (label == "부두")
                         Assert.That(wall, Is.Null);
+                    else if (label == "성문")
+                    {
+                        Assert.That(sign.localPosition.y, Is.GreaterThan(11));
+                        Assert.That(wall.enabled, Is.False);
+                        var root = roots[0].transform;
+                        Assert.That(root.Find("North Curtain West").GetComponent<BoxCollider2D>().enabled, Is.True);
+                        Assert.That(root.Find("North Curtain East").GetComponent<BoxCollider2D>().enabled, Is.True);
+                    }
                     else
                     {
                         Assert.That(wall, Is.Not.Null);
@@ -378,6 +386,37 @@ namespace Ashbound.Tests.PlayMode
                 Assert.That(host.GetComponent<VillageDialogue>().Locked, Is.False);
             }
             finally { InputSystem.RemoveDevice(keyboard); }
+        }
+
+        /// <summary>기존 주민의 근무지 보행과 F01 성문 폐쇄가 실제 씬에 연결되는지 확인한다.</summary>
+        [UnityTest, Category("AB-014")]
+        public IEnumerator FoundingResidentsWalkAndGateClosesAtTheNorthBoundary()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneUtility.GetBuildIndexByScenePath(Path));
+            yield return null;
+            var host = Object.FindFirstObjectByType<SessionHost>();
+            host.GetComponent<VillageSave>().enabled = false;
+            host.GetComponent<VillageDaylight>().PreviewMinute = 480;
+            var signs = host.GetComponent<VillageSigns>();
+            var gate = signs.Post(3).Find("성문 외관");
+            var door = gate.GetComponent<BoxCollider2D>();
+            Assert.That(host.transform.InverseTransformPoint(gate.position).y,
+                Is.EqualTo(Ashbound.Domain.VillageDistricts.NorthWallY).Within(.01f));
+            Assert.That(door.enabled, Is.False);
+            Assert.That(signs.Post(2).localPosition.x, Is.GreaterThan(15));
+            var actors = Object.FindObjectsByType<ResidentView>(FindObjectsSortMode.None);
+            Assert.That(actors.Length, Is.EqualTo(3));
+            var before = new Vector3[3];
+            for (int i = 0; i < actors.Length; i++) before[i] = actors[i].transform.localPosition;
+            host.Session.Clock.Advance(1);
+            yield return null;
+            for (int i = 0; i < actors.Length; i++)
+                Assert.That(Vector3.Distance(before[i], actors[i].transform.localPosition), Is.GreaterThan(.05f), actors[i].name);
+            Assert.That(host.Session.World.Choose("warehouse", Ashbound.Domain.GrainRoute.Share), Is.True);
+            host.Session.World.Sleep();
+            yield return null;
+            Assert.That(door.enabled, Is.True);
+            Assert.That(host.GetComponent<ForestTravel>().MoveTo(true), Is.False);
         }
 
         /// <summary>두 번째 질문의 분기가 첫 질문의 대사를 바꾸지 않는지 확인한다.</summary>

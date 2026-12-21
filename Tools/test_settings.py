@@ -74,31 +74,33 @@ class SettingsTests(unittest.TestCase):
         positions = re.findall(r'\{x: ([-.\d]+), y: ([-.\d]+)\}', layout)
         self.assertEqual(len(positions), 5)
         code = (GAME/'Runtime/Unity/MovementYard.cs').read_text()
-        boxes = []
-        for values in re.findall(r'Block\("[^"]+", (\d+), (\d+), (\d+), (\d+)\)', code):
-            x, y, w, h = map(int, values)
-            boxes.append((x, y, x+w, y+h))
-        self.assertEqual(len(boxes), 7)
-
-        # 부두는 동쪽 물가의 기존 경계를 사용한다. 나머지는 입구 위 10픽셀에서 시작한다.
-        for (px, py), half in zip(positions, (24,24,0,30,24)):
+        # 마을 바깥 네 벽과 북쪽 성벽의 양쪽 날개. 성문 중앙 통로는 비워 둔다.
+        boxes = [(-384, -250, 384, -226), (-384, -240, 8, -207), (56, -240, 384, -207)]
+        movement = re.findall(r'Block\("[^"]+", (\d+), (\d+), (\d+), (\d+)\)', code)
+        self.assertEqual(len(movement), 7)
+        for x, y, w, h in (tuple(map(int, row)) for row in movement[4:]):
+            boxes.append((x-160, y-90, x+w-160, y+h-90))
+        for (px, py), half in zip(positions, (24,24,0,0,24)):
             if half:
-                a, b = 160+16*float(px), 90-16*float(py)-10
+                a, b = 16*float(px), -16*float(py)-10
                 boxes.append((a-half,b-20,a+half,b))
+
+        self.assertEqual(tuple(map(float, positions[3])), (2, 12.4))
+        self.assertGreaterEqual(float(positions[2][0]), 15.5)
 
         def free(x, y):
             return all(max(left-x, 0, x-right)**2 + max(top-y, 0, y-bottom)**2 > (16*.32)**2
                        for left, top, right, bottom in boxes)
 
-        seen = {(160, 90)}
+        seen = {(0, 0)}
         stack = list(seen)
         while stack:
             x, y = stack.pop()
             for point in ((x-2,y),(x+2,y),(x,y-2),(x,y+2)):
-                if point not in seen and 0 <= point[0] <= 320 and 0 <= point[1] <= 180 and free(*point):
+                if point not in seen and -378 <= point[0] <= 298 and -234 <= point[1] <= 234 and free(*point):
                     seen.add(point)
                     stack.append(point)
         for x, y in positions:
-            target = (160+16*float(x), 90-16*float(y))
+            target = (16*float(x), -16*float(y))
             self.assertTrue(free(*target))
             self.assertTrue(any((a-target[0])**2 + (b-target[1])**2 <= 4 for a,b in seen))

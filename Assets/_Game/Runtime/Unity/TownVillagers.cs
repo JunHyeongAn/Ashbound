@@ -110,7 +110,7 @@ namespace Ashbound.Unity
                 view.sprite = _atlas[i, row];
                 view.flipX = sample.Facing == TownFacing.West;
                 // 발 고정점은 움직이지 않는다. 정지 중이거나 타임라인이 멈추면 스프라이트도 더 움직이지 않는다.
-                float step = sample.Activity == TownActivity.Walking && ((int)(minute * 6 + i) & 1) == 1
+                float step = sample.Moving && ((int)(minute * 6 + i) & 1) == 1
                     ? 1f / PixelsPerUnit : 0;
                 view.transform.localPosition = new Vector3(0, step, 0);
             }

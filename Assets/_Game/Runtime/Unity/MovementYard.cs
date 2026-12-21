@@ -45,7 +45,7 @@ namespace Ashbound.Unity
         private Rigidbody2D _walker;
         private bool _wide = true;
         private readonly GameObject[] _smallWalls = new GameObject[4];
-        private readonly GameObject[] _townWalls = new GameObject[4];
+        private readonly GameObject[] _townWalls = new GameObject[6];
 
         internal void SetVillageMode(bool village)
         {
@@ -117,6 +117,13 @@ namespace Ashbound.Unity
             _townWalls[1] = Wall("Town South", new Vector2(0, -y - .5f), new Vector2(x * 2 + 2, 1));
             _townWalls[2] = Wall("Town West", new Vector2(-x - .5f, 0), new Vector2(1, y * 2 + 2));
             _townWalls[3] = Wall("Black River Bank", new Vector2(VillageDistricts.Bank + .5f, 0), new Vector2(1, y * 2 + 2));
+            float gateLeft = VillageDistricts.GateX - VillageDistricts.GateHalfWidth;
+            float gateRight = VillageDistricts.GateX + VillageDistricts.GateHalfWidth;
+            float north = VillageDistricts.NorthWallY;
+            _townWalls[4] = Wall("North Curtain West", new Vector2((-x + gateLeft) * .5f, north),
+                new Vector2(gateLeft + x, .9f));
+            _townWalls[5] = Wall("North Curtain East", new Vector2((gateRight + x) * .5f, north),
+                new Vector2(x - gateRight, .9f));
             SetVillageMode(true);
             Block("East crates", 192, 82, 32, 16);
             Block("West crates", 80, 46, 32, 16);
