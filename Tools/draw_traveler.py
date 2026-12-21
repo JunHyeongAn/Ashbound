@@ -1,5 +1,6 @@
 """검은 강 여행자의 보행 원화. 앞·옆·뒤의 등짐, 어깨 망토와 장화가 같은 발축을 쓴다."""
 from pathlib import Path
+from material_finish import finish as material_finish
 from PIL import Image, ImageDraw
 OUT=Path(__file__).resolve().parents[1]/"Assets/_Game/Art"
 sheet=Image.new("RGBA",(72,96))
@@ -38,5 +39,29 @@ for row in range(3):
         p.line((11+x,10,14+x,10),"#755243")
     p.line([(8,10),(11,12),(16,11)],"#973e39",2)
     p.line((8,11,6,17),"#af5544",2)
+    p.line([(5,14),(6,15),(8,14)],"#b7b1a1");p.point((7,12),"#ded8b3")
+    p.line([(17,13),(19,14),(18,16)],"#788383");p.line((9,21,8,23),"#718576")
+    # 비에 젖은 방수 후드. 옆면에서는 이마 위로 챙이 돌출되고 등에서는 안감이 접힌다.
+    poly([(5,9),(6,5),(8,3),(9,1),(15,0),(18,3),(18,5),(15,4),(10,5),(8,9),(8,12)],"#384a50")
+    p.line([(7,7),(9,4),(13,2),(15,2)],"#83918b")
+    p.line([(7,8),(7,11),(9,11)],"#647574")
+    if row==2:
+        p.polygon([(9,5),(15,3),(17,6),(16,10),(12,12),(9,9)],"#4b6264")
+        p.line([(10,5),(12,7),(15,8)],"#728480")
+        p.line((13,13,17,20),"#9b784e",2)
+        p.line((13,15,16,18),"#3d312d")
+    elif row==1:
+        p.line([(12,4),(16,3),(19,5),(17,5)],"#6a807d")
+        p.point((17,7),"#302928");p.point((18,8),"#caa77b")
+    # 팔은 보행 박자와 반대로 흔들린다. 금속 견갑과 가죽 완갑의 명암을 분리한다.
+    swing=(0,-1,1)[frame]
+    for arm,side in [(4,-1),(18,1)]:
+        off=swing*side
+        p.polygon([(arm,14),(arm+3,14),(arm+3,19+off),(arm+2,21+off),(arm,20+off)],"#3a3430",ink)
+        p.line((arm+1,15,arm+2,16),"#a9b3a6")
+        p.line((arm+1,17+off,arm+2,18+off),"#ae8058")
+        p.point((arm+1,20+off),"#bc9674")
+    p.line([(6,12),(7,11),(10,12)],"#d1c7ad")
+    p.line([(11,12),(14,12),(16,11)],"#bc5948")
     tile.alpha_composite(body,(0,int(frame==0)));sheet.paste(tile,(frame*24,row*32))
-sheet.save(OUT/"Traveler.png")
+material_finish(sheet,"cloth").save(OUT/"Traveler.png")

@@ -131,7 +131,7 @@ namespace Ashbound.Unity
             Scan();
             string id = _focus.Complete();
             if (id == null) return;
-            if (_effects && _inspectClip) _effects.PlayOneShot(_inspectClip, .45f);
+            if (_effects && _inspectClip) _effects.PlayOneShot(_inspectClip, _mix.inspection);
             if (id == "return")
             {
                 _travel.MoveTo(false);
@@ -269,11 +269,11 @@ namespace Ashbound.Unity
             var dock = Post("dock");
             if (!_river || !dock || !_player) return;
             float distance = Vector2.Distance(_player.position, dock.position) / Mathf.Max(.01f, transform.lossyScale.x);
-            _river.volume = Mathf.MoveTowards(_river.volume, .22f * Mathf.Clamp01(1f - distance / 13f), Time.unscaledDeltaTime * .3f);
+            _river.volume = Mathf.MoveTowards(_river.volume, _mix.river * Mathf.Clamp01(1f - distance / 13f), Time.unscaledDeltaTime * .3f);
             if (!_heardHarborBell && !GuideBlocked && HarborStory.BoatPresent(world.Clock.AbsoluteMinute) && distance < 11f)
             {
                 _heardHarborBell = true;
-                if (_effects && _bellClip) _effects.PlayOneShot(_bellClip, .25f);
+                if (_effects && _bellClip) _effects.PlayOneShot(_bellClip, _mix.bell);
             }
         }
 
@@ -308,49 +308,21 @@ namespace Ashbound.Unity
             _previousStep = index;
             _footsteps.pitch = .96f + (float)_stepRandom.NextDouble() * .10f;
             float volume = surface == VillageSurface.Grass ? .15f : surface == VillageSurface.Dirt ? .12f : .13f;
-            _footsteps.volume = volume * (.9f + (float)_stepRandom.NextDouble() * .2f);
+            _footsteps.volume = _mix.stepGain * volume * (.9f + (float)_stepRandom.NextDouble() * .2f);
             if (_stepFilter) _stepFilter.cutoffFrequency = surface == VillageSurface.Grass ? 5200f :
-                surface == VillageSurface.Dirt ? 2900f : surface == VillageSurface.Wood ? 2800f : 2200f;
+                surface == VillageSurface.Dirt ? 5200f : surface == VillageSurface.Wood ? 6100f : 7400f;
             _footsteps.clip = clips[index];
             _footsteps.Play();
         }
 
-        // 임시 합성 음향: 외부 저작물 없이 반복 재생되는 강물과 짧은 금속 종, 조사 피드백.
-        private static AudioClip MakeSound(string name, int kind, float seconds)
-        {
-            const int rate = 22050;
-            int size = Mathf.RoundToInt(rate * seconds);
-            var samples = new float[size];
-            var random = new System.Random(617 + kind);
-            float smooth = 0;
-            for (int i = 0; i < size; i++)
-            {
-                float t = i / (float)rate;
-                float noise = (float)(random.NextDouble() * 2 - 1);
-                smooth = .94f * smooth + .06f * noise;
-                if (kind == 0)
-                {
-                    float wave = .55f + .25f * Mathf.Sin(2 * Mathf.PI * t / 2.1f);
-                    float edge = Mathf.Clamp01(Mathf.Min(t, seconds - t) * 8f);
-                    samples[i] = (smooth * .7f + noise * .025f) * wave * edge;
-                }
-                else if (kind == 1)
-                    samples[i] = (.36f * Mathf.Sin(2 * Mathf.PI * 196f * t) +
-                        .14f * Mathf.Sin(2 * Mathf.PI * 493f * t)) * Mathf.Exp(-3.6f * t) * Mathf.Clamp01(t * 100);
-                else
-                    samples[i] = .22f * Mathf.Sin(2 * Mathf.PI * (430f * t - 350f * t * t)) *
-                        Mathf.Exp(-18f * t) * Mathf.Clamp01(t * 120);
-            }
-            var clip = AudioClip.Create(name, size, 1, rate, false);
-            clip.SetData(samples, 0);
-            return clip;
-        }
+        private SoundSettings _mix;
 
         private void InitializeSound()
         {
-            _riverClip = MakeSound("나루 강물 임시 환경음", 0, 6f);
-            _bellClip = MakeSound("나루 종 임시 효과음", 1, 1.8f);
-            _inspectClip = MakeSound("조사 임시 효과음", 2, .22f);
+            _mix = Resources.Load<SoundSettings>("BlackriverSound/Mix");
+            _riverClip = Resources.Load<AudioClip>("BlackriverSound/river");
+            _bellClip = Resources.Load<AudioClip>("BlackriverSound/bell");
+            _inspectClip = Resources.Load<AudioClip>("BlackriverSound/inspect");
 
             _river = gameObject.AddComponent<AudioSource>();
             _river.playOnAwake = false;
@@ -547,9 +519,6 @@ namespace Ashbound.Unity
         {
             if (_river) Destroy(_river);
             if (_effects) Destroy(_effects);
-            if (_riverClip) Destroy(_riverClip);
-            if (_bellClip) Destroy(_bellClip);
-            if (_inspectClip) Destroy(_inspectClip);
             if (_footsteps) Destroy(_footsteps.gameObject);
             if (_font) Destroy(_font);
         }

@@ -2,6 +2,7 @@
 from pathlib import Path
 from random import Random
 
+from material_finish import finish as material_finish
 from PIL import Image, ImageDraw
 
 ART = Path(__file__).resolve().parents[1] / "Assets/_Game/Art"
@@ -90,7 +91,7 @@ def crate(x, y):
 box = Image.new("RGBA", (16, 16))
 d = ImageDraw.Draw(box)
 crate(0, 0)
-box.save(ART/"Crate.png")
+material_finish(box,"timber").save(ART/"Crate.png")
 # 중앙 320×180의 충돌 좌표를 유지하며 바깥쪽 수풀까지 그린다.
 outer = Image.new("RGBA", (1344, 768), shade)
 outer.paste(yard, (512, 294))
@@ -112,7 +113,7 @@ for y in range(768):
         tuft(bank+54,y,(shade,moss,leaf))
     if y%9==0 and y<396:
         tuft(bank,y,(shade,moss,leaf))
-outer.save(ART/"Yard.png")
+material_finish(outer,"land").save(ART/"Yard.png")
 
 # 여행자 보행 시트는 Tools/draw_traveler.py에서 제작한다.
 # AB-006. 시장 차양, 창고 상자, 닻, 성문, 집을 나타내는 12픽셀 표지.
@@ -133,4 +134,4 @@ for i, icon in enumerate((
         for x, value in enumerate(line):
             if value=="1":
                 pen.point((left+2+x,2+y),sun)
-signs.save(ART/"Signs.png")
+material_finish(signs,"metal").save(ART/"Signs.png")

@@ -1,3 +1,5 @@
 Kenney – RPG Audio / Impact Sounds, CC0 1.0 (https://kenney.nl/assets/impact-sounds, https://creativecommons.org/publicdomain/zero/1.0/). Grass and wood sample mirror: https://github.com/iree-gd/iree.gd/tree/9db7d7069a9ad75c77e9b5657d1ae5bdf615a6bc/sample/assets/audio/impact
 
 Little Robot Sound Factory – Fantasy Sound Effects Library, Footstep Dirt 00–01, https://www.littlerobotsoundfactory.com, https://freesound.org/people/LittleRobotSoundFactory/packs/16687/, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/. OGG copies and source attribution: https://github.com/stefandevai/ysamba/tree/dd02cdf4a8e811f97f78ed0b80b660c08bd03731/data/audio. Runtime changes: pitch, volume and low-pass filtering.
+
+Ashbound material remaster (Tools/master_steps.py). The ten clips above were edited for per-surface frequency balance, consistent step levels and short edge fades. Wood variants include a short board resonance. Source credits and licenses above apply to the edited recordings.

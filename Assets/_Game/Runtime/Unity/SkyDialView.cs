@@ -36,8 +36,10 @@ namespace Ashbound.Unity
                         int dx=x-cx,dy=y-cy;
                         if(dx*dx+dy*dy<=19 && (dial.Day || (dx-2)*(dx-2)+(dy-2)*(dy-2)>12))
                             c=dial.Day ? new Color32(255,224,129,255) : new Color32(230,232,203,255);
+                        // 해와 달 앞의 먼 능선, 그 아래 가까운 물가를 두 층으로 나눈다.
+                        if(y<7+Mathf.PingPong(x*.29f,7)) c=Color.Lerp(horizon,zenith,.55f);
                         if(y<5+Mathf.PingPong(x*.45f,5)) c=new Color32(47,67,62,255);
-                        if(r>46*46 || y==2) c=new Color32(174,143,93,255);
+                        if(r>46*46 || y==2) c=x<48 ? new Color32(207,176,117,255) : new Color32(142,112,76,255);
                         if(r>42*42 && r<=46*46 && (x==48 || Mathf.Abs(Mathf.Abs(x-48)-(y-2))<=1))
                             c=new Color32(227,199,140,255);
                     }

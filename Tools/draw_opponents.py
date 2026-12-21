@@ -1,5 +1,6 @@
 """숲 정찰병·약탈자·고참의 후드, 가죽모자, 투구를 16 PPU로 그린다."""
 from pathlib import Path
+from material_finish import finish as material_finish
 from PIL import Image, ImageDraw
 art=Path(__file__).resolve().parents[1]/'Assets/_Game/Art'
 sheet=Image.new('RGBA',(48,24))
@@ -17,5 +18,7 @@ for i,(cloth,light) in enumerate([('#39534a','#78956a'),('#734039','#bd7452'),('
     d.point((9,8),fill=edge)
     if i==2: d.rectangle((10,6,11,10),fill=light)
     if i==1: d.line((3,8,1,12),fill='#b4483c',width=2)
+    d.line((5,14,10,15),"#714d37",2);d.point((8,15),"#d7b16a")
+    d.line((11,12,14,9),"#b6bfac"); d.point((14,8),"#e1d7b0")
     sheet.alpha_composite(cell,(16*i,0))
-sheet.save(art/'Opponents.png')
+material_finish(sheet,"cloth").save(art/'Opponents.png')

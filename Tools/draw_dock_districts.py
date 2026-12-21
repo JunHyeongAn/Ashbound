@@ -3,6 +3,7 @@ from pathlib import Path
 from random import Random
 from math import sin, hypot
 
+from material_finish import finish as material_finish
 from PIL import Image, ImageDraw, ImageEnhance
 from dress_blackriver import dress_world, flora
 
@@ -139,12 +140,25 @@ for ox,oy in [(-12,12),(-8,12),(9,12),(-5,-10),(6,-10),(0,0)]:
         x=mx+rng.randint(-34,34); y=my+rng.randint(-19,19)
         d.rectangle((x,y,x+rng.randrange(1,4),y+1),fill=rng.choice(["#50544b","#777363","#8d826b","#5a5850"]))
 dress_world(im, point, roads, lambda y: point(19,0)[0]+round(sin(y/41)*9+sin(y/17)*2))
-im.save(OUT / "DistrictGround.png")
+# 나루에서 북쪽 묘역까지 강둑의 유속과 진흙 높이를 자갈 군락으로 표시한다.
+for ox,oy in [(17.4,7.2),(16.8,2.4),(18.0,-6.9),(17.3,-10.1),(-12.7,3.5),(-9.5,6.8)]:
+    mx,my=point(ox,oy)
+    for j in range(21):
+        x=mx+rng.randrange(-13,14); y=my+rng.randrange(-7,8)
+        size=rng.choice((2,3,4,5))
+        d.polygon([(x-size,y),(x-1,y-2),(x+size-1,y-1),(x+size,y+1),(x,y+2)],"#585d50",outline="#39443f")
+        d.line((x-size+1,y,x,y-1),"#8b8972")
+for ox,oy in [(7.8,9.9),(8.1,10.2),(10.2,10.6)]:
+    x,y=point(ox,oy)
+    d.polygon([(x-3,y),(x-3,y-7),(x,y-10),(x+3,y-8),(x+4,y)],"#686b5c",outline="#393f39")
+    d.line((x-2,y-6,x,y-8),"#a3a18a");d.line((x,y-5,x+1,y-3),"#42473e")
+material_finish(im,"land").save(OUT / "DistrictGround.png")
 flora().save(OUT / "GroundGrowth.png")
 
 glow=Image.new("RGBA",(48,48))
 for y in range(48):
     for x in range(48):
-        a=round(112 * max(0,1-hypot(x-23.5,y-23.5)/23.5)**2)
-        glow.putpixel((x,y),(230,151,69,a))
+        r=hypot((x-23.5)*1.09,(y-23.5)*.94)/23.5
+        a=round(80*max(0,1-r)**2+75*max(0,1-r*2.7)**2)
+        glow.putpixel((x,y),(255,round(143+64*a/155),round(58+49*a/155),a))
 glow.save(OUT / "LanternGlow.png")

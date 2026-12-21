@@ -1,6 +1,7 @@
 """AB-006. 64×64 다섯 칸을 시장·창고·부두·성문·집 순서로 직접 그린다."""
 from pathlib import Path
 from random import Random
+from material_finish import finish as material_finish
 from PIL import Image, ImageDraw
 
 art = Path(__file__).resolve().parents[1] / "Assets/_Game/Art"
@@ -227,5 +228,15 @@ for i,draw in enumerate((market,lambda:building(False),dock,gate,lambda:building
     d=ImageDraw.Draw(frame)
     draw()
     finish(i)
+    if i in (1,4):
+        # 빗물이 처마에서 내려온 자리의 덩굴과 바랜 회벽.
+        for x,y in [(7,38),(8,42),(9,46),(10,49),(49,38),(50,42)]:
+            d.line((x,y,x+1,y+4),"#4b5544")
+            d.polygon([(x,y+2),(x-3,y),(x-4,y+1),(x-1,y+3)],"#7b8156")
+    if i==0:
+        # 가판대에 포개 놓은 빵. 윗면 칼집은 1픽셀로 남긴다.
+        for x,y in [(12,45),(18,44),(23,46)]:
+            d.ellipse((x,y,x+7,y+4),"#b48150",outline=ink)
+            d.line((x+2,y+2,x+4,y+1),"#ebc585")
     atlas.paste(frame,(64*i,0))
-atlas.save(art/"Buildings.png")
+material_finish(atlas,"timber").save(art/"Buildings.png")

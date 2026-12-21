@@ -177,6 +177,8 @@ namespace Ashbound.Unity
                     pixels[y*w+x] = x==2||x==13||y==2||y==9 ? new Color32(70,53,42,255) : new Color32(191,166,114,255);
                 for(int x=3;x<13;x++) pixels[(x<8?9-(x-2):2+(x-7))*w+x] = new Color32(109,79,56,255);
                 for(int y=4;y<7;y++) for(int x=7;x<10;x++) pixels[y*w+x]=new Color32(116,54,46,255);
+                pixels[8*w+4]=new Color32(218,191,145,255);
+                pixels[3*w+12]=new Color32(100,78,59,255);
                 pixels[6*w+8]=new Color32(164,86,62,255);
             });
             var letter = At("그을린 봉투",16.2f,-5.5f);
@@ -204,6 +206,9 @@ namespace Ashbound.Unity
                     }
                 }
                 for(int x=12;x<54;x++) if(x%3==0) P(x,15,new Color32(104,132,127,255));
+                // 가로 걸상 세 개와 노가 비어 있는 노받이.
+                foreach(int seat in new[]{17,31,44})
+                    for(int j=11;j<=19;j++){P(seat,j,edge);P(seat+1,j,trim);}
                 for(int y=17;y<=26;y++) P(48,y,edge);
                 for(int y=23;y<=27;y++) for(int x=46;x<=50;x++)
                     P(x,y,new Color32(114,175,167,(byte)(x==48?255:180)));

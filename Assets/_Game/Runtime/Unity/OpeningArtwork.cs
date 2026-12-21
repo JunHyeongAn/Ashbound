@@ -62,6 +62,13 @@ namespace Ashbound.Unity
             c.Line(x-4,y+2,x+w/2,y-h/2,C(78,64,61));
             c.Rect(x+w/2-3,y+h-10,6,10,C(13,18,24));
             for(int k=5;k<w-4;k+=12){c.Rect(x+k,y+6,4,6,C(16,20,25));c.Pixel(x+k+1,y+7,C(145,98,60));}
+            // 처마 아래의 짙은 띠와 가로대를 같은 소실 방향으로 놓는다.
+            c.Rect(x,y+2,w,2,Color32.Lerp(wall,C(16,22,29),.42f));
+            for(int k=2;k<w-2;k+=8)
+            {
+                c.Line(x+k,y+4,x+k,y+h-1,Color32.Lerp(wall,roof,.56f));
+                c.Pixel(x+k+1,y+5,Color32.Lerp(wall,C(200,166,115),.46f));
+            }
             if(ruin){c.Poly(C(31,31,37),P(x+w-12,y-8),P(x+w+4,y-8),P(x+w+1,y+18));c.Line(x+3,y+4,x+w-4,y+h-4,C(22,24,29),2);}
         }
         private static void Person(Canvas c,int x,int y,int scale,Color32 cloak,Color32 hood,bool ghost)
@@ -73,6 +80,8 @@ namespace Ashbound.Unity
             c.Line(x-2*scale,y-15*scale,x-4*scale,y-5*scale,Color32.Lerp(cloak,C(131,138,139),.28f),scale);
             c.Oval(x,y-19*scale,3*scale,4*scale,hood);
             c.Rect(x-scale,y-19*scale,3*scale,2*scale,ghost?C(181,209,192):C(158,116,89));
+            c.Line(x-2*scale,y-13*scale,x+2*scale,y-11*scale,Color32.Lerp(cloak,C(152,129,96),.5f),scale);
+            c.Pixel(x+scale,y-11*scale,C(173,151,110));
             if(!ghost)c.Line(x+5*scale,y-16*scale,x+5*scale,y, C(77,65,54),scale);
         }
         private static Texture2D Fire()

@@ -1,6 +1,7 @@
 """검은 강 마을 표면 디테일. 기존 배치/경계 위에 16 PPU 픽셀을 손으로 얹는다."""
 from random import Random
 
+from material_finish import finish as material_finish
 from PIL import Image, ImageDraw, ImageFilter
 
 
@@ -199,4 +200,4 @@ def flora():
                 d.line((x,y,x-1,y-3),light,2)
         d.point((16,31),dark)
         sheet.paste(tile,(i*32,0))
-    return sheet
+    return material_finish(sheet,"leaf")

@@ -72,6 +72,9 @@ namespace Ashbound.Unity
                 Color32 ink = r < 6 ? new Color32(169,73,48,255) : r < 27 ? new Color32(225,184,112,255) :
                     r < 55 ? new Color32(152,109,66,255) : x >= 6 && x <= 8 && y < 14 ?
                     new Color32(102,71,55,255) : new Color32(0,0,0,0);
+                if (ink.a!=0 && r<55 && (2*x+y)%7==0)
+                    ink=Color32.Lerp(ink,new Color32(231,208,157,255),.32f);
+                if (ink.a!=0 && y<7 && (x+y)%4==0) ink=new Color32(151,109,71,255);
                 _texture.SetPixel(x,y,ink);
             }
             _texture.Apply();

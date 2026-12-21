@@ -1,5 +1,6 @@
 """가방과 수련 화면의 32픽셀 도감 원화. 각 칸의 투명 여백을 유지한다."""
 from pathlib import Path
+from material_finish import finish as material_finish
 from PIL import Image,ImageDraw
 out=Path(__file__).resolve().parents[1]/"Assets/_Game/Resources/TravelMenu"
 out.mkdir(exist_ok=True)
@@ -48,4 +49,4 @@ for i in range(7):
         d.arc((4,11,28,23),5,164,"#794b32",2)
         for x,y in [(10,13),(15,12),(21,12)]:d.line((x,y,x-2,y+3),"#e8c798")
     sheet.alpha_composite(tile,(i*32,0))
-sheet.save(out/"Icons.png")
+material_finish(sheet,"metal").save(out/"Icons.png")

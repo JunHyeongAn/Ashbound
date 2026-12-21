@@ -1,6 +1,7 @@
 """나루 여행 가방의 가죽 안감, 황동 모서리, 잠금쇠 원화."""
 from pathlib import Path
 from random import Random
+from material_finish import finish as material_finish
 from PIL import Image,ImageDraw
 out=Path(__file__).resolve().parents[1]/'Assets/_Game/Resources/TravelMenu'
 im=Image.new('RGB',(310,195)); d=ImageDraw.Draw(im);rng=Random(724)
@@ -17,4 +18,4 @@ for x0,y0,sx,sy in [(0,0,1,1),(309,0,-1,1),(0,194,1,-1),(309,194,-1,-1)]:
  d.polygon(points,'#977b55',outline='#403730')
  for i in (4,13,21):
     x=x0+i*sx;y=y0+3*sy;d.point((x,y),'#ead2a0')
-im.save(out/'FieldCase.png')
+material_finish(im,"leather").save(out/'FieldCase.png')

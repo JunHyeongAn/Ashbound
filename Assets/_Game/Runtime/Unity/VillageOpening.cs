@@ -180,43 +180,16 @@ namespace Ashbound.Unity
             enabled = false;
         }
 
-        // 원본 저작물 없이 만든 임시 연출 음향. 음악은 느린 저음, 효과는 불/바람/종.
-        private static AudioClip Sound(string name, int kind, float seconds)
-        {
-            const int rate=22050;
-            int count=Mathf.RoundToInt(rate*seconds);
-            var data=new float[count];
-            var random=new System.Random(298+kind);
-            float smooth=0;
-            for(int i=0;i<count;i++)
-            {
-                float t=i/(float)rate;
-                float n=(float)(random.NextDouble()*2-1);
-                smooth=.96f*smooth+.04f*n;
-                float edge=Mathf.Clamp01(Mathf.Min(t,seconds-t)*4f);
-                if(kind==0)
-                {
-                    float pulse=.65f+.2f*Mathf.Sin(2*Mathf.PI*t/4f);
-                    data[i]=edge*pulse*(.15f*Mathf.Sin(2*Mathf.PI*55*t)+.08f*Mathf.Sin(2*Mathf.PI*82.5f*t)+
-                        .045f*Mathf.Sin(2*Mathf.PI*110*t+.6f*Mathf.Sin(t))+.025f*Mathf.Sin(2*Mathf.PI*146.8f*t));
-                }
-                else if(kind==1)
-                    data[i]=Mathf.Clamp01(t*90)*Mathf.Exp(-1.6f*t)*(.32f*Mathf.Sin(2*Mathf.PI*165*t)+
-                        .17f*Mathf.Sin(2*Mathf.PI*421*t)+.05f*Mathf.Sin(2*Mathf.PI*704*t));
-                else if(kind==2) data[i]=edge*(smooth*.6f+(Mathf.Abs(n)>.97f?n*.24f:0));
-                else data[i]=edge*(smooth*.9f+n*.018f)*(.65f+.3f*Mathf.Sin(t*1.7f));
-            }
-            var clip=AudioClip.Create(name,count,1,rate,false);clip.SetData(data,0);return clip;
-        }
-
+        private SoundSettings _mix;
         private void PrepareAudio()
         {
-            _musicClip=Sound("Opening - low strings sketch",0,16);
-            _bellClip=Sound("Opening - bell",1,3);
-            _fireClip=Sound("Opening - embers",2,7);
-            _windClip=Sound("Opening - wind",3,8);
+            _mix=Resources.Load<SoundSettings>("BlackriverSound/Mix");
+            _musicClip=Resources.Load<AudioClip>("BlackriverSound/strings");
+            _bellClip=Resources.Load<AudioClip>("BlackriverSound/bell");
+            _fireClip=Resources.Load<AudioClip>("BlackriverSound/embers");
+            _windClip=Resources.Load<AudioClip>("BlackriverSound/wind");
             _music=gameObject.AddComponent<AudioSource>();
-            _music.playOnAwake=false;_music.loop=true;_music.spatialBlend=0;_music.volume=.46f;
+            _music.playOnAwake=false;_music.loop=true;_music.spatialBlend=0;_music.volume=_mix.music;
             _music.clip=_musicClip;_music.Play();
             _fx=gameObject.AddComponent<AudioSource>();_fx.playOnAwake=false;_fx.spatialBlend=0;
         }
@@ -226,7 +199,7 @@ namespace Ashbound.Unity
             if (!_fx) return;
             _fx.Stop();
             var clip=_phase==0?_fireClip:_phase==1?_windClip:_phase==2||_phase==3?_bellClip:null;
-            if (clip) _fx.PlayOneShot(clip,.45f);
+            if (clip) _fx.PlayOneShot(clip,_mix.openingEffects);
         }
 
         private void Styles()
@@ -293,7 +266,7 @@ namespace Ashbound.Unity
         {
             if(_art!=null)foreach(var t in _art)if(t)Destroy(t);
             if(_music)Destroy(_music);if(_fx)Destroy(_fx);
-            foreach(var clip in new[]{_musicClip,_bellClip,_fireClip,_windClip})if(clip)Destroy(clip);
+            // Resources가 소유한 공유 클립은 소스와 함께 파괴하지 않는다.
             if(_font)Destroy(_font);
         }
     }

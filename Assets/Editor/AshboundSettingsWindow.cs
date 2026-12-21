@@ -35,6 +35,8 @@ namespace Ashbound.Editor
             DrawDialogue();
             DrawDaylight();
             DrawVillage();
+            if (GUILayout.Button("사운드 믹스 · 음악 / 강물 / 발소리 / 효과"))
+                Selection.activeObject=Resources.Load<SoundSettings>("BlackriverSound/Mix");
             EditorGUILayout.EndScrollView();
         }
 

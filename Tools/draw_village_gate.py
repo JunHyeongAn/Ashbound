@@ -1,6 +1,7 @@
 """외곽 성벽, 성문 문짝, 수변 세관의 16 PPU 원화를 생성한다."""
 from random import Random
 
+from material_finish import finish as material_finish
 from PIL import Image, ImageDraw
 
 from draw_village_expansion import (
@@ -92,7 +93,7 @@ def north_wall():
     line(a, [(373, 63), (391, 63)], INK)
     line(a, [(441, 63), (459, 63)], INK)
     image.alpha_composite(arch)
-    return image
+    return material_finish(image,"stone")
 
 
 def gate_leaves():
@@ -131,7 +132,7 @@ def gate_leaves():
     box(d, 29, 47, 6, 3, IRON, SLATE)
     d.point((32, 48), INK)
     result.paste(closed, (64, 0))
-    return result
+    return material_finish(result,"timber")
 
 
 def quay():
@@ -195,7 +196,7 @@ def quay():
     line(d, [(71, 58), (76, 60), (81, 58)], STRAW)
     for x, y in ((27, 60), (29, 58), (74, 62)):
         d.point((x, y), FERN)
-    return image
+    return material_finish(image,"timber")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 """강변 마을 주민과 사건 소품을 16×24 크기의 고정 열로 그린다."""
 from pathlib import Path
+from material_finish import finish as material_finish
 from PIL import Image, ImageDraw
 
 art = Path(__file__).resolve().parents[1] / "Assets/_Game/Art"
@@ -96,4 +97,4 @@ for i in range(9):
         box(7,10,2,7,red)
         box(5,12,6,2,red)
     sheet.paste(frame,(16*i,0))
-sheet.save(art/"Residents.png")
+material_finish(sheet,"cloth").save(art/"Residents.png")

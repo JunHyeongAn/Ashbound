@@ -158,6 +158,13 @@ namespace Ashbound.Unity
             for(int x=222;x<272;x+=11){R(x,132,5,6,C(81,69,48));R(x+1,137,3,1,C(165,144,92));}
             R(41,115,30,29,C(59,40,33));R(44,119,24,22,C(117,84,67));R(45,132,22,8,C(185,173,143));R(44,119,24,12,C(88,99,81));
             R(84,128,12,16,C(77,53,36));R(85,140,10,2,C(145,103,60));
+            // 침상의 접힌 모직 담요, 러그의 마름모 자수, 탁자 위 놋잔의 반사광.
+            for(int y=120;y<130;y+=3) R(45,y,23,1,C(107,118,91));
+            for(int x=139;x<184;x+=8)
+                for(int j=-3;j<=3;j++) P(x+j,60+3-Mathf.Abs(j),C(189,145,87));
+            for(int x=46;x<67;x+=4) P(x,137, C(218,208,171));
+            foreach(var cup in new[]{new Vector2Int(95,97),new Vector2Int(160,115),new Vector2Int(224,97)})
+            { R(cup.x,cup.y,5,5,C(84,71,54));R(cup.x,cup.y+4,5,1,C(200,172,112));R(cup.x+4,cup.y+1,2,2,C(149,118,81)); }
             _innArt=new Texture2D(w,h,TextureFormat.RGBA32,false){name="Blackriver Inn - room",filterMode=FilterMode.Point};
             _innArt.SetPixels32(pixels);_innArt.Apply(false,true);
             Draw(Child("널판과 가구 원화",root,Vector2.zero).gameObject,_innArt,new Rect(0,0,w,h),Vector2.one*.5f,-2);
@@ -182,6 +189,9 @@ namespace Ashbound.Unity
             PersonRect(2,8,2,7,C(151,111,83));PersonRect(12,8,2,7,C(151,111,83));
             PersonRect(5,17,6,5,C(181,133,99));PersonRect(4,21,8,2,C(64,49,42));
             PersonRect(6,19,1,1,C(42,34,32));PersonRect(9,19,1,1,C(42,34,32));PersonRect(6,17,4,1,C(94,65,53));
+            PersonRect(3,18,2,4,C(74,58,47));PersonRect(4,21,5,2,C(123,106,77));
+            PersonRect(5,15,7,1,C(215,193,149));PersonRect(7,9,4,3,C(127,110,83));
+            PersonRect(4,12,8,1,C(93,71,49));PersonRect(8,12,2,1,C(196,152,80));
             _innPerson=new Texture2D(16,24,TextureFormat.RGBA32,false){name="Innkeeper - Mira",filterMode=FilterMode.Point};
             _innPerson.SetPixels32(person);_innPerson.Apply(false,true);
             _innkeeper=Child("미라 · 여관 주인",root,new Vector2(5.9f,1.85f));
@@ -193,9 +203,25 @@ namespace Ashbound.Unity
             root.gameObject.SetActive(false);
         }
 
+        private Texture2D _regionAtlas;
+        private static readonly int[] TileKeys={0x675846,0x967957,0x807058,0x385a68,0x6e9291,0x635b52,0x343638,
+            0xb08a60,0x776855,0x534638,0x9a8569,0x6c6657,0x493d34,0x9b8061};
+
         private void PaintBlock(Transform parent, string title, float x, float y,
             float width, float height, int rgb, int order)
         {
+            // 배경 색상 ID는 지역 정의와 공유한다. 원화 픽셀 밀도를 유지하도록 반복해서 채운다.
+            int index=System.Array.IndexOf(TileKeys,rgb);
+            if (!_regionAtlas) _regionAtlas=Resources.Load<Texture2D>("VillageExpansion/RegionTiles");
+            if (_regionAtlas && index>=0)
+            {
+                var patch=Child(title,parent,new Vector2(x,y));
+                Draw(patch.gameObject,_regionAtlas,new Rect(index*32,0,32,32),Vector2.one*.5f,order);
+                var render=patch.GetComponent<SpriteRenderer>();
+                render.drawMode=SpriteDrawMode.Tiled;
+                render.size=new Vector2(width,height);
+                return;
+            }
             if (!_grayboxTextures.TryGetValue(rgb, out var texture))
             {
                 texture = new Texture2D(1, 1) { filterMode = FilterMode.Point };

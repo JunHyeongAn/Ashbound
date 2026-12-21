@@ -1574,3 +1574,24 @@ ChoiceResult ChooseOutcome(string optionId);
 **Unity 검수 순서** · Village에서 도입부를 마친 뒤 I로 가방을 열고 세 무기를 바꿔 본다. 빵 구매 전후의 칸과 수량, 후면 공격 중 등과 칼의 가림, 숲 대련 시 체력 전환, 1280×720과 1920×1080에서 목표·조사 안내와의 간격을 확인한다.
 
 이번 변경은 설정 검사 6개, Python 회귀 39개, .NET 도메인·애플리케이션 테스트 137개를 통과했다. Unity 편집기에서의 조작과 화면 검수는 대기 중이다.
+
+### 전체 미술·음향 제작 인계 · AB-040
+
+기준 커밋 `9f44594`의 게임용 PNG 21장과 OGG 10개를 수정했다. 아래 비교 시트는 실제 텍스처를 같은 좌표와 배율로 잘라 붙인 것이다. 음향 시청본은 새 강물, 바람, 종, 조사음과 돌·흙·풀·나무 발소리를 이어 붙인 16초 예시다.
+
+- [수정 전후 원화](docs/art/material-comparison.png)
+- [나루와 지면별 발소리 듣기](docs/audio/blackriver-mix.mp3)
+
+| 리소스 | 제작 내용 및 수정 위치 |
+|---|---|
+| Traveler, Attack | 방수 후드, 견갑, 완갑, 보행에 따른 양팔 높이, 칼등·코등이. `draw_traveler.py` 다음 `draw_attack.py` 순서로 생성 |
+| Residents, FoundingResidents, Townsfolk, Opponents | 천과 가죽의 경계광, 숲 적 장비 실루엣. `draw_residents.py` → `draw_founding_residents.py`, 변두리 주민과 적은 `draw_village_expansion.py`, `draw_opponents.py` |
+| Buildings, Props, Crate, Signs, NorthWall, GateLeaves, Quay | 차양 아래 빵, 회벽의 덩굴, 문·널판 나뭇결, 성벽 석재와 젖은 부두의 명암. `draw_village.py`, `draw_yard.py`, `draw_village_expansion.py`, `draw_village_gate.py` |
+| Yard, DistrictGround, GroundGrowth, LanternGlow, Forest, ForestPosts | 강둑 자갈, 추모각으로 이어지는 묘표, 숲의 쓰러진 자작나무와 이끼 바위, 등불의 중심광. `draw_yard.py` 다음 `draw_dock_districts.py`. 숲은 `draw_forest.py` |
+| FieldCase, Icons | 가죽 안감과 금속 날의 명암은 각각 `draw_field_case.py`, `draw_menu_icons.py`. 공통 재질 표면은 `material_finish.py`. 원화 재생성에는 Pillow 사용 |
+| 지역·실내·연출 | `draw_region_tiles.py`로 32px 타일 14종 생성. ForestTravel이 원래 출입구·충돌 좌표에 맞춰 타일을 반복한다. 여관 침상·가구·미라, 오프닝 3컷의 건물과 여행자, 하늘 시계의 능선, 편지·빈 배·숲 과녁은 각 Unity 뷰에서 생성 |
+| 오프닝과 나루 | `python3 Tools/compose_blackriver.py`로 현악·장작·바람·강물·종·조사음 6개 WAV 생성. NumPy 필요. VillageOpening과 VillageInteraction이 Resources/BlackriverSound에서 공유한다 |
+| 발소리 | `python3 Tools/master_steps.py`로 10개 OGG 재생성. NumPy·SciPy·FFmpeg와 Git 기준 커밋 필요. 원본에서 다시 처리하며 라이선스와 수정 내역은 Resources/Footsteps/CREDITS.txt에 기록 |
+| 믹스 도구 | **Ashbound → 게임 설정 → 사운드 믹스**를 누르면 Mix.asset이 열린다. 음악·오프닝 효과·강물·종·조사·발소리 수치를 조절한다. 음악의 시작 음량을 비교할 때는 Play를 다시 시작한다. 사용자 전체 음량은 Esc 설정에서 조절 |
+
+**검증** · Linux에서 프로젝트 설정 6개, Python 41개, .NET 137개 통과. 음원 참조·피크·루프 경계, 타일 ID와 픽셀, 기존 이동·상호작용·후면 공격 가림 회귀 포함. Unity 6000.3.24f1에서는 오프닝을 끝낸 뒤 강가로 걸어가 종과 강물의 상대 음량, 여관 목재 바닥, 숲과 갈림길의 타일 반복 경계, 밤의 후드 가독성을 확인한다. 편집기 재생과 빌드 검수는 대기 중이다.

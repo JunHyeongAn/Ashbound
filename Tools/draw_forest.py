@@ -1,6 +1,7 @@
 """AB-030. 고정 시드로 16 PPU 숲길과 숲지기·약초꾼·이정표 시트를 만든다."""
 from pathlib import Path
 from random import Random
+from material_finish import finish as material_finish
 from PIL import Image, ImageDraw
 
 out = Path(__file__).resolve().parents[1] / "Assets/_Game/Art"
@@ -54,7 +55,21 @@ for x, y in [(601, 399), (748, 403), (650, 344), (710, 370)]:
         u, v = x+rng.randint(-6, 6), y+rng.randint(-4, 4)
         d.line((u, v, u, v-3), "#263d38")
         oval(u, v-3, 1, 1, "#e6b355")
-ground.save(out / "Forest.png")
+# 길의 굽이를 기억할 수 있도록 서쪽에는 쓰러진 자작나무, 동쪽에는 이끼 낀 암반을 놓는다.
+for x,y,length in [(565,421,23),(729,330,31),(786,428,18)]:
+    d.ellipse((x-4,y-1,x+length+3,y+5),"#35453a")
+    d.polygon([(x,y-6),(x+length,y-2),(x+length,y+2),(x,y)],"#a79c7b",ink)
+    for k in range(3,length-2,5):
+        d.line((x+k,y-5+4*k//length,x+k-1,y-3+4*k//length),"#5d5d4f")
+    d.ellipse((x-3,y-6,x+2,y),"#ad9065",ink)
+    d.line((x+9,y-4,x+13,y-10),"#737360",2)
+for x,y in [(599,352),(742,416),(630,450)]:
+    for dx,dy,w in [(0,0,13),(14,2,7),(-8,4,5)]:
+        a,b=x+dx,y+dy
+        d.polygon([(a-w,b),(a-w+3,b-5),(a+1,b-8),(a+w,b-4),(a+w-2,b+1),(a,b+3)],"#596358",ink)
+        d.polygon([(a-w+3,b-4),(a,b-7),(a+w-1,b-4),(a+4,b-2)],"#90927a")
+        d.line((a-6,b-3,a+1,b-5),"#728344",2)
+material_finish(ground,"land").save(out / "Forest.png")
 
 sheet = Image.new("RGBA", (48, 24))
 d = ImageDraw.Draw(sheet)
@@ -74,4 +89,4 @@ d.rectangle((27, 13, 30, 18), "#b27b45", ink)
 d.rectangle((38, 5, 41, 23), "#89553c", ink)
 d.polygon([(33, 6), (46, 6), (46, 12), (40, 17), (33, 12)], "#ba7844", ink)
 d.line((37, 10, 40, 13, 43, 10), "#ffe0a0", 2)
-sheet.save(out / "ForestPosts.png")
+material_finish(sheet,"cloth").save(out / "ForestPosts.png")

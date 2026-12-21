@@ -1,5 +1,6 @@
 """Preserve three F01 silhouettes and give each a three-direction, two-pose walking sheet."""
 from pathlib import Path
+from material_finish import finish as material_finish
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1] / "Assets/_Game"
@@ -53,4 +54,4 @@ for i in range(3):
         step.paste(foot,(8,19))
         out.paste(idle,(i*16,h*48))
         out.paste(step,(i*16,h*48+24))
-out.save(ROOT/"Resources/VillageExpansion/FoundingResidents.png")
+material_finish(out,"cloth").save(ROOT/"Resources/VillageExpansion/FoundingResidents.png")

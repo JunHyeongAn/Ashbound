@@ -2,6 +2,7 @@
 from pathlib import Path
 from random import Random
 
+from material_finish import finish as material_finish
 from PIL import Image, ImageDraw
 
 ART = Path(__file__).resolve().parents[1] / "Assets/_Game/Resources/VillageExpansion"
@@ -158,7 +159,7 @@ def person(i, direction):
         line(d, [(x - 2, 26), (x, 26)], MAUVE)
     # 발 피벗을 16,31로 통일한다. 방향별로 걸침이 다르더라도 바닥 정렬은 보존한다.
     d.point((16, 31), INK)
-    return img
+    return material_finish(img,"cloth")
 
 
 def plank(d, x, y, w, h):
@@ -297,7 +298,7 @@ def prop(i):
         line(d, [(26, 63), (38, 63)], SEA)
         d.point((28, 60), REED)
     d.point((32, 63), INK)
-    return img
+    return material_finish(img,"timber")
 
 
 def make_townsfolk():

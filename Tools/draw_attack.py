@@ -20,6 +20,13 @@ for row in range(3):
                [(36,34),(37,15),(22,8),(16,18)]][row][phase]
         d.line([hand,tip], fill='#252431',width=4)
         d.line([hand,tip], fill='#bbccc3',width=2)
+        # 날등의 반사광과 청동 코등이 방향을 손목 회전과 함께 바꾼다.
+        dx,dy=tip[0]-hand[0],tip[1]-hand[1]
+        norm=max(1,(dx*dx+dy*dy)**.5)
+        nx,ny=round(-2*dy/norm),round(2*dx/norm)
+        guard=(hand[0]+round(4*dx/norm),hand[1]+round(4*dy/norm))
+        d.line((guard[0]-nx,guard[1]-ny,guard[0]+nx,guard[1]+ny),"#c49762",2)
+        d.line((round(tip[0]-.4*dx),round(tip[1]-.4*dy),*tip),"#e5e9ce")
         d.point(tip,fill='#fff2cf')
         d.rectangle((hand[0]-2,hand[1]-1,hand[0]+1,hand[1]+1), fill='#b98057')
         # 후면에서는 등과 망토가 칼·손보다 카메라에 가깝다.
