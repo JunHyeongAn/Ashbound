@@ -11,7 +11,7 @@
 | 저장소 | [JunHyeongAn/Ashbound](https://github.com/JunHyeongAn/Ashbound) · 기본 브랜치 `master` |
 | 확인 기준 | 기획 재검토 시점의 구현 기준은 `ed3c734`. §2는 기능별 사용법, §3은 첫 시연 설계다. |
 | 현재 구현 | 마을 사건·거래·일정, 숲 왕복, 전투·장비·스킬, 적 처분과 저장. Unity 통합 검증은 §6 참고 |
-| 다음 | AB-043 완료. AB-044는 Unity 환경 부재로 차단, 병행 가능한 AB-045 공통 계약 착수. CH01 1/50 완료. |
+| 다음 | AB-043 완료, AB-044 Unity 미확보로 차단. AB-045 공통 계약 작성 및 자동 검사 대기, 통과 후 AB-046. CH01 1/50 완료. |
 | 검증 대기 | 초기 Windows Play와 AB-003 초기화 로그 확인. 이후 Unity Test Runner 전체 결과 및 편집기 수동 확인 필요 |
 | 첫 시연 목표 | 같은 아침 저장에서 세 경로를 플레이하고 다음 날 시장, 경비, 주민의 차이를 확인한 뒤 재접속해도 유지 |
 | 문서 읽는 순서 | §1.5~1.6 CH01 기획·명세 → §5.1 실행 WBS → §2 실행 → §3 기존 시연 → §4 구조 → §5 기존 작업 → §6 테스트 → §7 커밋과 인계 |
@@ -857,6 +857,33 @@ E 입력 → InteractionPresenter → ChooseOutcome(eventId, optionId)
 
 저장은 `UnityEngine.Application.persistentDataPath/Ashbound/slot-01.json`에 버전이 붙은 DTO로 기록한다. Unity `JsonUtility`를 쓸 경우 사전과 집합을 정렬된 항목 리스트로 변환한다. 대화 종료 후와 수동 저장 시 안정된 상태만 기록한다. 임시 파일 검증 후 기존 파일을 백업하고 교체한다. 실패하면 기존 슬롯을 유지한다. 로드 시 버전·필수 ID·중복 예약을 검사하고 검증 성공 전에 세션을 바꾸지 않는다. 알 수 없는 상위 버전은 덮어쓰지 않는다. 스키마가 바뀌면 이전 버전 샘플과 변환 테스트를 추가한다.
 
+### 4.1 CH01 공통 계약 · AB-045
+
+기준 소스 1e24b78 및 §1.6 명세를 대조한다. [Tools/ch01_contract.json](Tools/ch01_contract.json)은 구현 전 공용 ID/연결/입력 계약의 단일 참조이며 아직 런타임 에셋은 아니다. [Tools/test_ch01_contract.py](Tools/test_ch01_contract.py)는 ID/참조·육로 도달성·기존 입력/시간/저장 계약을 검사한다. AB-046부터 런타임 정의에 연결하고 계약과 다른 변경은 테스트 및 문서를 함께 갱신한다.
+
+**지역과 연결:** 기존 village 저장 ID는 dock_village로 이관하되 현재 마을의 F01 상태 및 좌표를 보존한다. forest는 기존 숲/연습전의 별도 호환 지역으로 유지(신규 7개 지역 집계에는 포함하지 않음). 실제 새 지형이 기존 좌표와 맞지 않으면 AB-047/048에서 명시적 좌표 변환 또는 해당 지역의 검증된 안전 입구를 사용한다. 기존 F01 성문 차단은 village_forest의 마을→숲 방향에만 적용하고 숲→마을 귀환은 허용한다. 갈림길로 나가는 출입구는 이 성문과 다른 지점으로 배치한다.
+
+| 연결 ID | 양쪽 지역 | 연결 구간 시간(분, 초안) | 통행 조건 |
+|---|---|---:|---|
+| dock_crossroads | dock_village ↔ crossroads | 10 | always |
+| crossroads_ford | crossroads ↔ river_ford | 10 | always |
+| crossroads_mountain | crossroads ↔ mountain_path | 15 | always |
+| ford_market | river_ford ↔ lower_market | 15 | ford |
+| mountain_inn | mountain_path ↔ pass_inn | 30 | always |
+| inn_market | pass_inn ↔ lower_market | 30 | always |
+| ford_aqueduct | river_ford ↔ old_aqueduct | 5 | discovered |
+| aqueduct_shortcut | old_aqueduct ↔ lower_market | 5 | opened |
+| village_forest | dock_village ↔ forest | 15 | legacy_gate |
+| dock_market_boat | dock_village ↔ lower_market | 20 | boat |
+
+출입구 ID는 연결 ID에 _a(표의 왼쪽)/_b(오른쪽)를 붙인다. 지역 ID·출입구 ID·연결 ID는 표시 이름과 분리하여 저장한다. 출입구 좌표는 AB-048/049에서 정하고 임의 좌표를 실제로 사용하지 않는다. 연결 시간은 지도 내부에서 걷는 시간 외에 전환으로 건너뛴 구간만 나타낸다. ford는 수위/화물, discovered는 폐수로 입구 발견, opened는 빗장 개방, boat는 출항·배삯, legacy_gate는 기존 성문 조건이다. boat는 AB-081 전까지 비활성이고 폐수로는 발견/개방 구현 전 잠긴 상태다. 항상 이용 가능한 산길→숙소→장터 경로를 보존한다.
+
+**좌표·시간:** 16 PPU 원화와 지역 로컬 타일 좌표를 사용한다. Unity 월드 변환은 WorldScaleSettings.UnitsPerTile을 따른다(기본 75%). 발 피벗과 이동/판정 거리 단위를 공유하며 위치 유효성은 지역 경계와 충돌체에 맞게 AB-048에서 검사한다. 기존 저장 범위 ±8/±4.25는 v1~4에만 적용한다. 첫날 08:00=480, 하루 1440분, 정수 절대 분과 [0,1) 소수 분을 유지한다. WorldClock.Schedule은 미래 분에만 등록하며 같은 시각은 기존 StringComparer.Ordinal 효과 ID 순서다. 동일 시각의 마감/도착/전언 효과는 안정된 접두 순서(예: 10_deadline, 20_arrive, 30_notify)를 사용하고 기존 event.grain/deadline 규칙은 변경하지 않는다. 처리 중 시계 재진입 금지, 예약 효과 실패를 성공으로 간주하지 않는다. 세계 분과 전투 초는 분리한다. 새 메뉴 정지 중 둘 다 정지하며, UI 자체는 unscaled 시간을 써서 조작 가능하다.
+
+**입력:** New Input System만 사용한다. 기존 Move/Look/Attack/Interact(Hold)/Sprint 및 F5/F9/F8, 연습전 T/Start를 유지한다. 현재 ForestPractice의 직접 입력(우클릭, Space, Q/F, 0~3)을 AB-054/059에서 공용 행동으로 옮긴다. 신규 Guard/Dodge/Skill/Spare/Heal/Inventory/Map/Journal/Pause 이름 및 PC 바인딩은 JSON 기준이다. Space는 기존 Jump와, 패드 동쪽 버튼은 Crouch와, 숫자 1/2는 Previous/Next와 충돌하므로 같은 게임 입력 문맥에서 동시에 소비하지 않게 정리한다. 패드 신규 메뉴 키는 중복 검토 후 AB-059/072/088에서 확정한다. 대화/UI/전투 입력 소유권은 한 번에 하나, 닫힌 프레임에 입력 재실행 금지. 키를 놓을 때까지 공격/상호작용을 잠근다.
+
+**사건 및 저장:** 기존 event.grain과 v1~4 원본 필드/마커/규칙 배열 순서를 보존한다. 신규 사건 CH01_SALT_WAGON, 운송 salt_wagon_01, 조우 ford_ambush_01, 주민 npc.maren, 발견 old_aqueduct, 지름길 aqueduct_shortcut은 동일 문자열을 정의/세션/저장/테스트에 사용한다. v5 후보는 CurrentRegionId/LastEntranceId 및 지역 로컬 좌표로 전환하되 이전 F01 선택·돈·빵·장비 내구도·적 처분 배열을 잃지 않는다. 구버전의 미결 적 체력/위치는 원래 저장하지 않았으므로 없는 값은 기본 상태로 시작한다. 현재 WorldClock의 Action 큐는 직렬화하지 않고 저장된 사건/운송의 상태 및 적용 ID로 재구성한다. 이미 적용한 효과·품삯·소비를 재발행하지 않는다. 읽기 검증 후 새 세션 교체, 실패 시 현재 세션 및 원본 유지. 신규 DTO와 전투 중 저장 제한은 각 후속 AB에서 실제 구현·테스트한다.
+
 ## 5. 단위 작업 목록
 
 사용자 요청에 따라 AB-010의 시계·예약, AB-019의 시각 표시, AB-040의 낮밤·그림자를 선행 구현했다. 상태와 수면은 §2.10에서 연결했다. 날씨·환경음은 미구현이다.
@@ -944,7 +971,7 @@ E 입력 → InteractionPresenter → ChooseOutcome(eventId, optionId)
 |---|---|---|---|---:|---|---|---|---|
 | AB-043 | 완료 | 기존 소스·테스트 기준 확정 | — | 4 | 검증 | Tools, ProjectSettings, Packages, §6 | 최신 master 기준 .NET/Python/설정 검사 실행; 기존 오류와 신규 오류를 구분, 테스트 수·실패·환경 기록 | D/S |
 | AB-044 | 차단 | Unity 기준 플레이·회귀 | AB-043 | 6 | 검증 | Village.unity, 기존 EditMode/PlayMode, §6 | Unity 지정 버전 컴파일, E/P Run All, F01 세 경로 및 숲·저장 확인; 실행 불가 시 차단·재현 자료 기록 | E/P/M |
-| AB-045 | 대기 | 공통 데이터·입력·시간 계약 동결 | AB-043 | 4 | 설계/기반 | GameSession, WorldClock, InputSystem_Actions, SaveData | 지역/출입구/사건/운송/조우 ID 목록, 좌표·시간 단위, 메뉴 정지, 이벤트 적용 순서, 구버전 이관 계약 작성; 상호 참조 검사 | D/S |
+| AB-045 | 검토 | 공통 데이터·입력·시간 계약 동결 | AB-043 | 4 | 설계/기반 | GameSession, WorldClock, InputSystem_Actions, SaveData | 지역/출입구/사건/운송/조우 ID 목록, 좌표·시간 단위, 메뉴 정지, 이벤트 적용 순서, 구버전 이관 계약 작성; 상호 참조 검사 | D/S |
 
 ##### W1 · 월드 이동·지역 기반 (§1.6.14 단계 1)
 
@@ -1141,7 +1168,7 @@ flowchart TD
 | 첫 시연에 전체 경제/직업/날씨를 포함 | 일정 및 완성도 악화 | 필수 범위 고정, 후보 기능은 후속 백로그로, 추가 시 비용/게이트 재산정 |
 | 초행 검수 부족 | 재미 검증 불가 | 개발자 자체 테스트와 초행 관찰 구분; 기록 없으면 G5 미통과 |
 
-**다음 작업:** AB-045 공통 데이터·입력·시간 계약. AB-043은 자동 검사 통과로 완료, AB-044는 Unity 실행 환경 확보 시 재개한다. G0는 미통과다. WBS는 구현 우선순위의 기준이며 상세 수치·콘텐츠는 §1.6, 기존 사용법은 §2를 따른다.
+**다음 작업:** AB-045 공통 계약 자동 검사 결과 확인 후 AB-046. AB-044는 Unity 실행 환경 확보 시 재개한다. G0는 미통과다. WBS는 구현 우선순위의 기준이며 상세 수치·콘텐츠는 §1.6, 기존 사용법은 §2를 따른다.
 
 ## 6. 테스트 작성과 검증 기록
 
@@ -1280,5 +1307,7 @@ ChoiceResult ChooseOutcome(string optionId);
 | AB-000 · CH01 WBS 계획 · a32a756 기준 | 상세 명세를 AB-043~092 작업으로 분해하고 선행·공수·게이트·인수 추적을 명시 | README §1/§1.6.14/§5.1/§7 · 문서 구조/ID/선행 관계/공수 검산. 코드·Unity 테스트 미실행 | AB-043부터 착수, 기존 AB 상태 보존, 모든 신규 작업 대기 |
 
 | AB-043 · ChatGPT · `1e24b78` | 편집기 없는 자동 회귀 경로 확보 | `.github/workflows/baseline.yml` · 설정 6, Python 18, .NET 64 모두 통과 | AB-044는 Unity 환경 확보 후 진행, AB-045 병행 가능, G0 미통과 |
+
+| AB-045 · ChatGPT · 1e24b78 기준 | 공통 ID·시간·입력·구버전 이관 규칙 확정 초안; 기존 숲 호환 지역 유지 | README §4.1, Tools/ch01_contract.json, Tools/test_ch01_contract.py · CI 대기 | 검사 통과 후 AB-046, G0 미통과 |
 
 새 기록에는 담당, 작업 ID, 기준 커밋, 결정과 근거, 변경 경로, 마지막 성공 단계, 실패 재현법, 다음에 열 파일을 포함한다. 설계가 바뀌면 해당 본문도 갱신해 현재 규칙을 한 곳에서 찾을 수 있게 한다.

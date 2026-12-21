@@ -1,0 +1,235 @@
+{
+  "version": 1,
+  "regions": [
+    {
+      "id": "dock_village",
+      "legacy": false
+    },
+    {
+      "id": "crossroads",
+      "legacy": false
+    },
+    {
+      "id": "river_ford",
+      "legacy": false
+    },
+    {
+      "id": "mountain_path",
+      "legacy": false
+    },
+    {
+      "id": "old_aqueduct",
+      "legacy": false
+    },
+    {
+      "id": "lower_market",
+      "legacy": false
+    },
+    {
+      "id": "pass_inn",
+      "legacy": false
+    },
+    {
+      "id": "forest",
+      "legacy": true
+    }
+  ],
+  "legacyArea": {
+    "village": "dock_village",
+    "forest": "forest"
+  },
+  "connections": [
+    {
+      "id": "dock_crossroads",
+      "from": {
+        "region": "dock_village",
+        "entrance": "dock_crossroads_a"
+      },
+      "to": {
+        "region": "crossroads",
+        "entrance": "dock_crossroads_b"
+      },
+      "minutes": 10,
+      "condition": "always",
+      "bidirectional": true
+    },
+    {
+      "id": "crossroads_ford",
+      "from": {
+        "region": "crossroads",
+        "entrance": "crossroads_ford_a"
+      },
+      "to": {
+        "region": "river_ford",
+        "entrance": "crossroads_ford_b"
+      },
+      "minutes": 10,
+      "condition": "always",
+      "bidirectional": true
+    },
+    {
+      "id": "crossroads_mountain",
+      "from": {
+        "region": "crossroads",
+        "entrance": "crossroads_mountain_a"
+      },
+      "to": {
+        "region": "mountain_path",
+        "entrance": "crossroads_mountain_b"
+      },
+      "minutes": 15,
+      "condition": "always",
+      "bidirectional": true
+    },
+    {
+      "id": "ford_market",
+      "from": {
+        "region": "river_ford",
+        "entrance": "ford_market_a"
+      },
+      "to": {
+        "region": "lower_market",
+        "entrance": "ford_market_b"
+      },
+      "minutes": 15,
+      "condition": "ford",
+      "bidirectional": true
+    },
+    {
+      "id": "mountain_inn",
+      "from": {
+        "region": "mountain_path",
+        "entrance": "mountain_inn_a"
+      },
+      "to": {
+        "region": "pass_inn",
+        "entrance": "mountain_inn_b"
+      },
+      "minutes": 30,
+      "condition": "always",
+      "bidirectional": true
+    },
+    {
+      "id": "inn_market",
+      "from": {
+        "region": "pass_inn",
+        "entrance": "inn_market_a"
+      },
+      "to": {
+        "region": "lower_market",
+        "entrance": "inn_market_b"
+      },
+      "minutes": 30,
+      "condition": "always",
+      "bidirectional": true
+    },
+    {
+      "id": "ford_aqueduct",
+      "from": {
+        "region": "river_ford",
+        "entrance": "ford_aqueduct_a"
+      },
+      "to": {
+        "region": "old_aqueduct",
+        "entrance": "ford_aqueduct_b"
+      },
+      "minutes": 5,
+      "condition": "discovered",
+      "bidirectional": true
+    },
+    {
+      "id": "aqueduct_shortcut",
+      "from": {
+        "region": "old_aqueduct",
+        "entrance": "aqueduct_shortcut_a"
+      },
+      "to": {
+        "region": "lower_market",
+        "entrance": "aqueduct_shortcut_b"
+      },
+      "minutes": 5,
+      "condition": "opened",
+      "bidirectional": true
+    },
+    {
+      "id": "village_forest",
+      "from": {
+        "region": "dock_village",
+        "entrance": "village_forest_a"
+      },
+      "to": {
+        "region": "forest",
+        "entrance": "village_forest_b"
+      },
+      "minutes": 15,
+      "condition": "legacy_gate",
+      "bidirectional": true
+    },
+    {
+      "id": "dock_market_boat",
+      "from": {
+        "region": "dock_village",
+        "entrance": "dock_market_boat_a"
+      },
+      "to": {
+        "region": "lower_market",
+        "entrance": "dock_market_boat_b"
+      },
+      "minutes": 20,
+      "condition": "boat",
+      "bidirectional": true
+    }
+  ],
+  "ids": {
+    "event": "CH01_SALT_WAGON",
+    "legacyEvent": "event.grain",
+    "shipment": "salt_wagon_01",
+    "encounter": "ford_ambush_01",
+    "merchant": "npc.maren",
+    "discovery": "old_aqueduct",
+    "shortcut": "aqueduct_shortcut"
+  },
+  "time": {
+    "startMinute": 480,
+    "minutesPerDay": 1440,
+    "scheduleOrder": "ordinal_effect_id",
+    "movementMinutes": "integer",
+    "combatUnit": "seconds"
+  },
+  "input": {
+    "existingActions": [
+      "Move",
+      "Look",
+      "Attack",
+      "Interact",
+      "Sprint"
+    ],
+    "newActions": {
+      "Guard": "<Mouse>/rightButton",
+      "Dodge": "<Keyboard>/space",
+      "Skill": "<Keyboard>/q",
+      "Spare": "<Keyboard>/f",
+      "Heal": "<Keyboard>/r",
+      "Inventory": "<Keyboard>/tab",
+      "Map": "<Keyboard>/m",
+      "Journal": "<Keyboard>/j",
+      "Pause": "<Keyboard>/escape"
+    },
+    "legacyConflicts": {
+      "Dodge": [
+        "Jump",
+        "Crouch"
+      ],
+      "Equip": [
+        "Previous",
+        "Next"
+      ]
+    },
+    "saveKeys": [
+      "F5",
+      "F9",
+      "F8"
+    ],
+    "practiceKey": "T"
+  }
+}
