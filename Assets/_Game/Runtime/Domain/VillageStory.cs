@@ -101,7 +101,7 @@ namespace Ashbound.Domain
                     break;
                 case VillageCommand.DeliverSack:
                     if (w.DeliverGrainSack())
-                        return "“세상에, 드디어 왔군요. 여기 내려 주세요. 남은 밀가루도 일꾼들이 가져온대요. 반죽을 시작해야겠어요. 정말 고마워요. 길 떠나기 전에 들르시면 따뜻한 빵 냄새라도 맡고 가실 수 있겠네요.”";
+                        return "“세상에, 드디어 왔군요. 여기 내려 주세요. 정말 고마워요. 이제 반죽을 시작할 수 있겠네요. 여행 중이시죠? 고개 너머로 가실 거라면 뱃사공에게 길을 물어보세요. 예전에 그쪽으로 우편물을 나르던 분이에요.”";
                     break;
                 case VillageCommand.Buy: return ExecuteResident(w, id, command);
                 default: return Execute(w, id, command);

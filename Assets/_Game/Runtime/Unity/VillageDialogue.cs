@@ -40,8 +40,8 @@ namespace Ashbound.Unity
                 if (World.GrainErrand == GrainErrandStage.Carrying) return 0;
                 return World.Route == GrainRoute.Open ? 2 : 1;
             }
-            if (target == "npc.boatman" || target == "npc.guard")
-                return VillageStory.IsErrandAction(ActionAt(target)) ? 0 : 1;
+            if (target == "npc.boatman") return 2;
+            if (target == "npc.guard") return 1;
             return 2;
         }
         private bool _confirm;
@@ -107,19 +107,21 @@ namespace Ashbound.Unity
                 if (_place == "npc.boatman" || _place == "npc.guard")
                 {
                     string reply;
-                    if (_place == "npc.boatman")
+                    if (_place == "npc.boatman" && question == 1)
                     {
                         World.LearnHarbor(HarborEvidence.Boatman);
                         reply = HarborStory.BoatmanText;
-                        if (World.KnowsHarbor(HarborEvidence.Letter))
-                            reply += " “백염항 소인이라면 저 아래 강으로 내려가는 우편이겠군. 돌목은 고개 너머 옛 우편길에 있어.”";
-                        else
-                            reply += " “아, 잔교 남쪽에서 반송 우편물이 떨어졌더군. 바람이 불기 전에 주워 둬야겠어.”";
+                        if (!World.KnowsHarbor(HarborEvidence.Letter))
+                            reply += " “잔교 남쪽에 반송 우편물이 떨어졌더군.”";
                     }
                     else
                     {
                         World.LearnHarbor(HarborEvidence.Road);
                         reply = HarborStory.RoadText;
+                        if (_place == "npc.boatman" && World.KnowsHarbor(HarborEvidence.Letter))
+                            reply += " “돌목 앞으로 온 편지라고? 그곳에 아직 사람이 있는 모양이군. 소중히 챙겨 가게.”";
+                        else if (_place == "npc.boatman")
+                            reply += " “잔교 남쪽에 반송 우편물이 떨어졌더군. 혹시 고향 소식일지 모르니 살펴봐.”";
                     }
                     _pages = new List<string> { reply };
                     return;
@@ -315,8 +317,10 @@ namespace Ashbound.Unity
             if (index < _questions)
             {
                 if (_place == "npc.baker") return VillageStory.BakerQuestion(World, index);
-                if (_place == "npc.boatman") return "요즘도 저녁 배가 들어오나요?";
-                if (_place == "npc.guard") return "마을 밖으로 가는 길은 어떤가요?";
+                if (_place == "npc.boatman") return index == 0
+                    ? (World.KnowsHarbor(HarborEvidence.Letter) ? "이 편지에 적힌 돌목으로 어떻게 가나요?" : "돌목으로 가는 길을 아시나요?")
+                    : "요즘도 저녁 배가 들어오나요?";
+                if (_place == "npc.guard") return "돌목으로 가려면 어느 길로 가야 하나요?";
                 return index == 0 ? _entry.first : _entry.second;
             }
             if (index == _questions && _command != VillageCommand.None)

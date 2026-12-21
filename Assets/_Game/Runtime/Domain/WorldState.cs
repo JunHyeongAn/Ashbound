@@ -16,6 +16,7 @@ namespace Ashbound.Domain
     public enum HarborEvidence { None = 0, Letter = 1, Memorial = 2, Boatman = 4, Mooring = 8, EmptyBoat = 16, Road = 32 }
 
     public enum HarborPhase { Before, Arrival, Moored, After }
+    public enum HomewardStep { AskBoatman, AskGuard, LeaveVillage }
 
     /// <summary>나루의 기묘한 물때는 곡물 사건, 소금 수레, 플레이어 의뢰 상태와 무관하게 흐른다.</summary>
     public static class HarborStory
@@ -26,7 +27,16 @@ namespace Ashbound.Domain
         public const string LetterText = "백염항 소인. 사흘 전 발송. 수취인: 돌목의 윤슬. 봉투 안에는 말린 배꽃과 편지가 있다. “올봄엔 제가 키 잡아요. 이번엔 돌아오는 편도 시간표에 써 주세요. — 해원”";
         public const string MemorialText = "대화재 때 돌아오지 못한 사람들의 이름. 그중 '윤슬 · 길잡이, 피난선'이라는 이름이 있다.";
         public const string BoatmanText = "“어젯밤 종이 울렸어. 배는 들어왔는데 노 젓는 사람이 없더군. 해 진 뒤엔 잔교 끝에 가지 않는 게 좋아. 옛길 쪽에서 물살이 이상해.”";
-        public const string RoadText = "“남쪽 큰길로 나가면 갈림길이 있어. 고갯길은 옛 우편로로 이어진다고 들었네. 북쪽 숲에는 요즘 짐을 빼앗는 놈들이 있으니 조심하고.”";
+        public const string HomewardPurpose = "대화재 때 떠난 고향 돌목에서 가족의 흔적을 찾는다.";
+        public const string RoadText = "“돌목에 가려는 건가? 남쪽 큰길로 나가면 갈림길이 있다. 왼쪽 산길을 따라 고개 숙소로 가게. 옛 우편길은 그 너머로 이어진다고 들었네. 북쪽 숲길에는 약탈자가 있으니 조심하고.”";
+        // 편지나 곡물의 선택과 독립적인 귀향 목표. 대화 상대가 잠들어도 출발할 수 있다.
+        public static HomewardStep HomewardAt(WorldState w, bool boatmanAvailable, bool guardAvailable)
+        {
+            if (w.KnowsHarbor(HarborEvidence.Road)) return HomewardStep.LeaveVillage;
+            if (boatmanAvailable) return HomewardStep.AskBoatman;
+            if (guardAvailable) return HomewardStep.AskGuard;
+            return HomewardStep.LeaveVillage;
+        }
         public static HarborPhase PhaseAt(int absoluteMinute)
         {
             if (absoluteMinute < ArrivalMinute) return HarborPhase.Before;

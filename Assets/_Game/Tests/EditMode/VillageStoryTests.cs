@@ -115,6 +115,23 @@ namespace Ashbound.Tests.EditMode
         }
 
         [Test]
+        public void HomewardJourney_AlwaysHasAnExit_AndLetterOrGrainDoNotGateIt()
+        {
+            var session = new GameSession();
+            var w = session.World;
+            Assert.That(HarborStory.HomewardAt(w,true,true),Is.EqualTo(HomewardStep.AskBoatman));
+            Assert.That(HarborStory.HomewardAt(w,false,true),Is.EqualTo(HomewardStep.AskGuard));
+            Assert.That(HarborStory.HomewardAt(w,false,false),Is.EqualTo(HomewardStep.LeaveVillage));
+            w.LearnHarbor(HarborEvidence.Letter);
+            Assert.That(HarborStory.HomewardAt(w,true,true),Is.EqualTo(HomewardStep.AskBoatman));
+            w.OfferGrainQuest(); w.ChooseGrainQuest(false);
+            Assert.That(HarborStory.HomewardAt(w,true,true),Is.EqualTo(HomewardStep.AskBoatman));
+            w.LearnHarbor(HarborEvidence.Road);
+            var restored=SaveData.Capture(session,0,0).Restore().World;
+            Assert.That(HarborStory.HomewardAt(restored,true,true),Is.EqualTo(HomewardStep.LeaveVillage));
+        }
+
+        [Test]
         public void Harbor_EvidenceIsIndependentAndOnlyWitnessedDuringArrival()
         {
             var session = new GameSession();

@@ -42,7 +42,7 @@ namespace Ashbound.Unity
         private Font _font;
         private VillageDialogue _dialogueView;
         private VillageInventory _inventory;
-        private GUIStyle _guideStyle, _markerStyle;
+        private GUIStyle _guideStyle, _guideHeading, _guideSmall, _markerStyle;
         private AudioSource _river, _effects, _footsteps;
         private AudioClip _riverClip, _bellClip, _inspectClip;
         private AudioClip[][] _surfaceSteps;
@@ -379,7 +379,7 @@ namespace Ashbound.Unity
                 if (_surfaceSteps[i].Length == 0) Debug.LogWarning("[Audio] 지면 발소리 누락: " + (VillageSurface)i, this);
         }
 
-        private string GuideText(WorldState w, out string target)
+        private string GrainGuideText(WorldState w, out string target)
         {
             target = null;
             if (w.GrainErrandActive)
@@ -396,16 +396,40 @@ namespace Ashbound.Unity
                         target = "warehouse";
                         return "창고 앞에 내놓은 밀가루 포대 가져오기";
                     case GrainErrandStage.Carrying:
-                        target = Post("npc.baker") ? "npc.baker" : "market";
-                        return "제빵사에게 밀가루 포대 전해 주기";
+                        target = Post("npc.baker") ? "npc.baker" : null;
+                        return target == null ? "제빵사가 돌아오면 밀가루 포대 전해 주기" : "제빵사에게 밀가루 포대 전해 주기";
                 }
             }
-            if (w.Route == GrainRoute.Open && (w.GrainQuest == GrainQuestIntent.Unknown || w.GrainQuest == GrainQuestIntent.Offered))
-            {
-                target = Post("npc.baker") ? "npc.baker" : "market";
-                return "시장에 있는 제빵사와 이야기하기";
-            }
             return "";
+        }
+
+        private string HomewardGuideText(WorldState w, out string target)
+        {
+            target = null;
+            string region = _host.Session.CurrentRegionId;
+            if (InVillage)
+            {
+                bool boat = Post("npc.boatman") && Post("npc.boatman").gameObject.activeInHierarchy;
+                bool guard = Post("npc.guard") && Post("npc.guard").gameObject.activeInHierarchy;
+                switch (HarborStory.HomewardAt(w,boat,guard))
+                {
+                    case HomewardStep.AskBoatman:
+                        target = "npc.boatman";
+                        return w.KnowsHarbor(HarborEvidence.Letter) ? "뱃사공에게 편지를 보여 주고 돌목으로 가는 길 묻기" : "부두의 뱃사공에게 돌목으로 가는 길 묻기";
+                    case HomewardStep.AskGuard:
+                        target = "npc.guard";
+                        return "경비에게 돌목으로 가는 길 묻기";
+                    default:
+                        target = ForestTravel.ToCrossroads;
+                        return "남쪽 출구를 통해 갈림길로 이동하기";
+                }
+            }
+            if (region == ForestTravel.Crossroads) { target = "crossroads_mountain_a"; return "갈림길 왼쪽의 산길로 이동하기"; }
+            if (region == "mountain_path") { target = "mountain_inn_a"; return "산길을 따라 고개 숙소로 이동하기"; }
+            if (region == "pass_inn") return "고개 숙소 도착 · 돌목 방면 다음 구간 제작 중";
+            if (region == Ashbound.Application.GameSession.LegacyForestId) { target = "return"; return "나루로 돌아가 남쪽 갈림길로 이동하기"; }
+            if (region == "river_ford") { target = "crossroads_ford_b"; return "갈림길로 돌아가 산길 찾기"; }
+            return "갈림길을 찾아 산길 방면으로 여행하기";
         }
 
         private void DrawMarker(string id, string glyph, bool tracked)
@@ -438,34 +462,52 @@ namespace Ashbound.Unity
 
         private void DrawVillageGuide()
         {
-            if (!InVillage || GuideBlocked || Event.current.type != EventType.Repaint) return;
+            if (!_host || _host.Session == null || GuideBlocked || Event.current.type != EventType.Repaint) return;
             if (_guideStyle == null)
             {
-                _guideStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, wordWrap = true, padding = new RectOffset(9, 9, 5, 5) };
+                _guideStyle = new GUIStyle(GUI.skin.label) { fontSize = 18, wordWrap = true, padding = new RectOffset(10,10,3,3) };
+                _guideHeading = new GUIStyle(_guideStyle) { fontSize = 18, fontStyle = FontStyle.Bold };
+                _guideSmall = new GUIStyle(_guideStyle) { fontSize = 14 };
                 _markerStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-                if (_font) { _guideStyle.font = _font; _markerStyle.font = _font; }
+                if (_font) { _guideStyle.font = _font; _guideHeading.font = _font; _guideSmall.font = _font; _markerStyle.font = _font; }
+                _guideHeading.normal.textColor = new Color32(245,207,142,255);
+                _guideStyle.normal.textColor = new Color32(241,233,217,255);
+                _guideSmall.normal.textColor = new Color32(185,178,164,255);
             }
             var w = _host.Session.World;
-            string body = GuideText(w, out string target);
-            bool introduction = w.Route == GrainRoute.Open && (w.GrainQuest == GrainQuestIntent.Unknown || w.GrainQuest == GrainQuestIntent.Offered);
-            bool showObjective = introduction || (w.GrainErrandActive && _followGuide);
-            if (showObjective)
+            string main = HomewardGuideText(w,out string target);
+            string side = InVillage && w.GrainErrandActive && _followGuide ? GrainGuideText(w,out _) : "";
+            string sideTarget = null;
+            if (!string.IsNullOrEmpty(side)) GrainGuideText(w,out sideTarget);
+            float width = Mathf.Min(386,Screen.width*.48f);
+            float fontScale = Mathf.Clamp(Screen.height/720f,.8f,1.3f);
+            _guideStyle.fontSize = Mathf.RoundToInt(18*fontScale);
+            _guideHeading.fontSize = Mathf.RoundToInt(17*fontScale);
+            _guideSmall.fontSize = Mathf.RoundToInt(14*fontScale);
+            string detail = w.KnowsHarbor(HarborEvidence.Letter) ? "단서: 돌목의 윤슬에게 온 편지" : "고향에서 가족의 흔적을 찾는다";
+            float titleH = _guideHeading.CalcHeight(new GUIContent("주 여정 · 재 아래의 주소"),width);
+            float mainH = _guideStyle.CalcHeight(new GUIContent(main),width);
+            float detailH = _guideSmall.CalcHeight(new GUIContent(detail),width);
+            float sideH = string.IsNullOrEmpty(side) ? 0 : titleH + _guideStyle.CalcHeight(new GUIContent(side),width)+8;
+            var panel = new Rect(Screen.width-width-12,12,width,titleH+mainH+detailH+sideH+12);
+            Color old = GUI.color;
+            GUI.color = new Color32(25,24,29,228);
+            GUI.DrawTexture(panel,Texture2D.whiteTexture);
+            GUI.color = new Color32(175,137,76,255);
+            GUI.DrawTexture(new Rect(panel.x,panel.y,3,panel.height),Texture2D.whiteTexture);
+            GUI.color = old;
+            float y = panel.y+4;
+            GUI.Label(new Rect(panel.x,y,width,titleH),"주 여정 · 재 아래의 주소",_guideHeading); y+=titleH;
+            GUI.Label(new Rect(panel.x,y,width,mainH),main,_guideStyle); y+=mainH;
+            GUI.Label(new Rect(panel.x,y,width,detailH),detail,_guideSmall); y+=detailH;
+            if (sideH>0)
             {
-                float width = Mathf.Min(340, Screen.width * .43f);
-                float height = 82;
-                var panel = new Rect(Screen.width - width - 10, 10, width, height);
-                Color old = GUI.color;
-                GUI.color = new Color32(27, 25, 31, 215);
-                GUI.DrawTexture(panel, Texture2D.whiteTexture);
-                GUI.color = old;
-                _guideStyle.normal.textColor = new Color32(245, 207, 142, 255);
-                GUI.Label(new Rect(panel.x, panel.y, width, 26), introduction ? "검은 강 나루" : "마지막 곡물", _guideStyle);
-                _guideStyle.normal.textColor = new Color32(232, 223, 205, 255);
-                if (showObjective) GUI.Label(new Rect(panel.x, panel.y + 25, width, 56), body, _guideStyle);
+                y+=4;
+                GUI.Label(new Rect(panel.x,y,width,titleH),"부가 의뢰 · 마지막 곡물",_guideHeading); y+=titleH;
+                GUI.Label(new Rect(panel.x,y,width,sideH-titleH-8),side,_guideStyle);
             }
-            if (introduction && target != null) DrawMarker(target, "!", true);
-            else if (showObjective && target != null) DrawMarker(target, "◆", true);
-            // 미발견 편지와 빈 배에는 퀘스트 표식을 붙이지 않는다.
+            if (target != null) DrawMarker(target,"◆",true);
+            if (sideTarget != null && sideTarget != target) DrawMarker(sideTarget,"◇",true);
         }
 
         private void OnGUI()

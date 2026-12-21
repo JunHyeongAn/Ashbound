@@ -168,7 +168,7 @@ namespace Ashbound.Unity
                 session.Equipment.Equip(session.Equipment.Slot==_item+1 ? 0 : _item+1);
             if (_tab==1) session.Training.Learn(_node,session.ResolvedCount);
             if (_tab==2) Change(1);
-            if (_tab==3 && _journalItem==0 && session.World.GrainErrandActive) GetComponent<VillageInteraction>().ToggleGrainTracking();
+            if (_tab==3 && _journalItem==1 && session.World.GrainErrandActive) GetComponent<VillageInteraction>().ToggleGrainTracking();
         }
 
         private void Change(int dir)
@@ -275,6 +275,10 @@ namespace Ashbound.Unity
         {
             var w = _host.Session.World;
             var entries = new List<(string,string)>();
+            string next = w.KnowsHarbor(Ashbound.Domain.HarborEvidence.Road)
+                ? "남쪽 갈림길을 거쳐 산길과 고개 숙소로 향한다."
+                : "나루에서 뱃사공이나 경비에게 돌목으로 가는 길을 묻는다. 길이 막혀 있지는 않다.";
+            entries.Add(("재 아래의 주소",Ashbound.Domain.HarborStory.HomewardPurpose+"\n"+next));
             if (w.GrainQuest == Ashbound.Domain.GrainQuestIntent.Accepted)
             {
                 string body = w.GrainErrand switch
@@ -319,7 +323,7 @@ namespace Ashbound.Unity
             var wrapped=new GUIStyle(_muted){wordWrap=true,alignment=TextAnchor.UpperLeft,fontSize=16};
             GUI.Label(new Rect(274,157,318,150),entries[_journalItem].body,wrapped);
             var interaction=GetComponent<VillageInteraction>();
-            if(_journalItem==0 && _host.Session.World.GrainErrandActive &&
+            if(_journalItem==1 && _host.Session.World.GrainErrandActive &&
                 Button(new Rect(274,308,318,32),interaction.TracksGrain?"길 안내 끄기":"길 안내 켜기"))
                 interaction.ToggleGrainTracking();
         }
