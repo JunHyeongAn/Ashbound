@@ -114,65 +114,7 @@ for y in range(768):
         tuft(bank,y,(shade,moss,leaf))
 outer.save(ART/"Yard.png")
 
-# 기호별 색은 모든 방향과 보행 프레임에서 공유한다. 빈 칸은 완전 투명이다.
-palette = dict(zip("xbrgtyslhfdw", [ink,wood,bark,gold,"#235158","#357779","#61a39a",
-                                     "#a43929","#df6032","#edac75","#784038",sun]))
-front = """
-.....xxxxxx.....
-...xxtyyyytxx...
-..xtyyssyyyytx..
-..xtysyyyyyttx..
-.xtsyyttttttttx.
-.xtytxxxxxxxxtx.
-.xttxbbdddbbbtx.
-.xtxbfffdfffbxx.
-.xtxbfxfffxfbxx.
-..xtbfffffdfbx..
-..xxtbdddddbtx..
-...xlhhhhlllx...
-..xlwhhhlllllx..
-.xttllllggltttx.
-.xtyttttggtyttx.
-.xyytssytttyytx.
-.xttxsyytttxttx.
-.xbbxbbggbbxbbx.
-.xffxyygtttxfdx.
-..xxtyyttrbtxx..
-..xtyyyttrbttx..
-.xttyyttttttttx.
-.xxtttxxxxxttxx.
-...xxx....xxx...
-""".strip().splitlines()
-back = front[:5]+[
-".xtyyyyyyyytttx.",".xtyyyyyyyttttx.",".xttyyyyytttttx.",".xtttyyyttttttx.",
-"..xttttttttttx..","..xxttttttttx...","...xllllllllx...","..xlhhhhhllllx..",
-".xttxbbbbbbxttx.",".xtyxrrrrrrxytx.",".xtyxggggggxytx.",".xttxbbggbbxttx.",
-".xbbxrrrrrrxbbx.",".xfdxbbbbbbxfdx."]+front[19:]
-side = front[:5]+[
-".xtyyyyyttxxxx..",".xtyyyyttxbbbx..",".xtyyyttxbfffx..",".xtyytttxffxfx..",
-"..xtytttxfffdxx.","..xxttttxdddx...","...xlhhhhhllx...","..xllhhllllllx..",
-".xbbrxttttxgtx..",".xrrxxyyytxgtx..",".xggxyyyttxttx..",".xrrxtttttxttx..",
-".xbbxbbbbbxbbx..","..xtxfffdxtttx.."]+front[19:]
-sheet=Image.new("RGBA",(72,96))
-for row, pixels in enumerate((front, side, back)):
-    for col in range(3):
-        frame=Image.new("RGBA",(24,32))
-        pen=ImageDraw.Draw(frame)
-        pen.ellipse((3,26,20,30),(28,22,33,105))
-        for i in range(2):
-            step = (0,1,-1)[col]*(1 if i else -1)
-            x=7+6*i+(step*2 if row==1 else 0)
-            y=29+step
-            pen.rectangle((x,22,x+3,y),ink)
-            pen.rectangle((x+1,24,x+2,y-1),wood)
-            pen.line((x+1,y-1,x+3,y-1),earth)
-        for y,line in enumerate(pixels):
-            for x,key in enumerate(line):
-                if key!='.':
-                    pen.point((4+x,2+y+(col==0)),palette[key])
-        sheet.paste(frame,(24*col,32*row))
-sheet.save(ART/"Traveler.png")
-
+# 여행자 보행 시트는 Tools/draw_traveler.py에서 제작한다.
 # AB-006. 시장 차양, 창고 상자, 닻, 성문, 집을 나타내는 12픽셀 표지.
 signs = Image.new("RGBA", (60, 16))
 pen = ImageDraw.Draw(signs)

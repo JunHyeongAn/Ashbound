@@ -28,6 +28,7 @@ namespace Ashbound.Unity
             _motor.DodgeDirection = Vector2.zero;
         }
         private PracticeDuel _duel;
+        internal PracticeDuel Duel => _duel;
         [SerializeField] private EquipmentSettings _gear;
         private int _weaponAtStart;
         [SerializeField] private EnemySettings _enemies;
@@ -183,20 +184,14 @@ namespace Ashbound.Unity
 
         private void OnGUI()
         {
-            if (!_travel || !_travel.Outside || _dialogue.Locked || !_camera) return;
+            if (!_travel || !_travel.Outside || _dialogue.Locked || !_camera || Time.timeScale == 0) return;
             if (_duel == null) _encounter?.Draw(_camera);
             Vector2 dir = _swing.Busy ? _locked : _aim;
             Vector3 tip = _camera.WorldToScreenPoint(_player.position + (Vector3)dir * transform.lossyScale.x * (_swing.Busy ? _reach : (_settings.reach + (_host.Session.Training.Has(2) ? .35f : 0)) * (_gear.At(_host.Session.Equipment.Slot)?.reach ?? 1)));
             GUI.Label(new Rect(tip.x-5,Screen.height-tip.y-10,24,24), _swing.Winding ? "!" : "+");
-            string status = _duel == null ? $"HP {_host.Session.Combat.Health}    STA {(int)_host.Session.Combat.Stamina}    HITS {_count}    T / START : DUEL" :
-                $"HP {_duel.Health}    STA {(int)_duel.Energy}    TARGET {_duel.Target}    " +
-                (_duel.Playing && _duel.Countdown <= .55f ? "COUNTER!" : _duel.Notice);
-            int slot = _host.Session.Equipment.Slot;
-            var item = _gear.At(slot);
-            string gear = item == null ? "UNARMED" : $"{item.label}  {_host.Session.Equipment.Condition(slot)}/100  DMG +{item.bonus}   RNG ×{item.reach:0.##}   STA ×{item.cost:0.##}";
-            float width = Mathf.Min(410,Screen.width-24);
-            GUI.Box(new Rect(12,136,width,24),status);
-            GUI.Box(new Rect(12,161,width,24),"0–3    " + gear);
+            if (_duel!=null)
+                GUI.Box(new Rect(12,108,240,24),$"연습 상대  {_duel.Target}    {(_duel.Playing && _duel.Countdown <= .55f ? "반격!" : _duel.Notice)}");
+            else GUI.Label(new Rect(12,108,200,24),"T / START   연습 대련");
         }
 
         private void OnDestroy() { _encounter?.Release(); if (_sprite) Destroy(_sprite); if (_texture) Destroy(_texture); }

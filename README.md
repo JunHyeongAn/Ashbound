@@ -1556,3 +1556,21 @@ ChoiceResult ChooseOutcome(string optionId);
 | AB-064 · 첫 도착 연출 | 세계관 안내를 삽화·실제 마을 카메라·실제 제빵사 접근으로 이전 | OpeningArtwork, VillageOpening, VillageLife, VillageDialogue, VillageInteraction, VillageDaylight, TownVillagers, PlayMode 2건 · Unity 미실행 | §2.27에 따라 새 게임부터 수락까지 직접 플레이 검수; 군중 연출과 최종 원화/음향 미완료 |
 
 새 기록에는 담당, 작업 ID, 기준 커밋, 결정과 근거, 변경 경로, 마지막 성공 단계, 실패 재현법, 다음에 열 파일을 포함한다. 설계가 바뀌면 해당 본문도 갱신해 현재 규칙을 한 곳에서 찾을 수 있게 한다.
+
+### 가방과 전투 HUD · AB-042
+
+**I**로 오른쪽 가방을 열면 위에는 손에 든 무기, 아래에는 보유품, 옆에는 선택한 물건의 성능과 내구도가 보인다. 방향키로 물건을 고르고 Enter로 장착하거나 해제한다. 클릭과 패드도 지원한다. 빵은 한 개 이상일 때 수량과 함께 나타난다. 일지와 의뢰 물품은 기존 회차의 기록을 읽는다.
+
+탐험 중 왼쪽 아래에서 무기, 체력, 기력을 확인한다. 연습 대련에 들어가면 수치가 대련용 자원으로 전환된다. 오프닝·대화 동안에는 이 패널을 숨긴다. **Ashbound → 게임 설정 → 가방 · 전투 HUD 디자인 설정**에서 가방 크기, HUD 크기, 배경 어둡기, 자원 색상을 바꾼다. 플레이어의 메뉴 크기 설정과 제작자의 배율을 함께 적용한다.
+
+| 화면 참고 | Ashbound에 적용한 판단 |
+|---|---|
+| [Stoneshard](https://store.steampowered.com/app/625960/) 및 제공된 화면 | 장착 상태와 보유품을 구획으로 구분하고 무기 재질을 작은 픽셀에서 읽도록 그렸다. |
+| [Darkest Dungeon](https://store.steampowered.com/app/262060/) | 전투 자원을 화면 하단의 고정 위치에서 읽게 했다. |
+| [Hero Siege](https://store.steampowered.com/app/269210/) | 넓은 필드를 보면서 화면 가장자리의 소형 상태 패널을 확인하는 구성을 참고했다. |
+
+[이번 원화 비교용 시트](docs/art/field-kit.png)는 실제 프로젝트 PNG를 조합한 자료다. 주인공의 보행과 공격은 발 위치를 공유한다. 재생성 순서는 `python3 Tools/draw_traveler.py`, `python3 Tools/draw_attack.py`다. 아이콘과 가방 안감은 `draw_menu_icons.py`, `draw_field_case.py`로 만든다. 마을 식생은 `draw_dock_districts.py`가 사용하는 `dress_blackriver.flora`에서 관리한다.
+
+**Unity 검수 순서** · Village에서 도입부를 마친 뒤 I로 가방을 열고 세 무기를 바꿔 본다. 빵 구매 전후의 칸과 수량, 후면 공격 중 등과 칼의 가림, 숲 대련 시 체력 전환, 1280×720과 1920×1080에서 목표·조사 안내와의 간격을 확인한다.
+
+이번 변경은 설정 검사 6개, Python 회귀 39개, .NET 도메인·애플리케이션 테스트 137개를 통과했다. Unity 편집기에서의 조작과 화면 검수는 대기 중이다.

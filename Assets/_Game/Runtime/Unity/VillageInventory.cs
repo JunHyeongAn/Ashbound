@@ -21,7 +21,9 @@ namespace Ashbound.Unity
         private Vector2 _dodgeDirection;
         private int _closedFrame = -1;
         private Font _font;
-        private Texture2D _icons;
+        private Texture2D _icons, _case;
+        private ForestPractice _practice;
+        private FieldInterfaceSettings _layout;
         private int _tab, _item, _node, _option, _journalItem;
         private float _volume, _scale;
         internal static bool ClockVisible { get; private set; } = true;
@@ -39,6 +41,9 @@ namespace Ashbound.Unity
 
         private void Start()
         {
+            _layout = Resources.Load<FieldInterfaceSettings>("TravelMenu/FieldInterfaceSettings");
+            _practice = GetComponent<ForestPractice>();
+            _case = Resources.Load<Texture2D>("TravelMenu/FieldCase");
             _icons = Resources.Load<Texture2D>("TravelMenu/Icons");
             _volume = PlayerPrefs.GetFloat("Ashbound.Volume",1);
             _scale = PlayerPrefs.GetFloat("Ashbound.MenuScale",1);
@@ -81,7 +86,13 @@ namespace Ashbound.Unity
             _tab = (_tab+tabStep+Tabs.Length)%Tabs.Length;
             int step = (keyboard?.downArrowKey.wasPressedThisFrame==true || pad?.dpad.down.wasPressedThisFrame==true) ? 1 :
                 (keyboard?.upArrowKey.wasPressedThisFrame==true || pad?.dpad.up.wasPressedThisFrame==true) ? -1 : 0;
-            if (_tab==0) _item=(_item+step+4)%4;
+            if (_tab==0)
+            {
+                int count = Contents.bread>0 ? 4 : 3;
+                int horizontal = keyboard?.rightArrowKey.wasPressedThisFrame==true || pad?.dpad.right.wasPressedThisFrame==true ? 1 :
+                    keyboard?.leftArrowKey.wasPressedThisFrame==true || pad?.dpad.left.wasPressedThisFrame==true ? -1 : 0;
+                _item=(_item+step+horizontal+count)%count;
+            }
             if (_tab==1) _node=(_node+step+3)%3;
             if (_tab==2) _option=(_option+step+3)%3;
             if (_tab==3) { int count=JournalEntries().Count; _journalItem=count==0?0:(_journalItem+step+count)%count; }
@@ -219,10 +230,28 @@ namespace Ashbound.Unity
         private void Inventory()
         {
             var eq=_host.Session.Equipment;
-            for(int i=0;i<4;i++)
+            Text(new Rect(24,108,250,28),"착용 장비",_muted);
+            var slot=new Rect(24,141,60,59);
+            Paint(slot,Edge);
+            Paint(new Rect(26,143,56,55),Slate);
+            if(eq.Slot>0)
             {
-                string status=i==3 ? $"보유 {Contents.bread}개" : eq.Slot==i+1 ? "장착 중" : $"내구도 {eq.Condition(i+1)} / 100";
-                if(Card(new Rect(24,112+i*57,258,53),_item==i,ItemName(i),status,i)) _item=i;
+                Glyph(new Rect(30,145,48,48),eq.Slot-1);
+                if(GUI.Button(slot,GUIContent.none,GUIStyle.none)) _item=eq.Slot-1;
+            }
+            Text(new Rect(96,147,180,40),eq.Slot==0?"맨손":ItemName(eq.Slot-1),_label);
+            Text(new Rect(24,208,250,26),"여행 가방",_muted);
+            // 보유 중인 실물만 표시한다. 장착 슬롯과 본문은 같은 장비 데이터를 읽는다.
+            for(int i=0;i<8;i++)
+            {
+                var cell=new Rect(24+(i%4)*62,238+(i/4)*52,60,50);
+                bool present=i<3 || (i==3 && Contents.bread>0);
+                Paint(cell,i==_item && present ? Gold : Edge);
+                Paint(new Rect(cell.x+2,cell.y+2,56,46),i==_item && present ? Active : Slate);
+                if(!present) continue;
+                Glyph(new Rect(cell.x+8,cell.y+2,44,44),i);
+                if(i==3) Text(new Rect(cell.x+27,cell.y+23,30,24),Contents.bread.ToString(),_amount);
+                if(GUI.Button(cell,GUIContent.none,GUIStyle.none)) _item=i;
             }
             Glyph(new Rect(300,124,80,80),_item);
             Text(new Rect(390,126,220,38),ItemName(_item),_title);
@@ -328,19 +357,46 @@ namespace Ashbound.Unity
                 interaction.ToggleGrainTracking();
         }
 
+        private void DrawVitals()
+        {
+            if (_dialogue.Locked || Event.current.type!=EventType.Repaint) return;
+            var combat=_host.Session.Combat;
+            var duel=_practice ? _practice.Duel : null;
+            float hp=duel?.Health ?? combat.Health;
+            float stamina=duel?.Energy ?? combat.Stamina;
+            var matrix=GUI.matrix;
+            float scale=Mathf.Min(_scale*_layout.vitalsScale,Screen.width/720f,Screen.height/380f);
+            GUI.matrix=Matrix4x4.TRS(new Vector3(10,Screen.height-68*scale),Quaternion.identity,new Vector3(scale,scale,1));
+            if (_case) GUI.DrawTexture(new Rect(0,0,236,62),_case);
+            int slot=_host.Session.Equipment.Slot;
+            if(slot>0) Glyph(new Rect(6,7,45,45),slot-1);
+            else Text(new Rect(8,8,42,43),"맨손",_muted);
+            Meter(7,"체력",hp,duel!=null ? duel.MaximumHealth : combat.MaximumHealth,_layout.health);
+            Meter(30,"기력",stamina,100,_layout.stamina);
+            GUI.matrix=matrix;
+        }
+
+        private void Meter(float y,string title,float value,float maximum,Color tint)
+        {
+            Paint(new Rect(54,y,173,20),Slate);
+            Paint(new Rect(54,y,173*Mathf.Clamp01(value/maximum),20),tint);
+            Text(new Rect(61,y,161,20),$"{title}   {(int)value} / {(int)maximum}",_muted);
+        }
+
         private void OnGUI()
         {
-            if (!IsOpen) return;
+            if (!_host) return;
             Prepare();
+            if (!IsOpen) { DrawVitals(); return; }
             var matrix=GUI.matrix;
             int depth=GUI.depth;
             GUI.depth=-50;
-            Paint(new Rect(0,0,Screen.width,Screen.height),new Color32(9,14,16,195));
-            float scale=Mathf.Min(1.35f*_scale,Screen.width/644f,Screen.height/414f);
-            GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-620*scale)/2,(Screen.height-390*scale)/2),
+            Paint(new Rect(0,0,Screen.width,Screen.height),new Color(.035f,.055f,.063f,_layout.dim));
+            float scale=Mathf.Min(_layout.bagScale*_scale,Screen.width/644f,Screen.height/414f);
+            GUI.matrix=Matrix4x4.TRS(new Vector3(Screen.width-628*scale,(Screen.height-390*scale)/2),
                 Quaternion.identity,new Vector3(scale,scale,1));
             Paint(new Rect(0,0,620,390),Edge);
-            Paint(new Rect(2,2,616,386),new Color32(23,29,31,255));
+            if (_case) GUI.DrawTexture(new Rect(0,0,620,390),_case);
             Text(new Rect(24,6,290,50),Tabs[_tab],_title);
             Text(new Rect(322,12,210,33),$"{Contents.coins} 닢",_amount);
             var errand = _host.Session.World.GrainErrand;

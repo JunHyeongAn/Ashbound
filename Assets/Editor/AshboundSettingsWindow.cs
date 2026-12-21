@@ -23,6 +23,8 @@ namespace Ashbound.Editor
             DrawSettings<MovementSettings>("플레이어", "_speed", "이동 속도 (칸/초)", 4);
             DrawSaves();
             DrawWorld();
+            if (GUILayout.Button("가방 · 전투 HUD 디자인 설정"))
+                Selection.activeObject = Resources.Load<FieldInterfaceSettings>("TravelMenu/FieldInterfaceSettings");
             DrawForest();
             DrawRegions();
             DrawAttack();

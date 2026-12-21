@@ -13,17 +13,17 @@ MonoBehaviour:
   m_Name: EquipmentSettings
   m_EditorClassIdentifier:
   blade:
-    label: SWORD
+    label: 나루 외날검
     bonus: 1
     reach: 1
     cost: 1
   spear:
-    label: SPEAR
+    label: 갈대창
     bonus: 0
     reach: 1.6
     cost: 0.9
   hammer:
-    label: MAUL
+    label: 쇠메
     bonus: 2
     reach: 0.85
     cost: 1.5

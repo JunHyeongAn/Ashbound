@@ -5,6 +5,7 @@ namespace Ashbound.Domain
     /// <summary>숲 연습전. 실제 초로 예고와 반격을 처리하며 회차 파일에는 영향을 주지 않는다.</summary>
     public sealed class PracticeDuel
     {
+        public int MaximumHealth => _resources?.MaximumHealth ?? 1;
         public int Health => _resources?.Health ?? 0;
         public int Target { get; private set; }
         public float Energy => _resources?.Stamina ?? 0;

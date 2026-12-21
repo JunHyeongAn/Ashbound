@@ -179,6 +179,24 @@ def flora():
             d.polygon([(10,29),(10,17),(13,12),(20,12),(23,17),(22,29)],fill=mid,outline=dark)
             d.line([(12,18),(15,14),(19,14),(21,17)],light)
             d.line([(12,25),(20,25)],"#58705a")
+        # 빛을 받는 잎은 왼쪽 가장자리, 접힌 잎의 그림자는 오른쪽 아래에 둔다.
+        if i in (1,3,5):
+            for j in range(28):
+                x,y=r.randint(4,26),r.randint(14,27)
+                side=-1 if x<16 else 1
+                tip=(x+side*r.randint(2,5),y-r.randint(2,6))
+                d.polygon([(x,y),(x-2,y-2),tip,(x+2,y-2)],dark)
+                d.line([(x,y-1),tip],mid)
+                if j%3==0:d.point(tip,light)
+        elif i==4:
+            d.line([(16,16),(15,19),(17,20),(15,23)],dark)
+            for j in range(16):
+                x,y=r.randint(10,21),r.randint(23,28)
+                d.line((x,y,x+1,y),'#80875f')
+        elif i==2:
+            for x,y in [(7,11),(13,8),(20,5),(24,13)]:
+                d.line([(16,28),(x+1,y+4),(x,y)],mid)
+                d.line((x,y,x-1,y-3),light,2)
         d.point((16,31),dark)
         sheet.paste(tile,(i*32,0))
     return sheet

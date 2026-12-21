@@ -31,5 +31,21 @@ for i in range(7):
     else:
         d.polygon([(16,2),(27,8),(25,20),(16,29),(7,20),(5,8)],"#49625e",brass)
         d.line((16,6,16,23),pale,2);d.line((10,13,21,13),brass,2)
+    # 작은 픽셀에서도 칼등, 창의 결속 끈, 망치의 타격면이 분리돼 보인다.
+    if i in (0,5):
+        d.line((15,19,24,9),"#546973",2)
+        d.line((14,18,25,5),"#e6e4c7")
+        for x,y in [(7,24),(9,22)]:d.point((x,y),"#d29f6b")
+        d.rectangle((4,26,7,28),brass);d.point((4,26),pale)
+    if i in (1,6):
+        d.line((18,13,24,7),"#c9d5c9")
+        for x,y in [(14,16),(15,15),(16,14)]:d.line((x,y,x+2,y+1),"#ca9870")
+    if i==2:
+        d.polygon([(24,10),(28,11),(24,16),(21,14)],"#526572")
+        d.line((14,6,24,12),"#d4dbcc")
+        for x,y in [(7,25),(9,23),(11,21)]:d.line((x,y,x+2,y+1),"#c0804e")
+    if i==3:
+        d.arc((4,11,28,23),5,164,"#794b32",2)
+        for x,y in [(10,13),(15,12),(21,12)]:d.line((x,y,x-2,y+3),"#e8c798")
     sheet.alpha_composite(tile,(i*32,0))
 sheet.save(out/"Icons.png")

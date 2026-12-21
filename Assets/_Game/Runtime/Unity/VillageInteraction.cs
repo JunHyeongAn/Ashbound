@@ -491,14 +491,14 @@ namespace Ashbound.Unity
             _guideStyle.fontSize = Mathf.RoundToInt(18*fontScale);
             _guideHeading.fontSize = Mathf.RoundToInt(17*fontScale);
             _guideSmall.fontSize = Mathf.RoundToInt(14*fontScale);
-            string detail = w.KnowsHarbor(HarborEvidence.Letter) ? "단서: 돌목의 윤슬에게 온 편지" : "고향에서 가족의 흔적을 찾는다";
+            const string detail = "J   여행 일지";
             float titleH = _guideHeading.CalcHeight(new GUIContent("주 여정 · 재 아래의 주소"),width);
             float mainH = _guideStyle.CalcHeight(new GUIContent(main),width);
             float detailH = _guideSmall.CalcHeight(new GUIContent(detail),width);
             float sideH = string.IsNullOrEmpty(side) ? 0 : titleH + _guideStyle.CalcHeight(new GUIContent(side),width)+8;
             var panel = new Rect(Screen.width-width-12,12,width,titleH+mainH+detailH+sideH+12);
             Color old = GUI.color;
-            GUI.color = new Color32(25,24,29,228);
+            GUI.color = new Color32(22,27,28,192);
             GUI.DrawTexture(panel,Texture2D.whiteTexture);
             GUI.color = new Color32(175,137,76,255);
             GUI.DrawTexture(new Rect(panel.x,panel.y,3,panel.height),Texture2D.whiteTexture);
