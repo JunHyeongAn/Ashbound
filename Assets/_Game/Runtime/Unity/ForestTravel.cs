@@ -1,10 +1,11 @@
 using System.Collections.Generic;
 using Ashbound.Application;
+using Ashbound.Domain;
 using UnityEngine;
 
 namespace Ashbound.Unity
 {
-    /// <summary>마을·숲·갈림길 화면을 준비한다. 고정 카메라, 플레이어와 외곽 벽은 공유한다.</summary>
+    /// <summary>마을·숲과 CH01 지역 화면을 준비한다. 고정 카메라, 플레이어와 외곽 벽은 공유한다.</summary>
     [DefaultExecutionOrder(450)]
     public sealed class ForestTravel : MonoBehaviour
     {
@@ -18,8 +19,10 @@ namespace Ashbound.Unity
         internal const string ToCrossroads = "dock_crossroads_a";
         internal const string ToVillage = "dock_crossroads_b";
         private readonly Dictionary<string, Transform> _entrances = new Dictionary<string, Transform>();
-        private GameObject _woods, _crossroads;
-        private Texture2D _crossroadsGround;
+        private readonly Dictionary<string, GameObject> _areas = new Dictionary<string, GameObject>();
+        private readonly Dictionary<int, Texture2D> _grayboxTextures = new Dictionary<int, Texture2D>();
+        private GameObject _woods;
+        internal IEnumerable<string> TravelEntrances => _entrances.Keys;
         private string _visible = GameSession.StartRegionId;
         private Rigidbody2D _player;
         private SessionHost _host;
@@ -59,25 +62,57 @@ namespace Ashbound.Unity
                 Draw(post, _forestposts, new Rect(i * 16, 0, 16, 24), new Vector2(.5f, 0), 2);
             }
             _woods.SetActive(false);
-            BuildCrossroads();
+            BuildGrayboxes();
         }
 
-        private void BuildCrossroads()
+        private void BuildGrayboxes()
         {
-            // AB-048에서는 왕복 연결을 먼저 검증한다. 주요 지역 배치와 원화는 AB-049 이후 범위다.
-            _crossroads = Child("갈림길 (임시)", transform, Vector2.zero).gameObject;
-            var ground = Child("흙길 바닥", _crossroads.transform, Vector2.zero);
-            _crossroadsGround = new Texture2D(1, 1) { filterMode = FilterMode.Point };
-            _crossroadsGround.SetPixel(0, 0, new Color32(103, 88, 70, 255));
-            _crossroadsGround.Apply();
-            Draw(ground.gameObject, _crossroadsGround, new Rect(0, 0, 1, 1), Vector2.one * .5f, -2);
-            // 1px 스프라이트(16 PPU)를 공용 화면과 같은 크기로 펼친다.
-            ground.localScale = new Vector3(320, 180, 1);
-            AddEntrance(ToVillage, "나루 마을로 돌아가기", _crossroads.transform, new Vector2(0, -3.5f));
-            _crossroads.SetActive(false);
+            foreach (var area in RegionGraybox.Areas)
+            {
+                var root = Child(area.Title + " (임시)", transform, Vector2.zero);
+                _areas.Add(area.Id, root.gameObject);
+                PaintBlock(root, "지면", 0, 0, 20, 11.25f, area.Ground, -3);
+                foreach (var patch in area.Patches)
+                {
+                    PaintBlock(root, patch.Title, patch.X, patch.Y, patch.Width, patch.Height,
+                        patch.Rgb, patch.Solid ? 0 : -2);
+                    if (!patch.Solid) continue;
+                    // 충돌체와 시각의 좌표는 공유하되 스프라이트 배율은 물리에 전파하지 않는다.
+                    var collider = Child(patch.Title + " 충돌체", root, new Vector2(patch.X, patch.Y))
+                        .gameObject.AddComponent<BoxCollider2D>();
+                    collider.size = new Vector2(patch.Width, patch.Height);
+                }
+                foreach (var exit in area.Exits)
+                {
+                    if (exit.Reserved)
+                    {
+                        // 폐수로는 AB-070이 발견 조건과 상호작용을 연결할 때 열 수 있다.
+                        Child(exit.Title, root, new Vector2(exit.X, exit.Y));
+                        continue;
+                    }
+                    AddEntrance(exit.Id, exit.Title, root, new Vector2(exit.X, exit.Y));
+                }
+                root.gameObject.SetActive(false);
+            }
 
-            Transform villageExit = AddEntrance(ToCrossroads, "갈림길로 나가기", transform, new Vector2(0, -3.5f));
+            var dock = RegionGraybox.DockExit;
+            var villageExit = AddEntrance(dock.Id, dock.Title, transform, new Vector2(dock.X, dock.Y));
             _village.Add(villageExit.gameObject);
+        }
+
+        private void PaintBlock(Transform parent, string title, float x, float y,
+            float width, float height, int rgb, int order)
+        {
+            if (!_grayboxTextures.TryGetValue(rgb, out var texture))
+            {
+                texture = new Texture2D(1, 1) { filterMode = FilterMode.Point };
+                texture.SetPixel(0, 0, new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255));
+                texture.Apply();
+                _grayboxTextures.Add(rgb, texture);
+            }
+            var tile = Child(title, parent, new Vector2(x, y));
+            Draw(tile.gameObject, texture, new Rect(0, 0, 1, 1), Vector2.one * .5f, order);
+            tile.localScale = new Vector3(width * 16, height * 16, 1);
         }
 
         private static Transform Child(string title, Transform parent, Vector2 local)
@@ -109,7 +144,7 @@ namespace Ashbound.Unity
         }
 
         private bool Supports(string region) => _woods && (region == GameSession.StartRegionId ||
-            region == GameSession.LegacyForestId || (region == Crossroads && _crossroads));
+            region == GameSession.LegacyForestId || _areas.ContainsKey(region));
 
         private void Display(string region)
         {
@@ -118,7 +153,7 @@ namespace Ashbound.Unity
             bool village = region == GameSession.StartRegionId;
             foreach (var obj in _village) if (obj) obj.SetActive(village);
             _woods.SetActive(region == GameSession.LegacyForestId);
-            _crossroads.SetActive(region == Crossroads);
+            foreach (var area in _areas) area.Value.SetActive(area.Key == region);
             _visible = region;
             Physics2D.SyncTransforms();
         }
@@ -129,7 +164,8 @@ namespace Ashbound.Unity
             float radius = feet.bounds.extents.x * .98f;
             Vector2 local = transform.InverseTransformPoint(position);
             // 외곽 벽 바깥은 겹치는 충돌체가 없어도 정상 위치가 아니다.
-            if (Mathf.Abs(local.x) > 8f || local.y < -4.25f || local.y > 3.9375f) return false;
+            if (local.x < RegionGraybox.MinX || local.x > RegionGraybox.MaxX ||
+                local.y < RegionGraybox.MinY || local.y > RegionGraybox.MaxY) return false;
             foreach (var hit in Physics2D.OverlapCircleAll(position, radius))
                 if (!hit.isTrigger && hit.attachedRigidbody != _player) return false;
             return true;
@@ -182,7 +218,9 @@ namespace Ashbound.Unity
             Vector2 position = default;
             try
             {
-                if (!_host.Session.Travel(id, default, arrival =>
+                // 임시 여울 다리는 열려 있다. 수위·화물 조건과 지도 단서는 후속 작업이 담당한다.
+                var access = new RegionTravelAccess(fordPassable: true);
+                if (!_host.Session.Travel(id, access, arrival =>
                     CheckArrival(arrival.RegionId, Entrance(arrival.EntranceId), out position)))
                     return false;
                 Place(position);
@@ -223,7 +261,7 @@ namespace Ashbound.Unity
         private void OnDestroy()
         {
             foreach (var sprite in _sprites) if (sprite) Destroy(sprite);
-            if (_crossroadsGround) Destroy(_crossroadsGround);
+            foreach (var texture in _grayboxTextures.Values) if (texture) Destroy(texture);
         }
     }
 }

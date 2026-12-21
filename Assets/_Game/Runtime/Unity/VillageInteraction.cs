@@ -11,11 +11,15 @@ namespace Ashbound.Unity
     public sealed class VillageInteraction : MonoBehaviour
     {
         [SerializeField, Tooltip("조사 거리와 지점별 문구")] private InteractionSettings _interaction;
-        private static readonly string[] Ids = { "market", "warehouse", "dock", "gate", "home", "ranger", "herbalist", "return",
-            ForestTravel.ToCrossroads, ForestTravel.ToVillage };
+        private static readonly string[] Ids = { "market", "warehouse", "dock", "gate", "home", "ranger", "herbalist", "return" };
         private ForestTravel _travel;
-        private Transform Post(int i) => i < 5 ? _signs.Post(i) :
-            !_travel ? null : i < 8 ? _travel.Post(i - 5) : _travel.Entrance(Ids[i]);
+        private Transform Post(string id)
+        {
+            if (id == null) return null;
+            int i = Array.IndexOf(Ids, id);
+            return i >= 0 && i < 5 ? _signs.Post(i) :
+                !_travel ? null : i >= 5 ? _travel.Post(i - 5) : _travel.Entrance(id);
+        }
         private readonly InteractionFocus _focus = new InteractionFocus();
         private readonly RaycastHit2D[] _hits = new RaycastHit2D[8];
         private VillageSigns _signs;
@@ -23,7 +27,7 @@ namespace Ashbound.Unity
         private InputAction _action;
         private string _notice;
         private float _until;
-        private int _selected = -1;
+        private string _selected;
         private GUIStyle _style;
         private Font _font;
 
@@ -31,7 +35,7 @@ namespace Ashbound.Unity
         public event Action<string> Inspected;
 
         /// <summary>현재 조사할 수 있는 지점 ID다. 대상이 없으면 null이다.</summary>
-        public string CurrentId => _selected < 0 ? null : Ids[_selected];
+        public string CurrentId => _selected;
 
         /// <summary>Inspected 콜백 동안 대화 첫 문장으로 가져올 수 있는 조사 결과다.</summary>
         public string LastNote => _notice;
@@ -72,7 +76,7 @@ namespace Ashbound.Unity
             _action.performed -= Finish;
             _action.canceled -= Cancel;
             _focus.Cancel();
-            _selected = -1;
+            _selected = null;
             _notice = null;
         }
 
@@ -94,12 +98,12 @@ namespace Ashbound.Unity
             if (id == "return")
             {
                 _travel.MoveTo(false);
-                _selected = -1;
+                _selected = null;
                 return;
             }
-            if (id == ForestTravel.ToCrossroads || id == ForestTravel.ToVillage)
+            if (_travel && _travel.Entrance(id))
             {
-                if (_travel.MoveThrough(id)) _selected = -1;
+                if (_travel.MoveThrough(id)) _selected = null;
                 else
                 {
                     _notice = "지금은 이 출입구를 이용할 수 없다.";
@@ -107,7 +111,8 @@ namespace Ashbound.Unity
                 }
                 return;
             }
-            _notice = _selected < 5 ? _interaction.Note(_selected) : Post(_selected).name;
+            int index = Array.IndexOf(Ids, id);
+            _notice = index >= 0 && index < 5 ? _interaction.Note(index) : Post(id).name;
             _until = Time.unscaledTime + _interaction.Seconds;
             Inspected?.Invoke(id);
         }
@@ -118,7 +123,7 @@ namespace Ashbound.Unity
             else
             {
                 _focus.Cancel();
-                _selected = -1;
+                _selected = null;
                 _notice = null;
             }
         }
@@ -128,19 +133,24 @@ namespace Ashbound.Unity
             float range = _interaction.Range;
             _focus.BeginScan(range);
             for (int i = 0; i < Ids.Length; i++)
-            {
-                Transform post = Post(i);
-                if (!post || !post.gameObject.activeInHierarchy || (i < 5 && string.IsNullOrWhiteSpace(_interaction.Note(i))))
-                    continue;
-                Vector2 target = post.position;
-                Vector2 delta = (target - _player.position) / transform.lossyScale.x;
-                if (delta.sqrMagnitude > range * range) continue;
-                _focus.Consider(Ids[i], delta.sqrMagnitude, ClearPath(target));
-            }
+                if (i >= 5 || !string.IsNullOrWhiteSpace(_interaction.Note(i)))
+                    Consider(Ids[i], range);
+            if (_travel)
+                foreach (string id in _travel.TravelEntrances)
+                    Consider(id, range);
             _focus.EndScan();
-            int next = Array.IndexOf(Ids, _focus.Current);
-            if (_selected != next) _notice = null;
-            _selected = next;
+            if (_selected != _focus.Current) _notice = null;
+            _selected = _focus.Current;
+        }
+
+        private void Consider(string id, float range)
+        {
+            Transform post = Post(id);
+            if (!post || !post.gameObject.activeInHierarchy) return;
+            Vector2 target = post.position;
+            Vector2 delta = (target - _player.position) / transform.lossyScale.x;
+            if (delta.sqrMagnitude <= range * range)
+                _focus.Consider(id, delta.sqrMagnitude, ClearPath(target));
         }
 
         private bool ClearPath(Vector2 target)
@@ -155,7 +165,8 @@ namespace Ashbound.Unity
 
         private void OnGUI()
         {
-            if (_selected < 0) return;
+            var selected = Post(_selected);
+            if (!selected) return;
             if (_style == null)
             {
                 _font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR" }, 16);
@@ -164,7 +175,7 @@ namespace Ashbound.Unity
             }
             string key = _action.activeControl?.device is Gamepad ? "Y / △" : "E";
             string label = _notice != null && Time.unscaledTime < _until
-                ? _notice : $"[ {key} 길게 ]   {Post(_selected).name} 조사";
+                ? _notice : $"[ {key} 길게 ]   {selected.name} 조사";
             float w = Mathf.Min(470, Screen.width - 16);
             GUI.Box(new Rect((Screen.width-w)/2, Screen.height-82, w, 64), label, _style);
         }

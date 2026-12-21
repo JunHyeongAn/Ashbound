@@ -242,6 +242,33 @@ namespace Ashbound.Tests.PlayMode
             }
         }
 
+        /// <summary>기존 마을에서 새 육로 두 방향을 모두 돌아도 같은 세션이 유지된다.</summary>
+        [UnityTest, Category("AB-049")]
+        public IEnumerator Graybox_LandCircuitKeepsSessionAndClosesReservedAqueduct()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneUtility.GetBuildIndexByScenePath(Path));
+            yield return null;
+            var host = Object.FindFirstObjectByType<SessionHost>();
+            host.GetComponent<VillageSave>().enabled = false;
+            host.GetComponent<VillageDaylight>().PreviewMinute = 480;
+            var travel = host.GetComponent<ForestTravel>();
+            var session = host.Session;
+            int start = session.AbsoluteMinute;
+            var route = new[] { "dock_crossroads_a", "crossroads_ford_a", "ford_market_a", "inn_market_b",
+                "mountain_inn_b", "crossroads_mountain_b", "dock_crossroads_b" };
+            var expected = new[] { "crossroads", "river_ford", "lower_market", "pass_inn",
+                "mountain_path", "crossroads", "dock_village" };
+            for (int i = 0; i < route.Length; i++)
+            {
+                Assert.That(travel.MoveThrough(route[i]), Is.True, route[i]);
+                Assert.That(session.CurrentRegionId, Is.EqualTo(expected[i]));
+            }
+            Assert.That(session.AbsoluteMinute, Is.EqualTo(start + 120));
+            Assert.That(host.Session, Is.SameAs(session));
+            Assert.That(travel.Entrance("ford_aqueduct_a"), Is.Null);
+            Assert.That(travel.Entrance("aqueduct_shortcut_b"), Is.Null);
+        }
+
         /// <summary>두 번째 질문의 분기가 첫 질문의 대사를 바꾸지 않는지 확인한다.</summary>
         [UnityTest, Category("AB-015")]
         public IEnumerator ScriptCopy_IndependentSecondAnswer()
