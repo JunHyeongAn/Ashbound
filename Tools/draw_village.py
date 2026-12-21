@@ -33,20 +33,26 @@ def window(x,y):
 
 
 def roof(colors):
-    # 지붕은 아래로 갈수록 처마 폭을 넓힌다.
+    # 다섯 줄의 겹친 널판과 내려앉은 처마, 색은 재질별 좁은 범위에서 선택한다.
+    tiles = ("#684841","#80564a","#8b5c4e","#986751") if colors[0]==red else (
+        "#394c51","#465c5e","#536767","#5b706f")
     for row in range(6):
-        left = 14-row*2
-        y = 10+row*4
-        box(left,y,64-2*left,6,ink)
-        for x in range(left+1,63-left,6):
-            w = min(5,63-left-x)
-            box(x,y,w,5,colors[0])
-            box(x,y,w,3,rng.choice(colors[1:]))
-            box(x,y,w,1,colors[-1])
-    beam(2,34,60,4)
-    beam(11,7,42,4)
-    for x in (6,54):
-        box(x,37,4,3,wood,ink)
+        y=8+row*4
+        left=13-row*2
+        right=63-left
+        d.polygon([(left+2,y),(right-2,y),(right,y+5),(left,y+5)],fill=ink)
+        x=left
+        while x<right:
+            w=min(rng.randrange(5,10),right-x)
+            c=rng.choice(tiles)
+            d.polygon([(x+1,y),(x+w,y),(x+w-1,y+4),(x,y+4)],fill=c)
+            if w>4:
+                d.line((x+1,y+3,x+w-3,y+3),tiles[-1])
+            x+=w
+    beam(2,33,60,4)
+    for x in (5,12,23,37,49,56):
+        box(x,36,3,3,dark)
+    beam(12,6,40,3)
 
 
 def building(home):
@@ -94,7 +100,7 @@ def market():
     box(13,35,38,17,dark)
     for i in range(8):
         x=4+7*i
-        c,e=(tile,red) if i%2==0 else (ivory,wheat)
+        c,e=("#9e5d46","#744238") if i%2==0 else ("#c8b390","#a78e70")
         d.polygon([(x,34),(x+7,34),(16+4*(i+1),17),(16+4*i,17)],c,ink)
         box(x,33,7,5,e,ink)
         box(x+1,37,5,2,e)
@@ -155,9 +161,71 @@ def dock():
         box(x,45,8,1,wheat)
 
 
+def finish(index):
+    # 발밑 기준을 유지하며 생활 소품은 외관의 불투명 영역에 결합한다.
+    if index==0:
+        # 젖은 천의 접힘, 기운 조각과 가판 저울.
+        for x in (12,26,40,52):
+            d.line((x,32,x+2,24), "#8b614b")
+        d.polygon([(32,23),(37,22),(38,26),(31,27)],"#8b7861")
+        for x in (32,35,37): d.point((x,24),ivory)
+        d.line((14,39,14,49),dark,2)
+        d.line((8,40,20,39),oak)
+        for x in (9,19):
+            d.line((x,40,x-2,45),grey)
+            d.line((x,40,x+2,45),grey)
+            d.line((x-3,45,x+3,45),wheat)
+        box(35,56,9,6,"#755345",ink)
+        d.line((37,59,42,58),sand)
+    elif index==1:
+        # 밧줄 도르래와 문짝 철물. 사건 봉인은 런타임에서 배치한다.
+        beam(3,36,12,3)
+        d.ellipse((5,37,10,42),grey,ink)
+        d.line((6,41,6,52),sand)
+        d.arc((4,50,9,55),0,160,grey)
+        box(28,50,8,3,sand)
+        d.ellipse((31,50,35,55),"#68675f",dark)
+        for x,y in ((3,57),(9,55),(50,57)):
+            d.ellipse((x,y,x+9,y+6),"#998167",dark)
+            d.line((x+3,y+1,x+6,y+1),wheat)
+    elif index==2:
+        # 반쯤 하역한 나룻배. 위쪽 잔교와 선체 사이에 수면을 남긴다.
+        d.polygon([(7,16),(12,8),(38,4),(54,7),(49,13),(23,19)],wood,ink)
+        d.polygon([(12,14),(17,10),(39,6),(49,8),(43,11),(22,16)],dark)
+        for x,y in ((19,11),(30,9),(40,7)): d.line((x,y,x+2,y+5),oak,2)
+        d.line((10,16,23,18,48,12),sand)
+        d.line((44,12,52,21,58,22),sand)
+        for x,y in ((12,42),(13,43),(14,44)):
+            d.ellipse((x,y,x+12,y+6),outline="#ae936b")
+        for x in (34,37,40,43,46):
+            d.line((x,35,x+5,42),"#717971")
+        d.line((34,36,46,39),grey)
+    elif index==3:
+        # 홈을 따라 맞물리는 쐐기돌과 낡은 문설주.
+        for x,y in ((19,31),(21,28),(24,25),(28,23),(32,23),(36,24),(40,26),(43,29)):
+            d.polygon([(x,y),(x+3,y-1),(x+4,y+3),(x+1,y+4)],"#97907d",stone)
+        for x in (5,55):
+            box(x,46,4,7,dark,ink)
+            box(x+1,47,2,4,"#dbab69")
+        for x,y in ((7,56),(46,35),(12,22)):
+            d.line((x,y,x+2,y+2,x+1,y+4),stone)
+    else:
+        # 그을음 묻은 굴뚝, 덧댄 회벽과 문가의 장작.
+        box(40,0,10,4,stone,ink)
+        box(42,1,6,1,dark)
+        for x,y in ((39,42),(16,56),(49,40)):
+            d.line((x,y,x+2,y+2,x+1,y+4),grey)
+        for x,y in ((45,60),(50,60),(55,60),(48,56),(53,56)):
+            d.ellipse((x,y,x+6,y+3),wood,ink)
+            d.point((x+1,y+1),wheat)
+        box(21,45,4,7,ink)
+        box(22,46,2,4,wheat)
+
+
 for i,draw in enumerate((market,lambda:building(False),dock,gate,lambda:building(True))):
     frame=Image.new("RGBA",(64,64))
     d=ImageDraw.Draw(frame)
     draw()
+    finish(i)
     atlas.paste(frame,(64*i,0))
 atlas.save(art/"Buildings.png")

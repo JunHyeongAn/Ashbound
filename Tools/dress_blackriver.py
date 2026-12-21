@@ -126,6 +126,27 @@ def dress_world(image, point, roads, bank_at):
                 d.line((x,y,min(x+r.randrange(3,18),w-1),y),r.choice(("#3c6065","#537575","#47676b","#233f48")))
 
 
+    # 시장 앞의 물빠짐 돌줄과 마차가 돌던 자국. 지형 위 표면 무늬로만 사용한다.
+    for anchor,span in [((-6,-2),33),((5,2),36),((-2,-3),21)]:
+        ax,ay=point(*anchor)
+        for row in range(3):
+            y=ay+4+row*3
+            for x in range(ax-span//2+row%2*2,ax+span//2,6):
+                w=r.randrange(3,6)
+                d.line((x,y+1,x+w,y+1),"#645c51")
+                d.line((x,y,x+w-1,y),r.choice(["#887f6b","#968b76","#797769"]))
+        for j in range(2):
+            d.arc((ax-27,ay+5+j*4,ax+22,ay+19+j*4),12,153,fill="#665b4d")
+    # 잔교의 물때 눈금과 묶인 통발. 바닥 원화이므로 기존 진입점은 보존한다.
+    ax,ay=point(19,-5.6)
+    d.line((ax,ay-5,ax,ay+7),"#54483c",3)
+    for dy in (-3,0,3): d.line((ax-1,ay+dy,ax+1,ay+dy),"#c4ac82")
+    for dx in (-15,-5):
+        d.ellipse((ax+dx-4,ay-1,ax+dx+3,ay+3),fill="#4e5148",outline="#8a8169")
+        for k in (-2,0,2): d.line((ax+dx+k,ay,ax+dx+k-1,ay+2),"#a1967b")
+    d.line((ax-18,ay+2,ax-11,ay+5,ax-5,ay+2,ax,ay+3),"#998b70")
+
+
 def flora():
     """고사 관목, 엉겅퀴, 은빛 갈대, 양치류, 이끼 묘표, 재빛 관목. 투명 32px 칸."""
     sheet = Image.new("RGBA", (192,32))
