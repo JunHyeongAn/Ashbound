@@ -50,6 +50,7 @@ namespace Ashbound.Unity
         private bool _followGuide;
         private bool _nearRiver;
         private GrainRoute _lastRoute;
+        private GrainQuestIntent _lastIntent;
         private bool _lastApplied;
         private Ashbound.Application.GameSession _guideSession;
         private const string LetterClue = "불에 그슬린 봉투 · 사흘 전 발신. 수취인 윤슬은 십이 년 전 대화재의 사망자 명부에 올라 있다. 주소 한 줄과 말린 배꽃 한 송이가 남아 있다.";
@@ -239,10 +240,16 @@ namespace Ashbound.Unity
                 _guideSession = _host.Session;
                 _lastRoute = world.Route;
                 _lastApplied = world.Applied;
-                _followGuide = false;
+                _lastIntent = world.GrainQuest;
+                _followGuide = world.Route == GrainRoute.Open && world.GrainQuest == GrainQuestIntent.Accepted;
                 _nearRiver = false;
                 _stride = 0;
                 if (_player) _lastFoot = _player.position;
+            }
+            if (_lastIntent != world.GrainQuest)
+            {
+                _lastIntent = world.GrainQuest;
+                _followGuide = world.GrainQuest == GrainQuestIntent.Accepted;
             }
             if (!GuideBlocked && Keyboard.current?.jKey.wasPressedThisFrame == true)
             {
@@ -338,27 +345,30 @@ namespace Ashbound.Unity
         {
             if (w.Route == GrainRoute.Open)
             {
-                target = Post("npc.baker") ? "npc.baker" : "market";
-                string deadline = $"{w.Rules.Deadline / 60:00}:00";
-                return $"나루의 배급 문제 · {deadline} 마감\n시장의 제빵사에게 사정을 듣거나 창고의 봉인을 조사한다. 부두의 뱃사공에게는 운송을 물을 수 있다.";
+                switch (w.GrainQuest)
+                {
+                    case GrainQuestIntent.Accepted:
+                        target = Post("npc.boatman") ? "npc.boatman" : "warehouse";
+                        return $"[진행 중] 마지막 곡물 · {w.Rules.Deadline / 60:00}:00 마감\n동쪽 부두의 뱃사공과 대화해 공식 운송을 승인하거나, 창고의 봉인을 끊어 주민에게 곡물을 나눠 준다. 둘 중 하나만 결정하면 완료.";
+                    case GrainQuestIntent.Declined:
+                        target = ForestTravel.ToCrossroads;
+                        return "의뢰를 맡지 않았다. 자유롭게 마을을 둘러보거나 남쪽 갈림길로 떠날 수 있다. 마음이 바뀌면 마감 전에 제빵사에게 다시 말하자.";
+                    case GrainQuestIntent.Offered:
+                        target = Post("npc.baker") ? "npc.baker" : "market";
+                        return "[제안] 마지막 곡물\n제빵사는 곡물이 모자라 도움을 구하고 있다. 대화에서 도울지 결정하자. 빵을 살 필요는 없다.";
+                    default:
+                        target = Post("npc.baker") ? "npc.baker" : "market";
+                        return "십이 년 전 대화재 이후, 기근과 닫힌 길이 사람들의 삶을 바꾸었다. 검은 강 나루에 도착한 당신은 여행자다. 시장의 제빵사가 도움을 구하고 있다. 먼저 사정을 들어 보자.";
+                }
             }
-            if (!w.Applied)
-            {
-                target = "home";
-                return "배급 결정이 끝났다. 다음 새벽 시장에서 결과를 확인할 수 있다. 귀가하거나 자유롭게 여행해도 된다.";
-            }
-            if (w.GateBlocked)
-            {
-                target = Post("npc.baker") ? "npc.baker" : "market";
-                return "성문이 닫혔다. 제빵사에게 탄원서를 부탁하거나 나루의 다른 길을 살펴보자.";
-            }
-            if (w.Shipment)
-            {
-                target = Post("npc.boatman") ? "npc.boatman" : "dock";
-                return "운송 뒤의 나루 · 뱃사공에게 다음 일감을 묻거나 성문 너머로 떠날 수 있다.";
-            }
-            target = Post("npc.baker") ? "npc.baker" : "dock";
-            return "배급을 놓쳤다. 부두의 제빵사에게 사정을 듣거나 다른 길을 선택할 수 있다.";
+            target = ForestTravel.ToCrossroads;
+            string prefix = w.GrainQuest == GrainQuestIntent.Accepted && w.Route != GrainRoute.Missed
+                ? "[완료] 마지막 곡물\n" : "마지막 곡물 · 사건 종료\n";
+            if (w.Route == GrainRoute.Share)
+                return prefix + "주민 몫을 지켰다. 제빵사가 고마워할 것이다. 북문은 제재 대상이니 남쪽 갈림길의 이정표로 여행을 계속하자.";
+            if (w.Route == GrainRoute.Ship)
+                return prefix + "정식 운송을 승인했다. 북문 또는 남쪽 갈림길로 지금 떠날 수 있다. 시장의 변화는 원할 때 확인하자.";
+            return prefix + "마감 전에 결정하지 않아 곡물을 구하지 못했다. 남쪽 갈림길로 여행을 계속할 수 있다.";
         }
 
         private void DrawMarker(string id, string glyph, bool tracked)
@@ -402,32 +412,42 @@ namespace Ashbound.Unity
             string body = GuideText(w, out string target);
             var salt = w.Events.Find(WorldEventLedger.SaltWagon);
             bool letterKnown = salt != null && salt.FirstSource == WorldEventLedger.Letter;
-            string clue = letterKnown
-                ? "그을린 편지 · 윤슬 / 말린 배꽃. 남쪽 갈림길에서 다른 여행길을 살펴볼 수 있다."
-                : "동쪽 검은 강 나루에서 낯선 종소리가 들린다.";
-            float width = Mathf.Min(380, Screen.width * .46f);
-            var panel = new Rect(Screen.width - width - 10, 10, width, 196);
+            bool introduction = w.Route == GrainRoute.Open && w.GrainQuest == GrainQuestIntent.Unknown;
+            string clue = introduction
+                ? "올봄, 밀물보다 먼저 종이 울리고 죽은 자의 옛길에 이상한 일이 벌어지기 시작했다.\nWASD 이동 · E 길게 대화"
+                : letterKnown
+                    ? "발견한 단서: 그을린 편지 · 윤슬 / 말린 배꽃."
+                    : w.Route != GrainRoute.Open
+                        ? "남쪽 갈림길은 북문과 별개다. 이정표에서 E를 길게 눌러 이동."
+                        : "대화 E 길게 · 의뢰 수락은 선택 사항";
+            float width = Mathf.Min(410, Screen.width * .48f);
+            float bodyHeight = introduction ? 116 : 105;
+            var panel = new Rect(Screen.width - width - 10, 10, width, bodyHeight + 116);
             Color old = GUI.color;
             GUI.color = new Color32(27, 25, 31, 230);
             GUI.DrawTexture(panel, Texture2D.whiteTexture);
             GUI.color = old;
             _guideStyle.normal.textColor = new Color32(245, 207, 142, 255);
-            GUI.Label(new Rect(panel.x, panel.y, width, 30), "나루 · 여행자의 단서", _guideStyle);
+            GUI.Label(new Rect(panel.x, panel.y, width, 30), introduction ? "ASHBOUND · 검은 강 나루에 도착하다" : "여행자의 기록", _guideStyle);
             _guideStyle.normal.textColor = new Color32(232, 223, 205, 255);
-            GUI.Label(new Rect(panel.x, panel.y + 28, width, 82), body, _guideStyle);
+            GUI.Label(new Rect(panel.x, panel.y + 28, width, bodyHeight), body, _guideStyle);
             _guideStyle.normal.textColor = new Color32(192, 186, 168, 255);
-            GUI.Label(new Rect(panel.x, panel.y + 108, width, 57), clue, _guideStyle);
-            GUI.Label(new Rect(panel.x, panel.y + 165, width, 30),
+            GUI.Label(new Rect(panel.x, panel.y + 28 + bodyHeight, width, 58), clue, _guideStyle);
+            GUI.Label(new Rect(panel.x, panel.y + 86 + bodyHeight, width, 30),
                 _followGuide ? "J  길 안내 끄기" : "J  길 안내 켜기 · E 길게 조사", _guideStyle);
-            if (w.Route == GrainRoute.Open)
+            if (introduction || (w.Route == GrainRoute.Open && w.GrainQuest == GrainQuestIntent.Offered))
             {
-                if (!_followGuide || target != "npc.baker") DrawMarker("npc.baker", "!", false);
-                if (!_followGuide || target != "npc.boatman") DrawMarker("npc.boatman", "!", false);
-                if (!_followGuide || target != "warehouse") DrawMarker("warehouse", "!", false);
+                // 첫 방문 안내는 사건 수락이 아니다. 부탁할 실제 주민 하나만 알려 준다.
+                DrawMarker(target, "!", true);
             }
-            if (salt != null && salt.PlayerStatus == PlayerEventStatus.Undiscovered)
+            else if (w.Route == GrainRoute.Open && w.GrainQuest == GrainQuestIntent.Accepted && _followGuide)
+            {
+                DrawMarker(target, "◆", true);
+                if (target != "warehouse") DrawMarker("warehouse", "◆", false);
+            }
+            else if (_followGuide) DrawMarker(target, "◆", true);
+            if (!introduction && salt != null && salt.PlayerStatus == PlayerEventStatus.Undiscovered)
                 DrawMarker("town_wharf", "?", false);
-            if (_followGuide) DrawMarker(target, "◆", true);
         }
 
         private void OnGUI()
