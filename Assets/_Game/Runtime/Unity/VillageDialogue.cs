@@ -34,6 +34,7 @@ namespace Ashbound.Unity
 
         private int QuestionCount(string target)
         {
+            if (target == "warehouse" && ActionAt(target) == VillageCommand.CollectSack) return 0;
             if (target == "npc.baker")
             {
                 if (World.GrainErrand == GrainErrandStage.Carrying) return 0;
@@ -160,6 +161,8 @@ namespace Ashbound.Unity
             _result = null;
             _confirm = false;
             _opening = _interaction.LastNote;
+            _pages = null;
+            _page = 0;
             _openedFrame = Time.frameCount;
             _neutral = false;
             _releasedOnce = false;
@@ -296,7 +299,7 @@ namespace Ashbound.Unity
         private string Caption(int index)
         {
             if (_confirm) return index == 0 ? "실행한다" : "결정하지 않고 돌아간다";
-            if (Stage == DialogueFlow.Stage.Answer) return HasNext ? "계속 읽기" : "질문으로 돌아가기";
+            if (Stage == DialogueFlow.Stage.Answer) return HasNext ? "계속 읽기" : "계속";
             if (index < _questions)
             {
                 if (_place == "npc.baker") return VillageStory.BakerQuestion(World, index);

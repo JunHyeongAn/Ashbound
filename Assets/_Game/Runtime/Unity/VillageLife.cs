@@ -281,7 +281,7 @@ namespace Ashbound.Unity
             _cargo.enabled = w.Shipment;
             _bag.enabled = w.Applied && w.Route == GrainRoute.Missed;
             _seal.enabled = w.Route != GrainRoute.Share || w.GrainErrand >= GrainErrandStage.Permit;
-            _waitingSack.enabled = w.GrainErrand == GrainErrandStage.Permit;
+            _waitingSack.enabled = w.Route == GrainRoute.Open || w.GrainErrand == GrainErrandStage.Permit;
             _deliveredSack.enabled = w.GrainErrand == GrainErrandStage.Delivered && !w.Applied;
             if (_carriedSack) _carriedSack.enabled = w.GrainErrand == GrainErrandStage.Carrying;
         }

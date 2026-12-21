@@ -231,6 +231,17 @@ namespace Ashbound.Unity
             {
                 if (!string.Equals(id, _markers[i].Id, StringComparison.Ordinal)) continue;
                 line = TownResidents.All[i].Speech(_walkers[i].Visit, _walkers[i].Travelling);
+                // 실제 다음 날 제빵사 가판대가 다시 채워진 뒤, 시장에 있는 주민만 자기 눈으로 본 일을 말한다.
+                var world = _host.Session.World;
+                Vector2 here = _host.transform.InverseTransformPoint(_markers[i].Transform.position);
+                var market = _host.GetComponent<VillageSigns>()?.Post(0);
+                if (world.Applied && market && Vector2.Distance(here, (Vector2)_host.transform.InverseTransformPoint(market.position)) < 4f)
+                {
+                    if (world.Stock > 0)
+                        line = "“빵집에서 갓 구운 냄새가 나네. 오늘은 한 덩이 사 갈 수 있겠어.”";
+                    else
+                        line = "“오늘도 화덕이 식어 있군. 아이들한테 줄 게 마땅치 않겠어.”";
+                }
                 return true;
             }
             return false;

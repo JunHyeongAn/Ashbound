@@ -93,7 +93,7 @@ namespace Ashbound.Domain
                     break;
                 case VillageCommand.ShowManifest:
                     if (w.GrantLocalGrainPermit())
-                        return "“흠… 보관분을 선적분에 적었군. 내 도장을 찍어 주지. 창고지기에게 나루 몫은 남기라고 하마. 문 밖에 내놓은 밀가루 한 포대는 빵집에 가져다줘. 나머지는 일꾼들이 옮길 거다.”";
+                        return "“흠… 보관분을 선적분에 적었군. 내 도장을 찍어 주지. 창고 밖에 확인용으로 내놓은 포대가 하나 있다. 이 허가표가 있으면 가져가도 돼. 빵집에 먼저 가져다주게. 나머지는 일꾼들이 옮길 거다.”";
                     break;
                 case VillageCommand.CollectSack:
                     if (w.CollectGrainSack())
@@ -189,19 +189,19 @@ namespace Ashbound.Domain
             {
                 if (place == "gate" || place == "home")
                     return place == "home" ? "여행자가 쉬어 갈 수 있는 숙소다." : $"경비대 공고: 오늘 {cutoff}까지 반출 장부를 정리한다. 허가 없는 곡물 반출을 금한다.";
-                return place == "warehouse" ? "문에 붉은 봉인이 걸려 있다. 정식 반출 허가가 없는 포대는 건드릴 수 없다." : $"{note}";
+                return place == "warehouse" ? "문에 붉은 봉인이 걸려 있다. 장부 확인용으로 문 밖에 꺼내 둔 포대가 하나 있다. 허가 없이는 가져갈 수 없다." : $"{note}";
             }
             if (place == "warehouse" && w.GrainErrand >= GrainErrandStage.Permit)
                 return w.GrainErrand == GrainErrandStage.Permit ? "문 밖에 경비 표식이 붙은 밀가루 포대가 놓여 있다. 빵집에서 기다리고 있다." : "붉은 봉인은 그대로다. 나루 보관분은 반출 명부에 따로 기록됐다.";
             if (place == "warehouse")
                 return w.Route == GrainRoute.Share ? "끊어진 봉인이 문에 매달려 있다. 경비가 위반을 기록했다." :
                     "자물쇠가 걸려 있다. 배급 결정은 이미 끝났다.";
-            if (place == "dock" && w.Shipment) return "잔교에 짐이 쌓여 있다. 뱃사공이 다음 일을 맡아 달라고 한다.";
+            if (place == "dock" && w.Shipment) return "잔교에 선적할 짐이 가지런히 쌓여 있다.";
             if (place == "dock" && w.Applied && w.Route == GrainRoute.Missed) return "제빵사가 마지막 짐을 묶고 있다. 아직 배는 떠나지 않았다.";
             if (place == "gate")
                 return w.GateBlocked ? "경비가 내 이름을 짚었다. “창고 봉인을 부순 사람은 통과할 수 없다.”" :
                     w.Route == GrainRoute.Missed ? "배급 공고가 뜯겨 나갔다. 게시판에는 못 두 개만 남았다." : "공고가 마감됐다. 통행이 허용된다.";
-            return w.Applied ? note : "오늘의 곡물 결정은 끝났다. 시장의 변화는 다음 날 확인할 수 있다. 지금도 남쪽 갈림길로 여행할 수 있다.";
+            return place == "home" ? "장작 냄새가 배어 있는 숙소다." : note;
         }
 
         public static string Caption(VillageCommand command) => command switch
@@ -225,9 +225,8 @@ namespace Ashbound.Domain
         {
             VillageCommand.Share => $"주민에게 곡물을 풀어 준다. 다음 날 빵 {w.Rules.ShareStock}개, 개당 {w.Rules.SharePrice}닢. 경비가 위반을 기록하고 다음 날 북문을 막는다. 남쪽 길은 이용할 수 있다. 결정은 되돌릴 수 없다.",
             VillageCommand.Ship => $"공식 운송장에 서명한다. 마을 곡물은 외지로 나가고 내일 빵 {w.Rules.ShipStock}개, 개당 {w.Rules.ShipPrice}닢이 된다. 북문은 열린다. 결정은 되돌릴 수 없다.",
-            VillageCommand.Rest => $"다음 {w.Rules.Dawn % 1440 / 60:00}:00까지 시간이 흐른다." +
-                (w.Route == GrainRoute.Open ? " 배급 마감을 넘기면 내일 빵을 팔 수 없다." : ""),
-            VillageCommand.Buy => $"여행용 빵 한 개를 가방에 넣는다. {w.Price}닢이며 지금 {w.Coins}닢이 있다. 곡물 의뢰와는 관계없는 선택적 구매다.",
+            VillageCommand.Rest => $"새벽 {w.Rules.Dawn % 1440 / 60:00}:00까지 쉰다.",
+            VillageCommand.Buy => $"빵 한 개에 {w.Price}닢이다. 지갑에 {w.Coins}닢이 있다.",
             _ => Caption(command)
         };
 
@@ -249,7 +248,7 @@ namespace Ashbound.Domain
                     return $"{w.Clock.Day}일째 아침. " + Describe(w,"market","");
                 case VillageCommand.Buy:
                     return w.BuyBread() ? $"빵을 샀다. 가방 {w.Bread}개 · 남은 돈 {w.Coins}닢." : "소지금이 부족하다.";
-                case VillageCommand.Pass: return w.GateBlocked ? "성문이 잠겨 있다. 제빵사에게 탄원서를 부탁해 보자." : "성문 통로가 열려 있다.";
+                case VillageCommand.Pass: return w.GateBlocked ? "경비가 북문을 막고 있다. 남쪽 큰길로 돌아갈 수 있다." : "성문 통로가 열려 있다.";
                 case VillageCommand.Petition: return "“당신 덕에 화덕에 불을 붙였어요. 이웃들에게도 서명을 받아 볼게요.”";
                 case VillageCommand.Escort: return "“다음 배에는 호위가 필요해. 강 상류에 도적이 있거든.”";
                 case VillageCommand.Persuade: return "“하루만 더 기다려 보지. 내일도 밀이 오지 않으면 떠날 거야.”";
