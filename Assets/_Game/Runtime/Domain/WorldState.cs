@@ -6,6 +6,9 @@ namespace Ashbound.Domain
     /// <summary>저장과 예약에서 공통으로 쓰는 F01 결과다. 기존 숫자 값은 변경하지 않는다.</summary>
     public enum GrainRoute { Open = 0, Share = 1, Ship = 2, Missed = 3 }
 
+    /// <summary>마지막 곡물에 대한 여행자의 명시적 의사. 세계의 배급 결과와 독립적이다.</summary>
+    public enum GrainQuestIntent { Unknown, Offered, Accepted, Declined }
+
     /// <summary>시작 시 편집기 값에서 복사한 규칙이다. 모든 시간은 마을 현지 시각이다.</summary>
     public sealed class WorldRules
     {
@@ -103,6 +106,33 @@ namespace Ashbound.Domain
         public Resident Guard { get; }
         public Resident Boatman { get; }
         public GrainRoute Route { get; private set; }
+        public GrainQuestIntent GrainQuest { get; private set; }
+
+        /// <summary>제빵사의 설명을 실제로 들었을 때만 제안을 기록한다.</summary>
+        public bool OfferGrainQuest()
+        {
+            if (Route != GrainRoute.Open || GrainQuest != GrainQuestIntent.Unknown) return false;
+            GrainQuest = GrainQuestIntent.Offered;
+            return true;
+        }
+
+        /// <summary>플레이어가 직접 답한 경우에만 의뢰를 수락하거나 거절한다.</summary>
+        public bool ChooseGrainQuest(bool accept)
+        {
+            if (Route != GrainRoute.Open || GrainQuest == GrainQuestIntent.Unknown) return false;
+            var next = accept ? GrainQuestIntent.Accepted : GrainQuestIntent.Declined;
+            if (GrainQuest == next) return false;
+            GrainQuest = next;
+            return true;
+        }
+
+        /// <summary>이전 저장의 기본값은 Unknown이다. 복원은 배급 결정이나 보상을 바꾸지 않는다.</summary>
+        public bool RestoreGrainQuest(int value)
+        {
+            if (!Enum.IsDefined(typeof(GrainQuestIntent), value)) return false;
+            GrainQuest = (GrainQuestIntent)value;
+            return true;
+        }
         public int DecisionMinute { get; private set; } = -1;
         public bool Applied { get; private set; }
         public bool GateBlocked => Applied && Guard.GrainMemory?.Witnessed == true;
