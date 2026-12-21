@@ -127,6 +127,31 @@ namespace Ashbound.Unity
             return _enabled && entry != null && entry.Valid ? entry : null;
         }
 
+        private static readonly Entry BakerSpeech = new Entry
+        {
+            title = "제빵사", first = "오늘 빵 얘기를 묻는다",
+            firstReply = "“한 덩이씩만 내놓고 있어요. 줄을 못 서는 집은 제가 찾아가요.”",
+            second = "곡물 사정을 묻는다", secondReply = "“밀이 들어와야 내일도 화덕을 피울 수 있어요.”"
+        };
+        private static readonly Entry GuardSpeech = new Entry
+        {
+            title = "경비", first = "성문 통행을 묻는다",
+            firstReply = "“통과할 거라면 북쪽 성문으로 가. 닫힌 문은 억지로 열 수 없어.”",
+            second = "배급을 묻는다", secondReply = "“오늘 명부가 마감되면 봉인부터 확인한다.”"
+        };
+        private static readonly Entry BoatmanSpeech = new Entry
+        {
+            title = "뱃사공", first = "배에 실을 짐을 묻는다",
+            firstReply = "“창고가 열리면 손수레부터 끌고 갈 거야.”",
+            second = "강 상류에 대해 묻는다", secondReply = "“어두워진 뒤에는 뱃사람도 강 한가운데를 지나지 않아.”"
+        };
+
+        /// <summary>표지의 글과 주민이 직접 할 말을 별개로 유지한다.</summary>
+        internal Entry FindResident(string id) => !_enabled ? null : id switch
+        {
+            "npc.baker" => BakerSpeech, "npc.guard" => GuardSpeech, "npc.boatman" => BoatmanSpeech, _ => null
+        };
+
         /// <summary>편집기 검사용 원본이다. 비활성 장소도 반환한다.</summary>
         public Entry Source(string id)
         {

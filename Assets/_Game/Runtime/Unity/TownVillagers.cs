@@ -38,13 +38,14 @@ namespace Ashbound.Unity
             internal int Leg;
             internal float Pause, Stride;
             internal TownFacing Facing;
-            internal bool Travelling;
+            internal bool Travelling, NeedsRoute;
         }
         private readonly List<Walker> _walkers = new List<Walker>();
         private VillagePedestrianMap _map;
         private VillageDialogue _dialogue;
         private Transform _player;
         private GameSession _lastSession;
+        private int _lastMinute;
 
         internal IReadOnlyList<TownVillagerMarker> Markers => _markers;
 
@@ -118,6 +119,7 @@ namespace Ashbound.Unity
         {
             if (!_host || _host.Session == null) return;
             _lastSession = _host.Session;
+            _lastMinute = _lastSession.AbsoluteMinute;
             double minute = _lastSession.Clock.MinuteOfDay;
             for (int i = 0; i < _walkers.Count; i++)
             {
@@ -127,7 +129,8 @@ namespace Ashbound.Unity
                 person.Visit = schedule.Appointment(minute);
                 person.Path.Clear();
                 person.Leg = 0;
-                person.Travelling = false;
+                person.Travelling = sample.Activity == TownActivity.Walking;
+                person.NeedsRoute = person.Travelling;
                 person.Pause = .35f + i * .12f;
                 person.Facing = sample.Facing;
                 _markers[i].Transform.localPosition = new Vector2(sample.Position.X, sample.Position.Y);
@@ -138,7 +141,9 @@ namespace Ashbound.Unity
         private void Update()
         {
             if (!_host || _host.Session == null || _host.Session.CurrentRegionId != GameSession.StartRegionId) return;
-            if (_lastSession != _host.Session) { PlaceForSession(); return; }
+            if (_lastSession != _host.Session || _host.Session.AbsoluteMinute - _lastMinute > 30)
+            { PlaceForSession(); return; }
+            _lastMinute = _host.Session.AbsoluteMinute;
             if (_map == null) _map = new VillagePedestrianMap(_host.transform);
             if (_dialogue && _dialogue.Locked) return;
             float dt = Time.deltaTime;
@@ -153,9 +158,10 @@ namespace Ashbound.Unity
                 var feet = _markers[i].Transform;
                 Vector2 before = feet.localPosition;
                 var appointment = schedule.Appointment(minute);
-                if (appointment != person.Visit)
+                if (appointment != person.Visit || person.NeedsRoute)
                 {
                     person.Visit = appointment;
+                    person.NeedsRoute = false;
                     person.Leg = 0;
                     person.Pause = .2f;
                     _map.Route(person.Path, before, Coordinate(appointment.Position));
@@ -198,17 +204,29 @@ namespace Ashbound.Unity
         {
             var view = _views[i];
             int row = person.Facing == TownFacing.South ? 0 : person.Facing == TownFacing.North ? 2 : 1;
+            bool home = person.Visit.Activity == TownActivity.Home &&
+                ((Vector2)_markers[i].Transform.localPosition - Coordinate(person.Visit.Position)).sqrMagnitude <= .01f;
+            view.enabled = !home;
             view.sprite = _atlas[i, row];
             view.flipX = person.Facing == TownFacing.West;
             float step = walking && ((int)(person.Stride * 8) & 1) == 1 ? 1f / PixelsPerUnit : 0;
             view.transform.localPosition = new Vector3(0, step, 0);
         }
 
+        internal Transform FindAwake(string id)
+        {
+            if (!isActiveAndEnabled) return null;
+            for (int i = 0; i < _markers.Count; i++)
+                if (string.Equals(id, _markers[i].Id, StringComparison.Ordinal) && _views[i].enabled)
+                    return _markers[i].Transform;
+            return null;
+        }
+
         /// <summary>현재 보이는 주민의 시각대별 짧은 말만 돌려준다. 대화 선택이나 사건 상태는 변경하지 않는다.</summary>
         internal bool TryDescribe(string id, out string line)
         {
             line = null;
-            if (!isActiveAndEnabled || !_host || _host.Session == null) return false;
+            if (!FindAwake(id) || !_host || _host.Session == null) return false;
             for (int i = 0; i < _markers.Count; i++)
             {
                 if (!string.Equals(id, _markers[i].Id, StringComparison.Ordinal)) continue;

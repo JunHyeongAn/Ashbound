@@ -15,6 +15,13 @@ namespace Ashbound.Unity
         private readonly ResidentView[] _actors = new ResidentView[3];
         private readonly Sprite[] _sprites = new Sprite[9];
         private readonly SpriteRenderer[] _people = new SpriteRenderer[3];
+        private static readonly string[] ResidentIds = { "npc.baker", "npc.guard", "npc.boatman" };
+        private static readonly string[] ResidentNames = { "제빵사", "경비", "뱃사공" };
+        private static readonly Vector2[] Homes =
+        {
+            new Vector2(-16.4f, 10.8f), new Vector2(-12.1f, -11.65f), new Vector2(15.85f, -12.35f)
+        };
+        private readonly Vector2[] _goals = new Vector2[3];
         private readonly SpriteRenderer[] _loaves = new SpriteRenderer[4];
         private readonly string[] _destinations = new string[3];
         private readonly int[] _routines = new int[3];
@@ -77,6 +84,22 @@ namespace Ashbound.Unity
 
         private Vector2 At(int i) => _signs.Post(i).localPosition;
 
+        internal static string ResidentId(int index) => ResidentIds[index];
+        internal static bool IsResident(string id) => System.Array.IndexOf(ResidentIds, id) >= 0;
+        internal static string ResidentName(string id)
+        {
+            int index = System.Array.IndexOf(ResidentIds, id);
+            return index < 0 ? "" : ResidentNames[index];
+        }
+
+        /// <summary>실제 화면에 남아 있는 주민의 현재 발 위치다. 잠든 주민은 선택할 수 없다.</summary>
+        internal Transform Actor(string id)
+        {
+            int index = System.Array.IndexOf(ResidentIds, id);
+            if (index < 0 || !_people[index] || !_people[index].enabled) return null;
+            return _people[index].transform;
+        }
+
         private SpriteRenderer Make(Sprite sprite, string label, Vector2 location, int order, float scale = 1)
         {
             var child = new GameObject(label);
@@ -95,18 +118,21 @@ namespace Ashbound.Unity
             Vector2 anchor = location switch
             {
                 "market" => At(0), "dock" => At(2), "gate" => At(3),
-                "home" => At(4), _ => Vector2.zero
+                "home" => Homes[i], "inn" => new Vector2(-17.4f, -11.9f), _ => Vector2.zero
             };
             Vector2 offset = _actors[i].Offset(location);
             Vector2 home = _map.Free(anchor + offset) ? anchor + offset : anchor;
             var move = VillageDistricts.WorkOffset(location, routine);
-            Vector2 destination = home + new Vector2(move.x, move.y);
+            // 빵집 주인은 장사 중 진열대·돈통·선반만 오간다.
+            float counter = location == "market" ? .42f : 1;
+            Vector2 destination = home + new Vector2(move.x, move.y) * counter;
             return _map.Free(destination) ? destination : home;
         }
 
         private void Route(int i, Vector2 goal, bool warp)
         {
             var actor = _people[i].transform;
+            _goals[i] = goal;
             if (warp)
             {
                 _paths[i].Clear();
@@ -167,6 +193,7 @@ namespace Ashbound.Unity
                 }
                 int step = walking && ((int)(_strides[i] * 7) & 1) != 0 ? 1 : 0;
                 _people[i].sprite = _portraits[i, _facing[i] * 2 + step];
+                _people[i].enabled = location != "home" || (_goals[i] - (Vector2)actor.localPosition).sqrMagnitude > .01f;
             }
             _previous = w;
             _minute = now;

@@ -42,6 +42,28 @@ namespace Ashbound.Tests.EditMode
             Assert.That(focus.Current, Is.EqualTo("dock"));
         }
 
+        [Test]
+        public void HoldKeepsMovingNpcWhileARelatedSignGetsCloser()
+        {
+            var focus = new InteractionFocus();
+            Scan(focus, "npc.baker");
+            focus.Press();
+            focus.BeginScan(1);
+            focus.Consider("market", .1f, true);
+            focus.Consider("npc.baker", .9f, true);
+            focus.EndScan();
+            Assert.That(focus.Current, Is.EqualTo("npc.baker"));
+            Assert.That(focus.Complete(), Is.EqualTo("npc.baker"));
+
+            Scan(focus, "npc.baker");
+            focus.Press();
+            focus.BeginScan(1);
+            focus.Consider("market", .1f, true);
+            focus.Consider("npc.baker", .9f, false);
+            focus.EndScan();
+            Assert.That(focus.Complete(), Is.Null);
+        }
+
         /// <summary>이탈 후 복귀와 취소는 무효이며 재입력하면 한 번 성공한다.</summary>
         [Test]
         public void Hold_TargetChangedOrCanceled_RequiresFreshPress()

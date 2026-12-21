@@ -210,7 +210,7 @@
       "Skill": "<Keyboard>/q",
       "Spare": "<Keyboard>/f",
       "Heal": "<Keyboard>/r",
-      "Inventory": "<Keyboard>/tab",
+      "Inventory": "<Keyboard>/i",
       "Map": "<Keyboard>/m",
       "Journal": "<Keyboard>/j",
       "Pause": "<Keyboard>/escape"

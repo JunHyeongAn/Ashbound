@@ -7,7 +7,7 @@ namespace Ashbound.Unity
     public sealed class SaveSettings : ScriptableObject
     {
         [SerializeField, Tooltip("대화 종료 시 자동 슬롯에 기록")] private bool _auto = true;
-        [SerializeField, Tooltip("저장 안내와 잔액 표시")] private bool _hud = true;
+        [SerializeField, Tooltip("잘못된 저장 단축키 안내")] private bool _hud = true;
         [SerializeField, Range(1,12), Tooltip("수동 저장 키")] private int _save = 5;
         [SerializeField, Range(1,12), Tooltip("수동 슬롯 읽기")] private int _manual = 9;
         [SerializeField, Range(1,12), Tooltip("자동 슬롯 읽기")] private int _latest = 8;

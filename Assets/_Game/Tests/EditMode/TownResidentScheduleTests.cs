@@ -42,8 +42,8 @@ namespace Ashbound.Tests.EditMode
             for (double time = 0; time < 1440; time += .5)
             {
                 var p = person.Sample(time).Position;
-                Assert.That(p.X, Is.InRange(-17f, 17f), person.Id);
-                Assert.That(System.Math.Abs(p.Y), Is.LessThanOrEqualTo(10f), person.Id);
+                Assert.That(p.X, Is.InRange(-18f, 18f), person.Id);
+                Assert.That(System.Math.Abs(p.Y), Is.LessThanOrEqualTo(13f), person.Id);
                 bool outskirts = System.Math.Abs(p.Y) >= 5.5f || System.Math.Abs(p.X) >= 15f;
                 bool courierLane = person.Id == "npc.yeoul" && System.Math.Abs(p.X) <= .75f && p.Y >= 2f;
                 Assert.That(outskirts || courierLane, Is.True,
@@ -122,12 +122,12 @@ namespace Ashbound.Tests.EditMode
             var depart = person.Sample(400);
             Assert.That(depart.Activity, Is.EqualTo(TownActivity.Walking));
             Assert.That(depart.Facing, Is.EqualTo(TownFacing.East));
-            Assert.That(depart.Position.X, Is.EqualTo(11));
-            Assert.That(depart.Position.Y, Is.EqualTo(-9));
+            Assert.That(depart.Position.X, Is.EqualTo(11.35f));
+            Assert.That(depart.Position.Y, Is.EqualTo(-12.4f));
             var turn = person.Sample(420);
             Assert.That(turn.Facing, Is.EqualTo(TownFacing.North));
             Assert.That(turn.Position.X, Is.EqualTo(15));
-            Assert.That(turn.Position.Y, Is.GreaterThan(-9));
+            Assert.That(turn.Position.Y, Is.GreaterThan(-12.4f));
             var arrived = person.Sample(435);
             Assert.That(arrived.Activity, Is.EqualTo(TownActivity.Work));
             Assert.That(arrived.Position.Y, Is.EqualTo(6.5));

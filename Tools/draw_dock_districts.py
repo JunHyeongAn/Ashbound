@@ -4,6 +4,7 @@ from random import Random
 from math import sin, hypot
 
 from PIL import Image, ImageDraw, ImageEnhance
+from dress_blackriver import dress_world, flora
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "Assets/_Game/Resources/VillageExpansion"
@@ -38,6 +39,20 @@ for i in range(38):
 for thickness, color in [(37, "#4e4a3b"), (28, "#685642"), (15, "#71604a")]:
     for nodes in roads:
         road(nodes, thickness, color)
+# Small footpaths connect the major lanes to working doors rather than ending in bare lawn.
+doorpaths = [
+    [(-17.4,10),(-17.2,8.8),(-15.4,7.8)],
+    [(-17.5,-6.5),(-16.9,-7.4),(-15,-7.2)],
+    [(-18.3,-12.4),(-17.6,-13.0),(-16.25,-12.3),(-15,-10.4)],
+    [(-12.1,-12.3),(-12.2,-13.0),(-14,-12.2),(-15,-10.4)],
+    [(11.35,-12.4),(12.35,-13.05),(13.55,-11.8),(14.35,-8.25)],
+    [(16.5,-12.6),(16.55,-13.45),(17.55,-12.95),(17.5,-9.5),(16,-7.8)],
+    [(-6,-2.15),(-6.8,-2.15),(-7.1,-1.3),(-7.0,0.1)],
+    [(5,1.75),(4.3,1.1),(3.6,.05)],
+]
+for n in doorpaths:
+    road(n, 13, "#484537")
+    road(n, 8, "#695b49")
 for _ in range(46500):
     x,y=rng.randrange(W),rng.randrange(H)
     r,g,b,_=im.getpixel((x,y))
@@ -82,8 +97,8 @@ for y in range(12,H-12,15):
     d.polygon([(x-4,y),(x+3,y-2),(x+7,y+1),(x+6,y+5),(x-2,y+5)],
               fill=rng.choice(["#676353","#585b51","#817867"]))
     d.line((x-2,y,x+4,y-1), "#9a8970")
-# Boardwalk keeps the old F01 dock sign and next-day cargo interaction in place.
-x0,y0=point(6.8,-3.2)
+# The wooden quay starts at the waterside lane, not in the middle of the village.
+x0,y0=point(13.1,-3.2)
 x1,y1=point(20,-5.3)
 d.rectangle((x0-2,y0-2,x1+2,y1+2),fill="#343030")
 for x in range(x0,x1,6):
@@ -95,6 +110,19 @@ for y in (y0+3,y1-3):
 for x in range(x0+6, x1, 21):
     d.rectangle((x,y0-3,x+2,y0+4),fill="#594539")
     d.point((x+1,y0-3), "#af9066")
+# Water-darkened piles, a staggered landing lip, end-grain and mooring rings.
+ramp = [(x0-10, y0+6), (x0, y0+2), (x0+2, y1-3), (x0-10, y1-7)]
+d.polygon(ramp, fill="#594639", outline="#383231")
+for y in range(y0+7, y1-7, 5):
+    d.line((x0-9,y,x0-1,y), "#80614b")
+for x in range(x0+7, x1-1, 20):
+    d.rectangle((x,y1-6,x+3,y1+4),fill="#453835",outline="#362e30")
+    d.point((x+1,y1-5),"#9a7356")
+    if x>=point(17.8,0)[0]:
+        d.rectangle((x+2,y1+3,x+5,y1+6),outline="#ad9874")
+for x in range(x0+12,x1-4,11):
+    y=y0+8+(x%8)
+    d.line((x,y,x,y+5+(x%4)),"#684c40")
 # Old perimeter markers make the physical edge visible without boxing in the former town center.
 for yy in (-15, 15):
     for xx in range(-23,19):
@@ -110,7 +138,9 @@ for ox,oy in [(-12,12),(-8,12),(9,12),(-5,-10),(6,-10),(0,0)]:
     for _ in range(66):
         x=mx+rng.randint(-34,34); y=my+rng.randint(-19,19)
         d.rectangle((x,y,x+rng.randrange(1,4),y+1),fill=rng.choice(["#50544b","#777363","#8d826b","#5a5850"]))
+dress_world(im, point, roads, lambda y: point(19,0)[0]+round(sin(y/41)*9+sin(y/17)*2))
 im.save(OUT / "DistrictGround.png")
+flora().save(OUT / "GroundGrowth.png")
 
 glow=Image.new("RGBA",(48,48))
 for y in range(48):

@@ -14,6 +14,7 @@ namespace Ashbound.Unity
         private readonly AttackSwing _swing = new AttackSwing();
         private ForestTravel _travel;
         private VillageDialogue _dialogue;
+        private VillageInventory _inventory;
         private Transform _player, _target;
         private InputAction _attack;
         private Vector2 _aim = Vector2.up;
@@ -46,6 +47,7 @@ namespace Ashbound.Unity
         {
             _travel = GetComponent<ForestTravel>();
             _dialogue = GetComponent<VillageDialogue>();
+            _inventory = GetComponent<VillageInventory>();
             _host = GetComponent<SessionHost>();
             _player = GetComponentInChildren<PlayerMotor>().transform;
             _motor = _player.GetComponent<PlayerMotor>();
@@ -79,6 +81,7 @@ namespace Ashbound.Unity
 
         private void Update()
         {
+            if (_inventory && _inventory.BlocksGameplay) return;
             if (_session != _host.Session) { _session = _host.Session; _encounter.Bind(_session); ResetMove(); _swing.Cancel(); _count = 0; _duel = null; }
             if (!_travel.Outside) _duel = null;
             if (!_dialogue.Locked && _duel == null)

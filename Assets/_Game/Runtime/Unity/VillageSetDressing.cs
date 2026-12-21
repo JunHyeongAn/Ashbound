@@ -30,6 +30,7 @@ namespace Ashbound.Unity
             view._props = Resources.Load<Texture2D>("VillageExpansion/Props");
             view._lampTexture = Resources.Load<Texture2D>("VillageExpansion/LanternGlow");
             view.Build(boards);
+            view.BuildGroundGrowth();
             return view;
         }
 
@@ -98,7 +99,9 @@ namespace Ashbound.Unity
             // 서쪽: 집 사이 작은 간격과 다른 방향의 뒷길을 남긴다.
             Prop("서쪽 돌지붕 민가", 0, -17.4f, 10.9f, 1.03f, new Vector2(2.3f, 1.15f));
             Prop("재봉된 지붕 민가", 0, -12.1f, -11.5f, 1.05f, new Vector2(2.5f, 1.1f));
-            Prop("서쪽 굴뚝 작업장", 1, -18.3f, -11.6f, 1, new Vector2(2.2f, 1.2f));
+            Prop("서쪽 굴뚝 여관", 1, -18.3f, -11.6f, 1, new Vector2(2.2f, 1.2f));
+            Prop("등불지기의 집", 0, -17.5f, -5.75f, .74f, new Vector2(1.6f, .75f));
+            Prop("여관 옆 등", 3, -16.5f, -12.6f, .76f, Vector2.zero, true);
             Prop("장작 더미", 5, -11.85f, -10f, .76f, new Vector2(.8f, .55f));
             Prop("마을 끝에 세워둔 수레", 4, -18.25f, -3.4f, .92f, new Vector2(1.35f, .75f));
             Prop("서쪽 고샅 등", 3, -12.5f, .7f, .88f, Vector2.zero, true);
@@ -107,6 +110,7 @@ namespace Ashbound.Unity
             // 동쪽: 짐을 옮긴 흔적과 부서진 수레, 젖은 갈대가 부두 안팎을 이어 준다.
             Prop("그물 고치는 작업장", 1, 11.35f, -11.6f, 1.13f, new Vector2(2.2f, 1.2f));
             Prop("젖은 짐 상자", 5, 13.1f, -10.9f, .9f, new Vector2(1.05f, .65f));
+            Prop("어부의 숙소", 0, 16.5f, -11.85f, .83f, new Vector2(1.8f, .85f));
             Prop("널판 입구 등", 3, 13f, -4.2f, .82f, Vector2.zero, true);
             Prop("검은 강변 등", 3, 17.7f, 4.1f, .9f, Vector2.zero, true);
             Prop("남쪽 들길 등", 3, 2.1f, -11.4f, .9f, Vector2.zero, true);
@@ -121,6 +125,51 @@ namespace Ashbound.Unity
                 "‘마지막 배가 떠난 뒤 종이 울리면, 대답하지 말 것.’ 젖은 밧줄 아래 같은 문장이 다시 새겨져 있다.", boards);
             Plaque("town_lane", "서쪽 고샅", -12.35f, -7.8f,
                 "처마마다 남은 장작을 말린다. 맞은편 두 집은 문 하나를 벽돌로 막고, 나란히 옆문을 냈다.", boards);
+        }
+
+        private void BuildGroundGrowth()
+        {
+            var atlas = Resources.Load<Texture2D>("VillageExpansion/GroundGrowth");
+            if (!atlas || atlas.width != 192 || atlas.height != 32) return;
+            var frames = new Sprite[6];
+            for (int i = 0; i < frames.Length; i++)
+            {
+                frames[i] = Sprite.Create(atlas, new Rect(i * 32, 0, 32, 32),
+                    new Vector2(.5f, 0), 16, 0, SpriteMeshType.FullRect);
+                _sprites.Add(frames[i]);
+            }
+
+            // 고정 군락만 둔다. 바닥 소품은 이동이나 조사 판정에 참여하지 않는다.
+            (float x, float y, int tile, float scale)[] clusters =
+            {
+                (-22, -8.6f, 0, 1.18f), (-21.8f, -11.1f, 5, .73f),
+                (-21.2f, 4.8f, 0, 1.13f), (-19.6f, 6.2f, 3, .95f),
+                (-18.1f, 3.8f, 1, 1.02f), (-18.4f, -7.9f, 3, .8f),
+                (-12, 4.7f, 3, 1f), (-9.75f, 4.15f, 1, .85f),
+                (-8.2f, 11.9f, 5, .88f), (-6.4f, 12.25f, 4, .89f),
+                (-4, 5.9f, 0, .97f), (-3.15f, 5.3f, 1, .78f),
+                (5.4f, 4.8f, 3, 1.05f), (7.8f, 4.9f, 1, .88f),
+                (9.4f, 3.4f, 5, 1.03f), (11.6f, 5.9f, 3, 1.1f),
+                (10.5f, 12.5f, 4, .75f), (14.4f, 12.4f, 4, .81f),
+                (16.9f, 11.7f, 0, 1.02f), (18.15f, 9.3f, 2, .93f),
+                (17.77f, 5.5f, 2, .86f), (18.2f, .8f, 2, .92f),
+                (16.2f, -12.2f, 1, .89f), (18.05f, -8.6f, 2, .94f),
+                (15.8f, -13.1f, 3, 1.02f), (9, -12.6f, 5, 1.13f),
+                (3.7f, -12.85f, 1, .93f), (-5, -12.55f, 3, 1.21f),
+                (-8.8f, -12.9f, 5, 1.1f), (-10.2f, -6.5f, 1, .83f),
+                (-7, -6.85f, 3, .98f), (-4.5f, -5.8f, 5, .98f),
+            };
+
+            for (int i = 0; i < clusters.Length; i++)
+            {
+                var (x, y, tile, scale) = clusters[i];
+                var peg = At("돌틈 식생 " + i, x, y);
+                peg.localScale = new Vector3(scale, scale, 1);
+                var view = peg.gameObject.AddComponent<SpriteRenderer>();
+                view.sprite = frames[tile];
+                view.sortingOrder = -1;
+                view.flipX = i % 2 != 0;
+            }
         }
 
         private void LateUpdate()

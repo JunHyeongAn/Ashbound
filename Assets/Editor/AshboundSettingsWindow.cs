@@ -97,7 +97,7 @@ namespace Ashbound.Editor
                 void Field(string field, string text) =>
                     EditorGUILayout.PropertyField(data.FindProperty(field), new GUIContent(text));
                 Field("_auto", "대화 종료 시 자동 저장");
-                Field("_hud", "저장 안내와 소지품");
+                Field("_hud", "잘못된 저장 단축키 안내");
                 Field("_save", "수동 저장 F키 번호");
                 Field("_manual", "수동 불러오기 F키");
                 Field("_latest", "자동 불러오기 F키");

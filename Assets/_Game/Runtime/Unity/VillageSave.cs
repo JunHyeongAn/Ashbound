@@ -15,6 +15,7 @@ namespace Ashbound.Unity
         [SerializeField, Tooltip("단축키와 자동 저장")] private SaveSettings _saveSettings;
         private SessionHost _host;
         private VillageDialogue _dialogue;
+        private VillageInventory _inventory;
         private Rigidbody2D _body;
         private FileSaveStore _manual, _auto;
         private string _message;
@@ -30,6 +31,7 @@ namespace Ashbound.Unity
         {
             _host = GetComponent<SessionHost>();
             _dialogue = GetComponent<VillageDialogue>();
+            _inventory = GetComponent<VillageInventory>();
             var motor = GetComponentInChildren<PlayerMotor>();
             if (!_saveSettings || !motor || !_dialogue)
             {
@@ -70,7 +72,7 @@ namespace Ashbound.Unity
         private void Update()
         {
             var keyboard = Keyboard.current;
-            if (keyboard == null || _dialogue.Locked || !_saveSettings.Valid) return;
+            if (keyboard == null || _dialogue.Locked || (_inventory && _inventory.BlocksGameplay) || !_saveSettings.Valid) return;
             if (keyboard[_saveSettings.Save].wasPressedThisFrame) Store(_manual, "수동");
             else if (keyboard[_saveSettings.Manual].wasPressedThisFrame) Load(_manual, "수동");
             else if (keyboard[_saveSettings.Latest].wasPressedThisFrame) Load(_auto, "자동");
@@ -115,18 +117,16 @@ namespace Ashbound.Unity
         {
             if (Event.current.type != EventType.Repaint || !_saveSettings) return;
             bool notice = Time.unscaledTime < _until && _message != null;
-            if (!notice && !_saveSettings.Hud) return;
+            if (!notice && (_saveSettings.Valid || !_saveSettings.Hud)) return;
             if (_style == null)
             {
                 _font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR" }, 14);
                 _style = new GUIStyle(GUI.skin.box) { fontSize = 14, wordWrap = true, alignment = TextAnchor.MiddleCenter };
                 if (_font) _style.font = _font;
             }
-            var w = _host.Session.World;
-            float width = Mathf.Min(360, Screen.width - Mathf.Min(192,Screen.width*.32f) - 28);
-            string text = !_saveSettings.Valid ? "저장 설정에서 서로 다른 기능 키 3개를 선택하세요." :
-                notice ? _message : $"{w.Coins}닢 · 빵 {w.Bread}개   |   {_saveSettings.Save} 저장   {_saveSettings.Manual} 열기   {_saveSettings.Latest} 자동본";
-            GUI.Box(new Rect(Screen.width-width-12, 12,width,notice ? 52 : 28),text,_style);
+            float width = Mathf.Max(1f, Mathf.Min(360, Screen.width - 24));
+            string text = notice ? _message : "저장 설정에서 서로 다른 기능 키 3개를 선택하세요.";
+            GUI.Box(new Rect(Screen.width-width-12, 12,width,52),text,_style);
         }
 
         private void OnDestroy()

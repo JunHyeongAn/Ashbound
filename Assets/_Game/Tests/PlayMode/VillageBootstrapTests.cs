@@ -467,6 +467,34 @@ namespace Ashbound.Tests.PlayMode
             yield return null;
         }
 
+        [UnityTest, Category("AB-014")]
+        public IEnumerator EveningGuardWalksToLodgingBeforeBecomingUnavailable()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneUtility.GetBuildIndexByScenePath(Path));
+            yield return null;
+            var host = Object.FindFirstObjectByType<SessionHost>();
+            host.GetComponent<VillageSave>().enabled = false;
+            host.GetComponent<VillageDaylight>().PreviewMinute = 20 * 60;
+            var life = host.GetComponent<VillageLife>();
+            var world = host.Session.World;
+            int evening = world.Rules.HomeHour * 60;
+            world.Clock.Advance(evening - host.Session.AbsoluteMinute - 1);
+            yield return null;
+            var guard = life.Actor("npc.guard");
+            Assert.That(guard, Is.Not.Null);
+            Vector2 before = guard.localPosition;
+
+            world.Clock.Advance(1);
+            yield return new WaitForSecondsRealtime(.25f);
+            Assert.That(life.Actor("npc.guard"), Is.SameAs(guard), "귀가 중에는 아직 말을 걸 수 있다.");
+            Assert.That(Vector2.Distance(before, guard.localPosition), Is.GreaterThan(.05f));
+
+            float deadline = Time.unscaledTime + 12;
+            while (life.Actor("npc.guard") && Time.unscaledTime < deadline) yield return null;
+            Assert.That(life.Actor("npc.guard"), Is.Null, "숙소에 도착한 뒤에만 잠든다.");
+            Assert.That(Vector2.Distance(guard.localPosition, new Vector2(-12.1f, -12.3f)), Is.LessThan(.11f));
+        }
+
         /// <summary>씬 재진입과 방관 후 다음 날의 예외 일정을 실제 표지 위치와 대조한다.</summary>
         [UnityTest, Category("AB-014")]
         public IEnumerator Residents_ReturnOnceAndBakerLeavesForDock()
@@ -495,7 +523,9 @@ namespace Ashbound.Tests.PlayMode
                 yield return null;
                 yield return null;
                 Assert.AreEqual(1, CountNear(2));
-                Assert.AreEqual(2, CountNear(4));
+                Assert.That(host.GetComponent<VillageLife>().Actor("npc.guard"), Is.Null);
+                Assert.That(host.GetComponent<VillageLife>().Actor("npc.boatman"), Is.Null);
+                Assert.That(CountNear(4), Is.Zero, "각자 자기 집에서 자고 플레이어 집에는 모이지 않는다.");
                 host.Session.Clock.Advance(120);
                 yield return null;
                 yield return null;
@@ -610,6 +640,8 @@ namespace Ashbound.Tests.PlayMode
                 yield return null;
                 Assert.That(received, Is.EqualTo("market"));
                 Assert.That(count, Is.EqualTo(1));
+                Assert.That(interaction.GetComponent<VillageDialogue>().Locked, Is.False,
+                    "시장 표지는 조사만 되며 제빵사의 대화를 열지 않는다.");
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState());
                 yield return null;
             }
@@ -628,7 +660,8 @@ namespace Ashbound.Tests.PlayMode
             yield return SceneManager.LoadSceneAsync(SceneUtility.GetBuildIndexByScenePath(Path), LoadSceneMode.Single);
             yield return null;
             var dialogue = Object.FindFirstObjectByType<VillageDialogue>();
-            var sign = dialogue.GetComponent<VillageSigns>().Post(0);
+            var baker = dialogue.GetComponent<VillageLife>().Actor("npc.baker");
+            Assert.That(baker, Is.Not.Null);
             var motor = dialogue.GetComponentInChildren<PlayerMotor>();
             var body = motor.GetComponent<Rigidbody2D>();
             var clock = dialogue.GetComponent<SessionHost>().Session.Clock;
@@ -644,13 +677,15 @@ namespace Ashbound.Tests.PlayMode
             {
                 attack.Enable();
                 attack.performed += CountAttack;
-                body.position = sign.position;
+                body.position = (Vector2)baker.position + Vector2.down * .16f;
                 Physics2D.SyncTransforms();
                 yield return null;
+                Assert.That(dialogue.GetComponent<VillageInteraction>().CurrentId, Is.EqualTo("npc.baker"));
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
                 yield return new WaitForSecondsRealtime(InputSystem.settings.defaultHoldTime + .25f);
                 yield return null;
                 Assert.That(dialogue.Stage, Is.EqualTo(Domain.DialogueFlow.Stage.Questions));
+                Assert.That(dialogue.CurrentSpeaker, Is.EqualTo("npc.baker"));
                 Assert.That(player.enabled, Is.False);
                 Assert.That(motor.enabled, Is.False);
                 double time = clock.MinuteOfDay;

@@ -13,6 +13,8 @@ namespace Ashbound.Unity
         [SerializeField, Tooltip("조사 거리와 지점별 문구")] private InteractionSettings _interaction;
         private static readonly string[] Ids = { "market", "warehouse", "dock", "gate", "home", "ranger", "herbalist", "return" };
         private ForestTravel _travel;
+        private VillageLife _life;
+        private SessionHost _host;
         private Transform Post(string id)
         {
             if (id == null) return null;
@@ -20,14 +22,12 @@ namespace Ashbound.Unity
             if (i >= 0 && i < 5) return _signs.Post(i);
             if (!_travel) return null;
             if (i >= 5) return _travel.Post(i - 5);
+            if (_life && VillageLife.IsResident(id)) return _life.Actor(id);
             var link = _travel.Entrance(id);
             if (link) return link;
             var scenery = _travel.TownScenery ? _travel.TownScenery.Find(id) : null;
             if (scenery) return scenery;
-            if (_travel.Villagers)
-                foreach (var npc in _travel.Villagers.Markers)
-                    if (npc.Id == id) return npc.Transform;
-            return null;
+            return _travel.Villagers ? _travel.Villagers.FindAwake(id) : null;
         }
         private readonly InteractionFocus _focus = new InteractionFocus();
         private readonly RaycastHit2D[] _hits = new RaycastHit2D[8];
@@ -53,6 +53,8 @@ namespace Ashbound.Unity
         private void Start()
         {
             _travel = GetComponent<ForestTravel>();
+            _life = GetComponent<VillageLife>();
+            _host = GetComponent<SessionHost>();
             _signs = GetComponent<VillageSigns>();
             var motor = GetComponentInChildren<PlayerMotor>();
             if (!_interaction || !motor || !_signs.enabled)
@@ -132,7 +134,10 @@ namespace Ashbound.Unity
             int index = Array.IndexOf(Ids, id);
             var post = Post(id);
             if (!post) return;
-            _notice = index >= 0 && index < 5 ? _interaction.Note(index) : post.name;
+            if (VillageLife.IsResident(id))
+                _notice = VillageStory.ResidentOpening(_host.Session.World, id);
+            else
+                _notice = index >= 0 && index < 5 ? _interaction.Note(index) : post.name;
             _until = Time.unscaledTime + _interaction.Seconds;
             Inspected?.Invoke(id);
         }
@@ -155,6 +160,8 @@ namespace Ashbound.Unity
             for (int i = 0; i < Ids.Length; i++)
                 if (i >= 5 || !string.IsNullOrWhiteSpace(_interaction.Note(i)))
                     Consider(Ids[i], range);
+            if (_life)
+                for (int i = 0; i < 3; i++) Consider(VillageLife.ResidentId(i), range);
             if (_travel)
             {
                 foreach (string id in _travel.TravelEntrances) Consider(id, range);
@@ -200,8 +207,11 @@ namespace Ashbound.Unity
                 if (_font) _style.font = _font;
             }
             string key = _action.activeControl?.device is Gamepad ? "Y / △" : "E";
+            bool npc = _selected != null && (VillageLife.IsResident(_selected) ||
+                (_travel && _travel.Villagers && _travel.Villagers.FindAwake(_selected)));
+            string title = VillageLife.IsResident(_selected) ? VillageLife.ResidentName(_selected) : selected ? selected.name : "";
             string label = showNotice
-                ? _notice : $"[ {key} 길게 ]   {selected.name} 살펴보기";
+                ? _notice : $"[ {key} 길게 ]   {title} {(npc ? "말 걸기" : "살펴보기")}";
             float w = Mathf.Min(470, Screen.width - 16);
             GUI.Box(new Rect((Screen.width-w)/2, Screen.height-82, w, 64), label, _style);
         }

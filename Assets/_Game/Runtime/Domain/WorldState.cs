@@ -171,9 +171,12 @@ namespace Ashbound.Domain
         /// <summary>위치 조회는 절대 시간으로 계산해 수면 직후와 일반 진행 결과가 같다.</summary>
         public string Location(Resident resident)
         {
+            int minute = Clock.AbsoluteMinute % 1440;
+            int hour = minute / 60;
+            if (hour >= Rules.HomeHour || minute < Rules.Dawn % 1440) return "home";
+            // 배편을 기다리는 제빵사도 밤에는 귀가한다. 새벽에는 기존 F01 단서를 위해 부두로 간다.
             if (Applied && Route == GrainRoute.Missed && resident == Baker) return "dock";
-            int hour = Clock.AbsoluteMinute % 1440 / 60;
-            if (hour < Rules.WorkHour || hour >= Rules.HomeHour) return "home";
+            if (hour < Rules.WorkHour) return "home";
             return hour >= Rules.InnHour ? "inn" : resident.Workplace;
         }
 

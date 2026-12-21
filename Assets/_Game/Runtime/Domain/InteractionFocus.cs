@@ -7,7 +7,8 @@ namespace Ashbound.Domain
     {
         private string _pressed;
         private string _candidate;
-        private float _best;
+        private float _best, _rangeSquared;
+        private bool _heldReachable;
 
         /// <summary>최근 탐색에서 확정한 대상 ID. 유효 대상이 없으면 null이다.</summary>
         public string Current { get; private set; }
@@ -15,15 +16,18 @@ namespace Ashbound.Domain
         /// <summary>한 번의 탐색을 시작한다. 직전 누름은 최종 후보 결정까지 보존한다.</summary>
         public void BeginScan(float range)
         {
-            _best = range * range;
+            _best = _rangeSquared = range * range;
             _candidate = null;
+            _heldReachable = false;
         }
 
         /// <summary>도달 가능한 후보 중 최소 거리, 동률이면 고정 ID 오름차순으로 선택한다.</summary>
         public void Consider(string id, float squaredDistance, bool visible)
         {
-            if (!visible || string.IsNullOrEmpty(id) || !(squaredDistance >= 0 && squaredDistance <= _best))
+            if (!visible || string.IsNullOrEmpty(id) || !(squaredDistance >= 0 && squaredDistance <= _rangeSquared))
                 return;
+            if (id == _pressed) _heldReachable = true;
+            if (squaredDistance > _best) return;
             if (squaredDistance == _best && _candidate != null &&
                 string.CompareOrdinal(id, _candidate) >= 0) return;
             _candidate = id;
@@ -33,8 +37,8 @@ namespace Ashbound.Domain
         /// <summary>누르던 대상이 잠시라도 사라지면 다시 눌러야 한다.</summary>
         public void EndScan()
         {
-            Current = _candidate;
-            if (_pressed != Current) Cancel();
+            if (_heldReachable) Current = _pressed;
+            else { Current = _candidate; Cancel(); }
         }
 
         /// <summary>Hold 시작 시점의 대상을 고정한다.</summary>

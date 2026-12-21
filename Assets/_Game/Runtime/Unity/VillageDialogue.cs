@@ -27,6 +27,13 @@ namespace Ashbound.Unity
         private string _opening, _place, _result;
         private SessionHost _host;
         private VillageCommand _command;
+        private bool Speaking => VillageLife.IsResident(_place);
+        private bool CanPetition => _place == "npc.baker" && World.GateBlocked &&
+            World.Location(World.Baker) != "home";
+        internal string CurrentSpeaker => Locked && Speaking ? _place : null;
+
+        private VillageCommand ActionAt(string target) => VillageLife.IsResident(target)
+            ? VillageStory.ResidentAction(World, target) : VillageStory.ActionAt(World, target);
         private bool _confirm;
         private int _confirmIndex;
         private WorldState World => _host.Session.World;
@@ -77,7 +84,16 @@ namespace Ashbound.Unity
         // 같은 대화에서 구매·수면으로 조건이 바뀔 수 있으므로 질문을 선택할 때 평가한다.
         private void EvaluateReplies(int question)
         {
-            try { _pages = _entry.Pages(World, _place, question, _opening); }
+            try
+            {
+                if (_place == "npc.baker" && question == 0 && World.Location(World.Baker) == "market")
+                {
+                    // 기존 배급 분기 단서는 가판대가 아니라 제빵사가 직접 건네는 종이로 보여 준다.
+                    _pages = new DialogueGraph(_dialogue.Source("market")?.replies).Read(World);
+                    if (_pages.Count != 0) return;
+                }
+                _pages = _entry.Pages(World, _place, question, _opening);
+            }
             catch (System.ArgumentException error)
             {
                 Debug.LogWarning($"[AB-015] {_place} · {error.Message} 기본 답변을 사용합니다.", this);
@@ -87,9 +103,10 @@ namespace Ashbound.Unity
 
         private void Open(string id)
         {
-            if (!_dialogue || !_motor || Locked) return;
-            _entry = _dialogue.Find(id);
-            _command = VillageStory.ActionAt(World, id);
+            // 시장/부두 표지는 읽는 물건이다. 거래와 운송에 관한 대화는 실제 주민에게서만 연다.
+            if (!_dialogue || !_motor || Locked || id == "market" || id == "dock") return;
+            _entry = VillageLife.IsResident(id) ? _dialogue.FindResident(id) : _dialogue.Find(id);
+            _command = ActionAt(id);
             if (_entry == null || !_flow.Open(_command != VillageCommand.None)) return;
             _place = id;
             _result = null;
@@ -191,7 +208,8 @@ namespace Ashbound.Unity
                     else _result = "지금은 숲길을 이용할 수 없다.";
                     return;
                 }
-                _result = VillageStory.Execute(World, _place, _command);
+                _result = Speaking ? VillageStory.ExecuteResident(World, _place, _command) :
+                    VillageStory.Execute(World, _place, _command);
                 return;
             }
 
@@ -203,7 +221,7 @@ namespace Ashbound.Unity
                 if (_result != null)
                 {
                     _result = null;
-                    _command = VillageStory.ActionAt(World, _place);
+                    _command = ActionAt(_place);
                     _flow = new DialogueFlow();
                     _flow.Open(_command != VillageCommand.None);
                 }
@@ -211,8 +229,8 @@ namespace Ashbound.Unity
             }
 
             _result = null;
-            if (index == 1 && _place == "market" && World.GateBlocked)
-                _result = VillageStory.Execute(World, _place, VillageCommand.Petition);
+            if (index == 1 && CanPetition)
+                _result = VillageStory.ExecuteResident(World, _place, VillageCommand.Petition);
             if (index == 2 && _command != VillageCommand.None)
             {
                 _confirm = true;
@@ -228,9 +246,9 @@ namespace Ashbound.Unity
             if (_confirm) return index == 0 ? "실행한다" : "결정하지 않고 돌아간다";
             if (Stage == DialogueFlow.Stage.Answer) return HasNext ? "계속 읽기" : "질문으로 돌아가기";
             if (index == 0) return _entry.first;
-            if (index == 1) return _place == "market" && World.GateBlocked
+            if (index == 1) return CanPetition
                 ? _dialogue.Caption(VillageCommand.Petition) : _entry.second;
-            return index == 2 && _command != VillageCommand.None ? _dialogue.Caption(_command) : "그만 살펴본다";
+            return index == 2 && _command != VillageCommand.None ? _dialogue.Caption(_command) : Speaking ? "대화를 끝낸다" : "그만 살펴본다";
         }
 
         private string Body()
@@ -251,7 +269,8 @@ namespace Ashbound.Unity
                 if(spared+killed>0) return $"숲길 보고 · 풀어 준 사람 {spared}명, 사망 {killed}명.";
             }
             if (Stage != DialogueFlow.Stage.Answer)
-                return !string.IsNullOrWhiteSpace(_entry.opening) ? _entry.opening :
+                return Speaking ? VillageStory.ResidentOpening(World, _place) :
+                    !string.IsNullOrWhiteSpace(_entry.opening) ? _entry.opening :
                     VillageStory.Describe(World, _place, _opening);
             if (_result != null) return _result;
             if (HasPage) return _pages[_page];
