@@ -15,6 +15,9 @@ namespace Ashbound.Tests.PlayMode
     {
         private const string Path = "Assets/_Game/Scenes/Village.unity";
 
+        [SetUp]
+        public void BypassOpeningForExistingRegression() => VillageOpening.SuppressForTests = true;
+
         [UnityTest, Category("AB-031")]
         public IEnumerator ForestPractice_HeldButtonHitsOnce()
         {
@@ -729,10 +732,75 @@ namespace Ashbound.Tests.PlayMode
             }
         }
 
+        [UnityTest, Category("AB-064")]
+        public IEnumerator Opening_SkipReleasesInputWithoutAcceptingQuest()
+        {
+            VillageOpening.SuppressForTests = false;
+            yield return SceneManager.LoadSceneAsync(SceneUtility.GetBuildIndexByScenePath(Path));
+            yield return null;
+            var host = Object.FindFirstObjectByType<SessionHost>();
+            var opening = host.GetComponent<VillageOpening>();
+            var dialogue = host.GetComponent<VillageDialogue>();
+            var motor = host.GetComponentInChildren<PlayerMotor>();
+            Assert.That(opening, Is.Not.Null);
+            Assert.That(opening.Active && dialogue.OpeningActive, Is.True);
+            Assert.That(motor.enabled, Is.False);
+            Assert.That(host.Session.AbsoluteMinute, Is.EqualTo(Domain.WorldTime.StartMinute));
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.Escape));
+                yield return null;
+                yield return null;
+                Assert.That(dialogue.Locked, Is.True);
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                yield return null;
+                yield return null;
+                yield return null;
+                Assert.That(opening.Active || dialogue.Locked, Is.False);
+                Assert.That(motor.enabled, Is.True);
+                Assert.That(host.Session.World.GrainQuest, Is.EqualTo(Domain.GrainQuestIntent.Unknown));
+                Assert.That(host.Session.World.Route, Is.EqualTo(Domain.GrainRoute.Open));
+            }
+            finally { InputSystem.RemoveDevice(keyboard); }
+        }
+
+        [UnityTest, Category("AB-064")]
+        public IEnumerator Opening_ApproachesRealBakerBeforeQuestOffer()
+        {
+            VillageOpening.SuppressForTests = false;
+            yield return SceneManager.LoadSceneAsync(SceneUtility.GetBuildIndexByScenePath(Path));
+            yield return null;
+            var host = Object.FindFirstObjectByType<SessionHost>();
+            var opening = host.GetComponent<VillageOpening>();
+            var dialogue = host.GetComponent<VillageDialogue>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                for (int i=0; i<5; i++)
+                {
+                    InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.Enter));
+                    yield return null;
+                    InputSystem.QueueStateEvent(keyboard,new KeyboardState());
+                    yield return null;
+                }
+                float deadline = Time.realtimeSinceStartup + 14f;
+                while(opening.Active && Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.That(opening.Active, Is.False);
+                Assert.That(dialogue.Stage, Is.EqualTo(Domain.DialogueFlow.Stage.Questions));
+                Assert.That(host.GetComponent<VillageInteraction>().CanSpeakTo("npc.baker"), Is.True);
+                Assert.That(host.Session.World.GrainQuest, Is.EqualTo(Domain.GrainQuestIntent.Offered));
+                Assert.That(host.Session.World.Route, Is.EqualTo(Domain.GrainRoute.Open));
+                Assert.That(host.Session.AbsoluteMinute, Is.EqualTo(Domain.WorldTime.StartMinute));
+            }
+            finally { InputSystem.RemoveDevice(keyboard); }
+        }
+
         /// <summary>다음 테스트가 마을 오브젝트를 발견하지 않도록 임시 빈 씬으로 교체한다.</summary>
         [UnityTearDown]
         public IEnumerator UnloadVillage()
         {
+            VillageOpening.SuppressForTests = false;
             var village = SceneManager.GetSceneByPath(Path);
             if (village.isLoaded)
             {
