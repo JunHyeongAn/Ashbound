@@ -210,6 +210,15 @@ namespace Ashbound.Unity
                 _focus.Consider(id, delta.sqrMagnitude, ClearPath(target));
         }
 
+        /// <summary>연출에서도 일반 대화 거리와 벽 검사 규칙을 그대로 적용한다.</summary>
+        internal bool CanSpeakTo(string id)
+        {
+            var post = Post(id);
+            if (!post || !_player || !post.gameObject.activeInHierarchy) return false;
+            float range = _interaction.Range * transform.lossyScale.x;
+            return ((Vector2)post.position - _player.position).sqrMagnitude <= range * range && ClearPath(post.position);
+        }
+
         private bool ClearPath(Vector2 target)
         {
             // 선분 시작점에 있는 자기 발과 접근용 트리거만 무시한다.
@@ -358,7 +367,7 @@ namespace Ashbound.Unity
                         return "[제안] 마지막 곡물\n제빵사는 곡물이 모자라 도움을 구하고 있다. 대화에서 도울지 결정하자. 빵을 살 필요는 없다.";
                     default:
                         target = Post("npc.baker") ? "npc.baker" : "market";
-                        return "십이 년 전 대화재 이후, 기근과 닫힌 길이 사람들의 삶을 바꾸었다. 검은 강 나루에 도착한 당신은 여행자다. 시장의 제빵사가 도움을 구하고 있다. 먼저 사정을 들어 보자.";
+                        return "시장의 제빵사에게 말을 걸어 보자. 도움을 구하고 있는 듯하다."
                 }
             }
             target = ForestTravel.ToCrossroads;
@@ -414,7 +423,7 @@ namespace Ashbound.Unity
             bool letterKnown = salt != null && salt.FirstSource == WorldEventLedger.Letter;
             bool introduction = w.Route == GrainRoute.Open && w.GrainQuest == GrainQuestIntent.Unknown;
             string clue = introduction
-                ? "올봄, 밀물보다 먼저 종이 울리고 죽은 자의 옛길에 이상한 일이 벌어지기 시작했다.\nWASD 이동 · E 길게 대화"
+                ? "WASD 이동 · E 길게 대화"
                 : letterKnown
                     ? "발견한 단서: 그을린 편지 · 윤슬 / 말린 배꽃."
                     : w.Route != GrainRoute.Open
@@ -452,6 +461,7 @@ namespace Ashbound.Unity
 
         private void OnGUI()
         {
+            if (_dialogueView && _dialogueView.OpeningActive) return;
             if (_font == null)
                 _font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR" }, 16);
             DrawVillageGuide();
