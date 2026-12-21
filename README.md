@@ -11,7 +11,7 @@
 | 저장소 | [JunHyeongAn/Ashbound](https://github.com/JunHyeongAn/Ashbound) · 기본 브랜치 `master` |
 | 확인 기준 | 기획 재검토 시점의 구현 기준은 `ed3c734`. §2는 기능별 사용법, §3은 첫 시연 설계다. |
 | 현재 구현 | 마을 사건·거래·일정, 숲 왕복, 전투·장비·스킬, 적 처분과 저장. Unity 통합 검증은 §6 참고 |
-| 다음 | AB-043·045 완료, AB-044 Unity 미확보로 차단. AB-046 자동 검사 통과(Unity E 대기), AB-047 세션·v5 저장 이관 구현 및 자동 검사 대기. CH01 2/50 완료. |
+| 다음 | AB-043·045 완료, AB-044 Unity 미확보로 차단. AB-046·047 자동 검사 통과(Unity E 대기). 다음 AB-048 지역 전환 및 출입구 배치. CH01 2/50 완료, 2개 검토. |
 | 검증 대기 | 초기 Windows Play와 AB-003 초기화 로그 확인. 이후 Unity Test Runner 전체 결과 및 편집기 수동 확인 필요 |
 | 첫 시연 목표 | 같은 아침 저장에서 세 경로를 플레이하고 다음 날 시장, 경비, 주민의 차이를 확인한 뒤 재접속해도 유지 |
 | 문서 읽는 순서 | §1.5~1.6 CH01 기획·명세 → §5.1 실행 WBS → §2 실행 → §3 기존 시연 → §4 구조 → §5 기존 작업 → §6 테스트 → §7 커밋과 인계 |
@@ -890,7 +890,7 @@ E 입력 → InteractionPresenter → ChooseOutcome(eventId, optionId)
 
 ### 4.3 회차 지역 상태 및 저장 v5 · AB-047
 
-GameSession.CurrentRegionId, LastEntranceId를 실제 회차 상태로 사용한다. Regions.CreateCh01 정의에 대한 Travel(entranceId, access)는 조건과 출입구 참조를 먼저 검사하고 성공 시 WorldClock에 연결 분을 한 번 부과한 뒤 도착 지역·입구를 기록한다. 기존 Travel(bool, minutes)는 마을/숲만 허용하고 ForestSettings의 이동 분을 유지한다. InForest는 읽기 호환 속성이다. 실제 F01 성문 금지는 호출자가 전달한 조건보다 우선하며 숲에서 돌아오는 길은 유지한다.
+GameSession.CurrentRegionId, LastEntranceId를 실제 회차 상태로 사용한다. RegionGraph.CreateCh01 정의에 대한 Travel(entranceId, access)는 조건과 출입구 참조를 먼저 검사하고 성공 시 WorldClock에 연결 분을 한 번 부과한 뒤 도착 지역·입구를 기록한다. 기존 Travel(bool, minutes)는 마을/숲만 허용하고 ForestSettings의 이동 분을 유지한다. InForest는 읽기 호환 속성이다. 실제 F01 성문 금지는 호출자가 전달한 조건보다 우선하며 숲에서 돌아오는 길은 유지한다.
 
 SaveData.CurrentVersion=5, endMarker=ashbound-v5. 기존 필드에 regionId, entranceId를 추가하고 area는 기존 village/forest 호환 값(신규 지역은 지역 ID)을 유지한다. v1은 마을, v2~4의 village는 dock_village, forest는 forest로 변환한다. 이전 저장에 없는 출입구는 null로 유지하고 신규 지역에는 정확한 입구를 요구한다. v1~2 장비, v1~3 적 처분은 이전 계약에 따라 기본값을 부여한다. 위치는 기존 마을/숲 경계를 유지하며 신규 지역은 수치 유효성 검사만 먼저 하고 실제 맵 경계·충돌 검사는 AB-048에 남긴다. 새 세션 복원 중 시간·입구 비용을 재부과하지 않는다.
 
@@ -1180,7 +1180,7 @@ flowchart TD
 | 첫 시연에 전체 경제/직업/날씨를 포함 | 일정 및 완성도 악화 | 필수 범위 고정, 후보 기능은 후속 백로그로, 추가 시 비용/게이트 재산정 |
 | 초행 검수 부족 | 재미 검증 불가 | 개발자 자체 테스트와 초행 관찰 구분; 기록 없으면 G5 미통과 |
 
-**다음 작업:** AB-047 자동 검사 결과 확인 후 AB-048 지역 전환 및 출입구 배치. Unity 실기 검증이 차단된 동안 순수 코드만 잠정 진행하며 AB-044 및 G0/G1은 미통과 상태로 유지한다. WBS는 구현 우선순위의 기준이며 상세 수치·콘텐츠는 §1.6, 기존 사용법은 §2를 따른다.
+**다음 작업:** AB-048 지역 전환 및 출입구 배치. AB-046·047은 외부 자동 검사 통과 후 Unity EditMode 검토 상태다. Unity 실기 검증이 차단된 동안 검증 가능한 코드와 안전한 연결만 잠정 진행하며 AB-044 및 G0/G1은 미통과 상태로 유지한다. WBS는 구현 우선순위의 기준이며 상세 수치·콘텐츠는 §1.6, 기존 사용법은 §2를 따른다.
 
 ## 6. 테스트 작성과 검증 기록
 
@@ -1255,6 +1255,8 @@ done
 
 | AB-046 | 2026-12-21 · `017609c` · GitHub Actions | 설정 6/6, Python 24/24, .NET 71/71(지역 그래프 7건 추가), 실패·건너뜀 0(.NET), [실행 50724830565](https://github.com/JunHyeongAn/Ashbound/actions/runs/50724830565) | Unity EditMode 미실행으로 검토 유지 |
 
+| AB-047 | 2026-12-21 · `1b5f20b` · GitHub Actions Ubuntu · .NET 8.0.428/Python 3.12.16 | 설정 6/6, Python 24/24, .NET 81/81(지역·저장 회귀 10건 추가), 실패·건너뜀 0(.NET), [실행 50725264277](https://github.com/JunHyeongAn/Ashbound/actions/runs/50725264277) | Unity 컴파일/E/P 및 실제 v5 파일 불러오기 미실행, 검토 유지 |
+
 새 행에는 작업 ID, 날짜, 검증한 코드 리비전, OS·Unity 버전, E/P별 실행·실패·건너뜀 수, 수동 결과, 증거 위치, 미실행 사유를 적는다.
 
 ## 7. 코드·커밋·인계 규칙
@@ -1326,8 +1328,8 @@ ChoiceResult ChooseOutcome(string optionId);
 
 | AB-045 · ChatGPT · 1e24b78 기준 | 공통 ID·시간·입력·구버전 이관 규칙 확정 초안; 기존 숲 호환 지역 유지 | README §4.1, Tools/ch01_contract.json, Tools/test_ch01_contract.py · CI 대기 | 검사 통과 후 AB-046, G0 미통과 |
 
-| AB-046 · ChatGPT · 32b5087 기준 | 순수 C# 지역 정의·출입구 그래프와 조건 판정, 시계/세션과 분리 | RegionGraph.cs, RegionGraphTests.cs, Python 계약 일치 검사 · CI 대기 | AB-047에서 세션/저장 이관, Unity E 미실행 |
+| AB-046 · ChatGPT · 32b5087 기준 | 순수 C# 지역 정의·출입구 그래프와 조건 판정, 시계/세션과 분리 | RegionGraph.cs, RegionGraphTests.cs, Python 계약 일치 검사 · .NET 71/71, Python 24/24, 설정 6/6 통과 | AB-047에서 세션/저장 이관, Unity E 미실행 |
 
-| AB-047 · ChatGPT · 017609c 기준 | 세션 지역 ID/입구 및 v1~4 호환 v5 저장, 기존 화면의 미지원 지역 복원 방지 | GameSession, SaveData, RegionGraph, VillageSave, RegionSaveTests · CI 대기 | AB-048 실제 전환·출입구 연결, Unity E/P 미실행 |
+| AB-047 · ChatGPT · 017609c 기준 | 세션 지역 ID/입구 및 v1~4 호환 v5 저장, 기존 화면의 미지원 지역 복원 방지 | GameSession, SaveData, RegionGraph, VillageSave, RegionSaveTests · .NET 81/81, Python 24/24, 설정 6/6 통과 | AB-048 실제 전환·출입구 연결, Unity E/P 미실행 |
 
 새 기록에는 담당, 작업 ID, 기준 커밋, 결정과 근거, 변경 경로, 마지막 성공 단계, 실패 재현법, 다음에 열 파일을 포함한다. 설계가 바뀌면 해당 본문도 갱신해 현재 규칙을 한 곳에서 찾을 수 있게 한다.
