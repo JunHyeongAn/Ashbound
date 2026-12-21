@@ -51,7 +51,10 @@ namespace Ashbound.Unity
         private Font _font;
 
         /// <summary>대화 종료 후 키를 놓기 전까지도 게임 진행을 정지한다.</summary>
-        public bool Locked => _flow.Locked;
+        public bool Locked => _flow.Locked || OpeningActive;
+
+        /// <summary>첫 도착 연출의 입력 잠금. 기존 대화 잠금과 동일하게 세계 시계를 멈춘다.</summary>
+        internal bool OpeningActive { get; private set; }
 
         /// <summary>표시 중인 단계를 확인한다. 저장 파일에는 기록하지 않는다.</summary>
         public DialogueFlow.Stage Stage => _flow.State;
@@ -116,6 +119,28 @@ namespace Ashbound.Unity
             }
         }
 
+        internal bool BeginOpening()
+        {
+            if (Locked || !_motor || _player == null || _ui == null) return false;
+            OpeningActive = true;
+            Capture(_player, _playerBefore);
+            Capture(_ui, _uiBefore);
+            _motorWasEnabled = _motor.enabled;
+            _motor.enabled = false;
+            _player.Disable();
+            _ui.Enable();
+            return true;
+        }
+
+        /// <summary>연출 중 저장/수락은 하지 않는다. 가까이 도착한 제빵사에게만 기존 대화 흐름을 넘긴다.</summary>
+        internal void EndOpening(bool speak)
+        {
+            if (!OpeningActive) return;
+            OpeningActive = false;
+            Restore();
+            if (speak) Open("npc.baker");
+        }
+
         private void Open(string id)
         {
             // 시장/부두 표지는 읽는 물건이다. 거래와 운송에 관한 대화는 실제 주민에게서만 연다.
@@ -161,13 +186,14 @@ namespace Ashbound.Unity
         {
             if (_interaction) _interaction.Inspected -= Open;
             if (!Locked) return;
+            OpeningActive = false;
             _flow = new DialogueFlow();
             Restore();
         }
 
         private void Update()
         {
-            if (!Locked || Time.frameCount == _openedFrame) return;
+            if (!_flow.Locked || Time.frameCount == _openedFrame) return;
             if (Stage == DialogueFlow.Stage.Releasing)
             {
                 bool held = Held(_inspect) || Held(_attack) || Held(_submit) || Held(_cancel) || Held(_click);
