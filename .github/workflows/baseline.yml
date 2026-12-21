@@ -1,0 +1,51 @@
+# AB-043: Unity 없이 기준 소스와 설정을 검증한다.
+name: Ashbound baseline checks
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'Assets/**'
+      - 'Packages/**'
+      - 'ProjectSettings/**'
+      - 'Tools/**'
+      - '.github/workflows/baseline.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Install art test dependency
+        run: python -m pip install Pillow
+      - name: Record environment and revision
+        run: |
+          git rev-parse HEAD
+          python --version
+          dotnet --version
+      - name: Unity settings check (no editor)
+        run: python Tools/check_project.py
+      - name: Python regression tests
+        if: success() || failure()
+        run: python -B -m unittest discover -s Tools -v
+      - name: Domain and application tests
+        if: success() || failure()
+        run: dotnet test Tools/DomainTests --logger "trx;LogFileName=domain.trx" --results-directory TestResults
+      - name: Publish test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ashbound-domain-test-results
+          path: TestResults/*.trx
+          if-no-files-found: warn
