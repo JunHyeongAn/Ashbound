@@ -533,6 +533,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: afb0a5e5ff74491abdf53abf3745cfdd, type: 3}
   m_Name:
   m_EditorClassIdentifier:
+  _gear: {fileID: 11400000, guid: c38bc97575024bffa17c74f00344661f, type: 2}
   _attackSheet: {fileID: 2800000, guid: b6c5ee8cee2c4cd5815433536781c633, type: 3}
   _settings: {fileID: 11400000, guid: f5ece8dd164749c09191df70722f07d6, type: 2}
 --- !u!4 &719394802

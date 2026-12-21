@@ -8,8 +8,10 @@ namespace Ashbound.Application
     [Serializable]
     public sealed class SaveData
     {
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 3;
         public int version;
+        public int equipped;
+        public int[] condition;
         /// <summary>v1은 마을 고정, v2는 village 또는 forest다.</summary>
         public string area;
         public string eventId;
@@ -34,7 +36,7 @@ namespace Ashbound.Application
                 route = (int)w.Route, decision = w.DecisionMinute,
                 boughtBefore = w.BoughtBeforeDawn, boughtAfter = w.Bread - w.BoughtBeforeDawn,
                 coins = w.Coins, stock = w.Stock, tileX = x, tileY = y, area = session.InForest ? "forest" : "village",
-                endMarker = "ashbound-v2"
+                equipped = session.Equipment.Slot, condition = session.Equipment.Snapshot(), endMarker = "ashbound-v3"
             };
         }
 
@@ -49,7 +51,7 @@ namespace Ashbound.Application
             if (version > CurrentVersion) throw new NotSupportedException("더 새 버전의 저장 파일입니다.");
             Require(eventId == "event.grain");
             if (version == 1) Require(endMarker == "ashbound-v1" && string.IsNullOrEmpty(area));
-            else Require(version == 2 && endMarker == "ashbound-v2" && (area == "forest" || area == "village"));
+            else Require(((version == 2 && endMarker == "ashbound-v2") || (version == 3 && endMarker == "ashbound-v3")) && (area == "forest" || area == "village"));
             Require(rules != null && rules.Length == 13 && minute >= WorldTime.StartMinute &&
                 minute < int.MaxValue - 2880 && fraction >= 0 && fraction < 1);
             Require(Math.Abs(tileX) <= 8 && Math.Abs(tileY) <= 4.25f);
@@ -73,6 +75,7 @@ namespace Ashbound.Application
             Require(w.Applied || boughtAfter == 0);
             for (int i=0; i<boughtAfter; i++) Require(w.BuyBread());
             Require(coins == w.Coins && stock == w.Stock);
+            if (version == 3) Require(candidate.Equipment.Restore(equipped,condition));
             candidate.RestoreArea(area == "forest");
             return candidate;
         }

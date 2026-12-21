@@ -25,6 +25,7 @@ namespace Ashbound.Editor
             DrawWorld();
             DrawForest();
             DrawAttack();
+            DrawEquipment();
             DrawResidents();
             DrawInteraction();
             DrawDialogue();
@@ -173,6 +174,20 @@ namespace Ashbound.Editor
         private int _routePreview;
 
         private bool _attackOpen;
+        private bool _equipmentOpen;
+        private void DrawEquipment()
+        {
+            _equipmentOpen = EditorGUILayout.Foldout(_equipmentOpen,"아이템 · 무기 효과",true);
+            if (!_equipmentOpen) return;
+            var asset = AssetDatabase.LoadAssetAtPath<EquipmentSettings>(Folder+"EquipmentSettings.asset");
+            if (!asset) return;
+            using var data = new SerializedObject(asset);
+            foreach (string key in new[] { "blade","spear","hammer" })
+                EditorGUILayout.PropertyField(data.FindProperty(key),true);
+            data.ApplyModifiedProperties();
+            if (GUILayout.Button("아이템 설정 저장")) AssetDatabase.SaveAssetIfDirty(asset);
+        }
+
         private void DrawAttack()
         {
             _attackOpen = EditorGUILayout.Foldout(_attackOpen, "숲 전투 · 기본 공격", true);
@@ -443,6 +458,7 @@ namespace Ashbound.Editor
                 void Field(string key, string title) =>
                     EditorGUILayout.PropertyField(data.FindProperty(key), new GUIContent(title));
                 Field("_rate", "게임 분 / 실제 초");
+                Field("_dialWidth", "반원 시계 너비");
                 Field("_sunrise", "일출 (시)");
                 Field("_sunset", "일몰 (시)");
                 Field("_day", "한낮");

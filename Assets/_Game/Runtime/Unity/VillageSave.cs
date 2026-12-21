@@ -133,10 +133,10 @@ namespace Ashbound.Unity
                 if (_font) _style.font = _font;
             }
             var w = _host.Session.World;
-            float width = Mathf.Min(360, Screen.width - 24);
+            float width = Mathf.Min(360, Screen.width - Mathf.Min(192,Screen.width*.32f) - 28);
             string text = !_saveSettings.Valid ? "저장 설정에서 서로 다른 기능 키 3개를 선택하세요." :
                 notice ? _message : $"{w.Coins}닢 · 빵 {w.Bread}개   |   {_saveSettings.Save} 저장   {_saveSettings.Manual} 열기   {_saveSettings.Latest} 자동본";
-            GUI.Box(new Rect(Screen.width-width-12, Screen.width < 550 ? 44 : 12,width,notice ? 52 : 28),text,_style);
+            GUI.Box(new Rect(Screen.width-width-12, 12,width,notice ? 52 : 28),text,_style);
         }
 
         private void OnDestroy()

@@ -19,6 +19,8 @@ namespace Ashbound.Unity
         /// <summary>일시정지 포함 실제 1초당 게임 분이다.</summary>
         public float Rate => Mathf.Clamp(_rate, 0, 60);
         /// <summary>게임 하루의 일출 시각이다.</summary>
+        [SerializeField, Range(96,192)] private int _dialWidth = 128;
+        public int DialWidth => Mathf.Clamp(_dialWidth,96,192);
         public int Sunrise => Mathf.Clamp(_sunrise, 3, 10);
         /// <summary>게임 하루의 일몰 시각이다.</summary>
         public int Sunset => Mathf.Clamp(_sunset, 14, 21);

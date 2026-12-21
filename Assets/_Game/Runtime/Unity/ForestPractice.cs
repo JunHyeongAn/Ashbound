@@ -26,6 +26,8 @@ namespace Ashbound.Unity
             _motor.DodgeDirection = Vector2.zero;
         }
         private PracticeDuel _duel;
+        [SerializeField] private EquipmentSettings _gear;
+        private int _weaponAtStart;
         private int _damage;
         private int _count;
         internal int Hits => _count;
@@ -108,6 +110,14 @@ namespace Ashbound.Unity
             _dodgeLeft -= safe;
             _duel?.Step(Time.deltaTime-safe,guarding && !_swing.Busy,
                 Vector2.Distance(_target.localPosition,_player.localPosition) <= _settings.counterRange,!sprint);
+            if (!_swing.Busy && !evading && keyboard != null)
+            {
+                var equipment = _session.Equipment;
+                if (keyboard.digit0Key.wasPressedThisFrame) equipment.Equip(0);
+                if (keyboard.digit1Key.wasPressedThisFrame) equipment.Equip(1);
+                if (keyboard.digit2Key.wasPressedThisFrame) equipment.Equip(2);
+                if (keyboard.digit3Key.wasPressedThisFrame) equipment.Equip(3);
+            }
             if (!_swing.Busy && !evading)
             {
                 Vector2 stick = Gamepad.current?.rightStick.ReadValue() ?? Vector2.zero;
@@ -121,13 +131,15 @@ namespace Ashbound.Unity
                 var job = _settings.playerClass;
                 bool special = keyboard?.qKey.wasPressedThisFrame == true || pad?.rightShoulder.wasPressedThisFrame == true;
                 var skill = special && job ? job.skill : null;
+                var weapon = _gear.At(_session.Equipment.Slot);
                 float speed = skill ? skill.timeMultiplier : 1;
-                if ((skill || _attack.WasPressedThisFrame()) && (_duel == null || _duel.Attack(skill ? skill.costMultiplier : 1))
+                if ((skill || _attack.WasPressedThisFrame()) && (_duel == null || _duel.Attack((skill ? skill.costMultiplier : 1) * (weapon?.cost ?? 1)))
                     && _swing.Begin(_settings.windup*speed,_settings.active*speed,_settings.recovery*speed))
                 {
                     _locked = _aim;
-                    _damage = skill ? skill.damage : 1;
-                    _reach = _settings.reach * (skill ? skill.reachMultiplier : 1);
+                    _weaponAtStart = _session.Equipment.Slot;
+                    _damage = (skill ? skill.damage : 1) + (weapon?.bonus ?? 0);
+                    _reach = _settings.reach * (skill ? skill.reachMultiplier : 1) * (weapon?.reach ?? 1);
                     _minDot = Mathf.Cos(_settings.angle * .5f * Mathf.Deg2Rad);
                 }
             }
@@ -138,6 +150,7 @@ namespace Ashbound.Unity
             if (_swing.Hit(_target.GetInstanceID(),offset.magnitude,offset == Vector2.zero ? 1 : Vector2.Dot(_locked,offset.normalized),_reach,_minDot))
             {
                 _count++;
+                _session.Equipment.Wear(_weaponAtStart);
                 _duel?.Strike(_damage);
             }
         }
@@ -146,12 +159,17 @@ namespace Ashbound.Unity
         {
             if (!_travel || !_travel.Outside || _dialogue.Locked || !_camera) return;
             Vector2 dir = _swing.Busy ? _locked : _aim;
-            Vector3 tip = _camera.WorldToScreenPoint(_player.position + (Vector3)dir * transform.lossyScale.x * (_swing.Busy ? _reach : _settings.reach));
+            Vector3 tip = _camera.WorldToScreenPoint(_player.position + (Vector3)dir * transform.lossyScale.x * (_swing.Busy ? _reach : _settings.reach * (_gear.At(_host.Session.Equipment.Slot)?.reach ?? 1)));
             GUI.Label(new Rect(tip.x-5,Screen.height-tip.y-10,24,24), _swing.Winding ? "!" : "+");
             string status = _duel == null ? $"HITS {_count}    T / START : DUEL" :
                 $"HP {_duel.Health}    STA {(int)_duel.Energy}    TARGET {_duel.Target}    " +
                 (_duel.Playing && _duel.Countdown <= .55f ? "COUNTER!" : _duel.Notice);
-            GUI.Box(new Rect(12,54,Mathf.Min(410,Screen.width-24),26),status);
+            int slot = _host.Session.Equipment.Slot;
+            var item = _gear.At(slot);
+            string gear = item == null ? "UNARMED" : $"{item.label}  {_host.Session.Equipment.Condition(slot)}/100  DMG +{item.bonus}   RNG ×{item.reach:0.##}   STA ×{item.cost:0.##}";
+            float width = Mathf.Min(410,Screen.width-24);
+            GUI.Box(new Rect(12,136,width,24),status);
+            GUI.Box(new Rect(12,161,width,24),"0–3    " + gear);
         }
 
         private void OnDestroy() { if (_sprite) Destroy(_sprite); if (_texture) Destroy(_texture); }

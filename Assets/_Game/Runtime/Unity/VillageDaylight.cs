@@ -80,14 +80,23 @@ namespace Ashbound.Unity
             _label = $"{day}    {(int)minute / 60:00}:{(int)minute % 60:00}";
         }
 
+        private SkyDialView _dial;
         private void OnGUI()
         {
             if (_daylight && _daylight.ShowClock && _label != null)
-                GUI.Box(new Rect(12, 12, 152, 28), _label);
+            {
+                if (Event.current.type != EventType.Repaint) return;
+                _dial ??= new SkyDialView();
+                float width = Mathf.Min(_daylight.DialWidth,Screen.width*.32f);
+                _dial.Draw(new Rect(8,4,width,width*51/97), (int)(_preview >= 0 ? _preview : _clock.MinuteOfDay),
+                    _daylight.Sunrise, _daylight.Sunset);
+                GUI.Box(new Rect(8,4+width*51/97,width,21),_label);
+            }
         }
 
         private void OnDestroy()
         {
+            _dial?.Release();
             foreach (var shadow in _shadows) shadow.Release();
             if (_material) Destroy(_material);
         }

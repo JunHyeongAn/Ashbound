@@ -21,3 +21,4 @@ MonoBehaviour:
   _opacity: 0.46
   _length: 1
   _showClock: 1
+  _dialWidth: 128
