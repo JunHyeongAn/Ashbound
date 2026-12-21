@@ -21,7 +21,16 @@ namespace Ashbound.Unity
         private Vector2 _dodgeDirection;
         private int _closedFrame = -1;
         private Font _font;
-        private Texture2D _coin, _loaf;
+        private Texture2D _icons;
+        private int _tab, _item, _node, _option;
+        private float _volume, _scale;
+        internal static bool ClockVisible { get; private set; } = true;
+        private static readonly string[] Tabs = { "소지품", "스킬 트리", "설정" };
+        private static readonly string[] Nodes = { "호흡 조절", "집중 타격", "간격 읽기" };
+        private static readonly string[] Effects = { "공격 시 스태미나 소모 10% 감소", "적중 시 피해 +1", "기본 공격 사거리 +0.35칸" };
+        private static readonly Color32 Slate = new Color32(32,40,41,255);
+        private static readonly Color32 Active = new Color32(55,78,71,255);
+        private static readonly Color32 Edge = new Color32(103,91,70,255);
         private GUIStyle _title, _label, _muted, _amount;
 
         public bool IsOpen { get; private set; }
@@ -30,6 +39,11 @@ namespace Ashbound.Unity
 
         private void Start()
         {
+            _icons = Resources.Load<Texture2D>("TravelMenu/Icons");
+            _volume = PlayerPrefs.GetFloat("Ashbound.Volume",1);
+            _scale = PlayerPrefs.GetFloat("Ashbound.MenuScale",1);
+            ClockVisible = PlayerPrefs.GetInt("Ashbound.Clock",1)!=0;
+            AudioListener.volume = _volume;
             _host = GetComponent<SessionHost>();
             _dialogue = GetComponent<VillageDialogue>();
             _motor = GetComponentInChildren<PlayerMotor>();
@@ -43,7 +57,10 @@ namespace Ashbound.Unity
             bool toggle = keyboard?.iKey.wasPressedThisFrame == true || pad?.selectButton.wasPressedThisFrame == true;
             if (!IsOpen)
             {
-                if (toggle && !_dialogue.Locked && _motor) Open();
+                bool skills = keyboard?.kKey.wasPressedThisFrame == true;
+                bool settings = keyboard?.escapeKey.wasPressedThisFrame == true;
+                if ((toggle || skills || settings) && !_dialogue.Locked && _motor)
+                { _tab = skills ? 1 : settings ? 2 : 0; Open(); }
                 return;
             }
 
@@ -53,8 +70,24 @@ namespace Ashbound.Unity
                 return; // 닫는 입력을 다음 프레임의 공격/구르기와 분리한다.
             }
             if (_closing && !Held("Interact") && !Held("Attack") &&
-                keyboard?.spaceKey.isPressed != true && pad?.buttonEast.isPressed != true)
+                keyboard?.spaceKey.isPressed != true && pad?.buttonEast.isPressed != true &&
+                pad?.buttonSouth.isPressed != true && Mouse.current?.leftButton.isPressed != true)
                 Close();
+            if (_closing || !IsOpen) return;
+            int tabStep = (keyboard?.tabKey.wasPressedThisFrame==true || pad?.rightShoulder.wasPressedThisFrame==true) ? 1 :
+                pad?.leftShoulder.wasPressedThisFrame==true ? -1 : 0;
+            _tab = (_tab+tabStep+3)%3;
+            int step = (keyboard?.downArrowKey.wasPressedThisFrame==true || pad?.dpad.down.wasPressedThisFrame==true) ? 1 :
+                (keyboard?.upArrowKey.wasPressedThisFrame==true || pad?.dpad.up.wasPressedThisFrame==true) ? -1 : 0;
+            if (_tab==0) _item=(_item+step+4)%4;
+            if (_tab==1) _node=(_node+step+3)%3;
+            if (_tab==2) _option=(_option+step+3)%3;
+            if (keyboard?.enterKey.wasPressedThisFrame==true || pad?.buttonSouth.wasPressedThisFrame==true) Activate();
+            if (_tab==2)
+            {
+                if (keyboard?.leftArrowKey.wasPressedThisFrame==true || pad?.dpad.left.wasPressedThisFrame==true) Change(-1);
+                if (keyboard?.rightArrowKey.wasPressedThisFrame==true || pad?.dpad.right.wasPressedThisFrame==true) Change(1);
+            }
         }
 
         private bool Held(string action)
@@ -83,6 +116,7 @@ namespace Ashbound.Unity
         {
             if (!IsOpen) return;
             IsOpen = _closing = false;
+            PlayerPrefs.Save();
             _closedFrame = Time.frameCount;
             Time.timeScale = _previousTimeScale;
             if (_motor)
@@ -112,19 +146,6 @@ namespace Ashbound.Unity
             return style;
         }
 
-        private static Texture2D Icon(string[] rows, Color32[] palette)
-        {
-            const int size = 16;
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
-            var pixels = new Color32[size * size];
-            for (int y = 0; y < rows.Length; y++)
-            for (int x = 0; x < rows[y].Length; x++)
-                if (rows[y][x] != '.') pixels[(size - 1 - y) * size + x] = palette[rows[y][x] - '1'];
-            tex.SetPixels32(pixels);
-            tex.Apply(false, true);
-            return tex;
-        }
-
         private void Prepare()
         {
             if (_title != null) return;
@@ -133,66 +154,150 @@ namespace Ashbound.Unity
             _label = Label(18, Linen, FontStyle.Bold, TextAnchor.MiddleLeft);
             _muted = Label(14, Faded, FontStyle.Normal, TextAnchor.MiddleLeft);
             _amount = Label(20, Gold, FontStyle.Bold, TextAnchor.MiddleRight);
-            _coin = Icon(new[] {
-                "................",".....111111.....","...1122332211...","..12333443321...","..123344433321..",
-                ".1234434433321..",".1234343433321..",".1234343433321..",".1234434433321..",".1233344333221..",
-                "..12333333221...","..12233332221...","...112222211....",".....11111......"
-            }, new Color32[] { new Color32(57,36,27,255), new Color32(159,101,46,255),
-                new Color32(217,161,78,255), new Color32(250,217,135,255) });
-            _loaf = Icon(new[] {
-                "................","................",".......1111.....","....11133311....","...1334343311...",
-                "..134343443321..",".1343434433321..",".1343344333321..",".1333443333221..",".1333333322211..",
-                "..12222222211...","...11111111....."
-            }, new Color32[] { new Color32(59,33,28,255), new Color32(148,77,44,255),
-                new Color32(201,128,64,255), new Color32(242,179,102,255) });
         }
 
-        private void Row(Rect rect, Texture2D icon, string label, string description, string count, bool present)
+        private EquipmentSettings Gear => GetComponent<ForestPractice>().Gear;
+        private string ItemName(int index) => index==3 ? "빵" : Gear.At(index+1).label;
+        private void Activate()
         {
-            Paint(rect, new Color32(33, 27, 28, 255));
-            Paint(new Rect(rect.x + 1, rect.y + 1, 56, rect.height - 2), new Color32(44, 36, 35, 255));
-            var previous = GUI.color;
-            if (!present) GUI.color = new Color(.6f, .6f, .6f);
-            GUI.DrawTexture(new Rect(rect.x + 5, rect.y + 5, 48, 48), icon);
-            GUI.color = previous;
-            GUI.Label(new Rect(rect.x + 68, rect.y + 5, 174, 25), label, _label);
-            GUI.Label(new Rect(rect.x + 68, rect.y + 30, 220, 20), description, _muted);
-            GUI.Label(new Rect(rect.xMax - 112, rect.y + 3, 98, rect.height - 6), count, _amount);
+            var session = _host.Session;
+            if (_tab==0 && _item<3)
+                session.Equipment.Equip(session.Equipment.Slot==_item+1 ? 0 : _item+1);
+            if (_tab==1) session.Training.Learn(_node,session.ResolvedCount);
+            if (_tab==2) Change(1);
+        }
+
+        private void Change(int dir)
+        {
+            if (_option==0)
+            {
+                _volume=Mathf.Clamp01(Mathf.Round((_volume+dir*.1f)*10)/10);
+                AudioListener.volume=_volume;
+                PlayerPrefs.SetFloat("Ashbound.Volume",_volume);
+            }
+            if (_option==1)
+            {
+                _scale=Mathf.Clamp(Mathf.Round((_scale+dir*.1f)*10)/10,.8f,1.4f);
+                PlayerPrefs.SetFloat("Ashbound.MenuScale",_scale);
+            }
+            if (_option==2)
+            {
+                ClockVisible=!ClockVisible;
+                PlayerPrefs.SetInt("Ashbound.Clock",ClockVisible?1:0);
+            }
+        }
+
+        private void Glyph(Rect r,int i)
+        {
+            if (_icons) GUI.DrawTextureWithTexCoords(r,_icons,new Rect(i/7f,0,1/7f,1),true);
+        }
+        private void Text(Rect r,string content,GUIStyle style) => GUI.Label(r,content,style);
+        private bool Card(Rect r,bool selected,string title,string detail,int icon=-1)
+        {
+            bool hit=GUI.Button(r,GUIContent.none,GUIStyle.none);
+            Paint(r,selected ? Gold : Edge);
+            Paint(new Rect(r.x+1,r.y+1,r.width-2,r.height-2),selected ? Active : Slate);
+            float x=r.x+12;
+            if(icon>=0) { Glyph(new Rect(x,r.center.y-19,38,38),icon); x+=48; }
+            Text(new Rect(x,r.y+4,r.xMax-x-4,26),title,_label);
+            Text(new Rect(x,r.y+29,r.xMax-x-4,22),detail,_muted);
+            return hit;
+        }
+        private bool Button(Rect r,string label,bool enabled=true)
+        {
+            bool hit=enabled && GUI.Button(r,GUIContent.none,GUIStyle.none);
+            Paint(r,enabled ? Active : Slate);
+            Paint(new Rect(r.x,r.yMax-2,r.width,2),enabled ? Gold : Edge);
+            Text(new Rect(r.x+12,r.y,r.width-14,r.height),label,enabled ? _label : _muted);
+            return hit;
+        }
+
+        private void Inventory()
+        {
+            var eq=_host.Session.Equipment;
+            for(int i=0;i<4;i++)
+            {
+                string status=i==3 ? $"보유 {Contents.bread}개" : eq.Slot==i+1 ? "장착 중" : $"내구도 {eq.Condition(i+1)} / 100";
+                if(Card(new Rect(24,112+i*57,258,53),_item==i,ItemName(i),status,i)) _item=i;
+            }
+            Glyph(new Rect(300,124,80,80),_item);
+            Text(new Rect(390,126,220,38),ItemName(_item),_title);
+            Text(new Rect(390,164,215,26),_item==3 ? "식량" : "근접 무기",_muted);
+            if (_item==3) { Text(new Rect(310,222,294,70),$"시장 구입품   ·   {Contents.bread}개 보유",_label); return; }
+            var gear=Gear.At(_item+1);
+            Text(new Rect(310,211,300,26),$"추가 피해   +{gear.bonus}     사거리   ×{gear.reach:0.##}",_label);
+            Paint(new Rect(310,276,278,4),Edge);
+            Paint(new Rect(310,276,278*eq.Condition(_item+1)/100f,4),Gold);
+            Text(new Rect(310,242,300,26),$"소모 배율   ×{gear.cost:0.##}     내구도   {eq.Condition(_item+1)}",_muted);
+            if(Button(new Rect(310,297,278,42),eq.Slot==_item+1?"장착 해제":eq.Condition(_item+1)==0?"파손됨":"장착하기",eq.Condition(_item+1)>0)) Activate();
+        }
+
+        private void Skills()
+        {
+            var s=_host.Session;
+            int points=s.Training.Points(s.ResolvedCount);
+            Paint(new Rect(158,181,2,24),Edge);
+            Paint(new Rect(94,204,130,2),Edge);
+            Paint(new Rect(94,204,2,20),Edge);
+            Paint(new Rect(223,204,2,20),Edge);
+            for(int i=0;i<3;i++)
+            {
+                var r=i==0 ? new Rect(76,123,166,58) : new Rect(24+(i-1)*145,222,140,58);
+                string state=s.Training.Has(i)?"습득":i>0&&!s.Training.Has(0)?"선행 필요":"1 포인트";
+                if(Card(r,_node==i,Nodes[i],state,i+4)) _node=i;
+            }
+            Text(new Rect(327,128,260,38),Nodes[_node],_title);
+            Text(new Rect(327,179,270,58),Effects[_node],_label);
+            Text(new Rect(327,241,275,38),$"남은 포인트   {points}",_muted);
+            bool owned=s.Training.Has(_node);
+            bool ready=_node==0 || s.Training.Has(0);
+            if(Button(new Rect(327,297,261,42),owned?"습득 완료":!ready?"호흡 조절 필요":points==0?"포인트 부족":"1 포인트 투자",!owned&&ready&&points>0)) Activate();
+            Text(new Rect(24,300,295,44),"첫 숲 적 처분 시 +1 포인트",_muted);
+        }
+        private void Settings()
+        {
+            string[] names={"전체 음량","메뉴 크기","하늘 시계"};
+            string[] values={$"{_volume:P0}",$"{_scale:P0}",ClockVisible?"표시":"숨김"};
+            for(int i=0;i<3;i++)
+            {
+                int y=120+i*70;
+                if(Card(new Rect(24,y,408,58),_option==i,names[i],values[i])) _option=i;
+                if(Button(new Rect(451,y+7,60,44),"−")) { _option=i; Change(-1); }
+                if(Button(new Rect(524,y+7,64,44),"+")) { _option=i; Change(1); }
+            }
         }
 
         private void OnGUI()
         {
-            if (!IsOpen || Event.current.type != EventType.Repaint) return;
+            if (!IsOpen) return;
             Prepare();
-            var previousMatrix = GUI.matrix;
-            int previousDepth = GUI.depth;
-            GUI.depth = -50;
-            Paint(new Rect(0, 0, Screen.width, Screen.height), new Color32(14, 10, 15, 155));
-            float scale = Mathf.Min(1.35f, Mathf.Min(Screen.width / 456f, Screen.height / 306f));
-            GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - 424 * scale) * .5f,
-                (Screen.height - 274 * scale) * .5f), Quaternion.identity, new Vector3(scale, scale, 1));
-            Paint(new Rect(6, 7, 424, 274), new Color32(12, 9, 12, 185));
-            Paint(new Rect(0, 0, 424, 274), new Color32(128, 93, 60, 255));
-            Paint(new Rect(2, 2, 420, 270), new Color32(27, 22, 25, 255));
-            Paint(new Rect(8, 8, 408, 258), new Color32(50, 39, 39, 255));
-            Paint(new Rect(9, 9, 406, 256), new Color32(29, 24, 28, 255));
-            GUI.Label(new Rect(24, 14, 260, 40), "여행자의 가방", _title);
-            Paint(new Rect(24, 61, 376, 1), new Color32(103, 76, 55, 255));
-            var (coins, bread) = Contents;
-            Row(new Rect(24, 75, 376, 58), _coin, "소지금", "검은 강 마을에서 쓰는 동전", $"{coins}닢", coins > 0);
-            Row(new Rect(24, 144, 376, 58), _loaf, "빵", "마을 제빵사가 구운 식량", $"{bread}개", bread > 0);
-            Paint(new Rect(24, 219, 376, 1), new Color32(103, 76, 55, 255));
-            GUI.Label(new Rect(24, 230, 376, 24), _closing ? "누르고 있는 버튼을 놓으면 닫힙니다." :
-                Gamepad.current != null ? "I / Esc   ·   View / B  닫기" : "I / Esc  닫기", _muted);
-            GUI.matrix = previousMatrix;
-            GUI.depth = previousDepth;
+            var matrix=GUI.matrix;
+            int depth=GUI.depth;
+            GUI.depth=-50;
+            Paint(new Rect(0,0,Screen.width,Screen.height),new Color32(9,14,16,195));
+            float scale=Mathf.Min(1.35f*_scale,Screen.width/644f,Screen.height/414f);
+            GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-620*scale)/2,(Screen.height-390*scale)/2),
+                Quaternion.identity,new Vector3(scale,scale,1));
+            Paint(new Rect(0,0,620,390),Edge);
+            Paint(new Rect(2,2,616,386),new Color32(23,29,31,255));
+            Text(new Rect(24,6,290,50),Tabs[_tab],_title);
+            Text(new Rect(322,12,210,33),$"{Contents.coins} 닢",_amount);
+            if(Button(new Rect(548,13,52,30),"닫기")) _closing=true;
+            for(int i=0;i<3;i++)
+            {
+                Rect r=new Rect(24+i*191,62,185,35);
+                if(GUI.Button(r,GUIContent.none,GUIStyle.none)) _tab=i;
+                Paint(r,_tab==i ? Active : Slate);
+                Text(new Rect(r.x+12,r.y,r.width-14,r.height),Tabs[i],_tab==i ? _label : _muted);
+                Paint(new Rect(r.x,r.yMax-2,r.width,2),_tab==i ? Gold : Edge);
+            }
+            if(_tab==0) Inventory(); else if(_tab==1) Skills(); else Settings();
+            Paint(new Rect(24,353,572,1),Edge);
+            Text(new Rect(24,356,580,29),_closing?"버튼을 놓으면 닫힙니다":"Tab / LB·RB   탭 이동     ↑↓   선택     Enter / A   실행     Esc / B   닫기",_muted);
+            GUI.matrix=matrix;
+            GUI.depth=depth;
         }
 
-        private void OnDestroy()
-        {
-            if (_font) Destroy(_font);
-            if (_coin) Destroy(_coin);
-            if (_loaf) Destroy(_loaf);
-        }
+        private void OnDestroy() { if (_font) Destroy(_font); }
     }
 }

@@ -74,7 +74,7 @@ namespace Ashbound.Tests.EditMode
             Assert.That(session.Combat.TrySpend(25, 2), Is.True);
             session.Combat.Receive(30, .5f, false, false, false, 8, 20);
             var dto = SaveData.Capture(session, 2, -1);
-            Assert.That(dto.version, Is.EqualTo(6));
+            Assert.That(dto.version, Is.EqualTo(SaveData.CurrentVersion));
             var copy = dto.Restore();
             Assert.That(copy.Combat.Health, Is.EqualTo(70));
             Assert.That(copy.Combat.Stamina, Is.EqualTo(75));

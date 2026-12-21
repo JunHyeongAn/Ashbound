@@ -14,6 +14,7 @@ namespace Ashbound.Unity
         private readonly AttackSwing _swing = new AttackSwing();
         private ForestTravel _travel;
         private VillageDialogue _dialogue;
+        internal EquipmentSettings Gear => _gear;
         private VillageInventory _inventory;
         private Transform _player, _target;
         private InputAction _attack;
@@ -150,6 +151,7 @@ namespace Ashbound.Unity
                     // 유효한 모션이 시작되고 나서 비용을 검사한다. 실패한 시작은 타격을 생성하지 않는다.
                     float costMultiplier = (skill ? skill.costMultiplier : 1) * (weapon?.cost ?? 1);
                     float fieldCost = (skill ? _settings.fieldSkillCost : _settings.fieldAttackCost) * (weapon?.cost ?? 1);
+                    if (_session.Training.Has(0)) { costMultiplier *= .9f; fieldCost *= .9f; }
                     float totalSeconds = (_settings.windup + _settings.active + _settings.recovery) * speed;
                     bool paid = _duel == null
                         ? _session.Combat.TrySpend(fieldCost, Mathf.Min(CombatResources.MaximumTimerSeconds, totalSeconds + _settings.fieldRestDelay))
@@ -157,8 +159,8 @@ namespace Ashbound.Unity
                     if (!paid) { _swing.Cancel(); _view.Pose(-1, _aim); return; }
                     _locked = _aim;
                     _weaponAtStart = _session.Equipment.Slot;
-                    _damage = (skill ? skill.damage : 1) + (weapon?.bonus ?? 0);
-                    _reach = _settings.reach * (skill ? skill.reachMultiplier : 1) * (weapon?.reach ?? 1);
+                    _damage = (skill ? skill.damage : 1) + (weapon?.bonus ?? 0) + (_session.Training.Has(1) ? 1 : 0);
+                    _reach = (_settings.reach + (_session.Training.Has(2) ? .35f : 0)) * (skill ? skill.reachMultiplier : 1) * (weapon?.reach ?? 1);
                     _minDot = Mathf.Cos(_settings.angle * .5f * Mathf.Deg2Rad);
                 }
             }
@@ -184,7 +186,7 @@ namespace Ashbound.Unity
             if (!_travel || !_travel.Outside || _dialogue.Locked || !_camera) return;
             if (_duel == null) _encounter?.Draw(_camera);
             Vector2 dir = _swing.Busy ? _locked : _aim;
-            Vector3 tip = _camera.WorldToScreenPoint(_player.position + (Vector3)dir * transform.lossyScale.x * (_swing.Busy ? _reach : _settings.reach * (_gear.At(_host.Session.Equipment.Slot)?.reach ?? 1)));
+            Vector3 tip = _camera.WorldToScreenPoint(_player.position + (Vector3)dir * transform.lossyScale.x * (_swing.Busy ? _reach : (_settings.reach + (_host.Session.Training.Has(2) ? .35f : 0)) * (_gear.At(_host.Session.Equipment.Slot)?.reach ?? 1)));
             GUI.Label(new Rect(tip.x-5,Screen.height-tip.y-10,24,24), _swing.Winding ? "!" : "+");
             string status = _duel == null ? $"HP {_host.Session.Combat.Health}    STA {(int)_host.Session.Combat.Stamina}    HITS {_count}    T / START : DUEL" :
                 $"HP {_duel.Health}    STA {(int)_duel.Energy}    TARGET {_duel.Target}    " +

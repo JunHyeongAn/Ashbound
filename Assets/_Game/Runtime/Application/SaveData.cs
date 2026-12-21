@@ -9,8 +9,9 @@ namespace Ashbound.Application
     [Serializable]
     public sealed class SaveData
     {
-        public const int CurrentVersion = 6;
+        public const int CurrentVersion = 7;
         public int version;
+        public int trainingMask;
         public int[] outcomes;
         public int equipped;
         public int[] condition;
@@ -49,7 +50,7 @@ namespace Ashbound.Application
             var salt = w.Events.Find(WorldEventLedger.SaltWagon);
             return new SaveData
             {
-                version = CurrentVersion, eventId = "event.grain",
+                trainingMask = session.Training.Mask, version = CurrentVersion, eventId = "event.grain",
                 rules = new[] { r.Coins, r.Stock, r.Price, r.ShareStock, r.SharePrice, r.ShipStock,
                     r.ShipPrice, r.Deadline / 60, r.Dawn % 1440 / 60, r.WorkHour, r.InnHour, r.HomeHour, r.Trust },
                 minute = session.AbsoluteMinute, fraction = w.Clock.MinuteOfDay % 1,
@@ -78,7 +79,7 @@ namespace Ashbound.Application
             if (version == 1) Require(endMarker == "ashbound-v1" && string.IsNullOrEmpty(area));
             else if (version >= 2 && version <= 4)
                 Require(endMarker == "ashbound-v" + version && (area == "forest" || area == "village"));
-            else Require((version == 5 || version == 6) && endMarker == "ashbound-v" + version &&
+            else Require((version >= 5 && version <= CurrentVersion) && endMarker == "ashbound-v" + version &&
                 !string.IsNullOrEmpty(regionId) && area == AreaName(regionId));
             string targetRegion = version < 5
                 ? (area == "forest" ? GameSession.LegacyForestId : GameSession.StartRegionId)
@@ -120,6 +121,7 @@ namespace Ashbound.Application
                     if (outcomes[i]!=0) candidate.Resolve(i,outcomes[i]==1);
                 }
             }
+            if (version >= 7) Require(candidate.Training.Restore(trainingMask,candidate.ResolvedCount));
             if (version >= 3) Require(candidate.Equipment.Restore(equipped,condition));
             Require(candidate.RestoreRegion(targetRegion, version < 5 ? null : entranceId));
             if (version >= 6)

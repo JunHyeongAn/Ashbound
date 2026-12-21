@@ -17,6 +17,8 @@ namespace Ashbound.Application
 
         /// <summary>필드 HP 및 스태미나. 연습전은 회차 상태에 이 값을 쓰지 않는다.</summary>
         public CombatResources Combat { get; } = new CombatResources();
+        public TrainingTree Training { get; } = new TrainingTree();
+        public int ResolvedCount => (_outcomes[0]!=0 ? 1 : 0) + (_outcomes[1]!=0 ? 1 : 0) + (_outcomes[2]!=0 ? 1 : 0);
         public Equipment Equipment { get; } = new Equipment();
         public WorldState World { get; }
         public WorldClock Clock => World.Clock;

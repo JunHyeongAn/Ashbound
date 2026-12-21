@@ -83,7 +83,7 @@ namespace Ashbound.Unity
         private SkyDialView _dial;
         private void OnGUI()
         {
-            if (_daylight && _daylight.ShowClock && _label != null)
+            if (_daylight && _daylight.ShowClock && VillageInventory.ClockVisible && _label != null)
             {
                 if (Event.current.type != EventType.Repaint) return;
                 _dial ??= new SkyDialView();
