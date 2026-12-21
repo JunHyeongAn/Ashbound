@@ -187,6 +187,10 @@ namespace Ashbound.Editor
             Field("sprintSpeed", "달리기 속도 배율");
             Field("sprintDrain", "달리기 초당 소모");
             Field("dodgeCost", "회피 소모");
+            Field("playerClass", "사용할 클래스");
+            if (asset.playerClass && GUILayout.Button("클래스 슬롯 편집")) Selection.activeObject = asset.playerClass;
+            if (asset.playerClass && asset.playerClass.skill && GUILayout.Button("슬롯 스킬 편집"))
+                Selection.activeObject = asset.playerClass.skill;
             Field("health", "연습 체력");
             Field("targetHealth", "표적 체력");
             Field("period", "반격 간격 (초)");

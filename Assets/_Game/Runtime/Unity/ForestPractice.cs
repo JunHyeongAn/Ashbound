@@ -26,6 +26,7 @@ namespace Ashbound.Unity
             _motor.DodgeDirection = Vector2.zero;
         }
         private PracticeDuel _duel;
+        private int _damage;
         private int _count;
         internal int Hits => _count;
         private Vector2 _locked;
@@ -117,10 +118,16 @@ namespace Ashbound.Unity
                     Vector2 delta = point - (Vector2)_player.position;
                     if (delta.sqrMagnitude > .0001f) _aim = delta.normalized;
                 }
-                if (_attack.WasPressedThisFrame() && (_duel == null || _duel.Attack()) && _swing.Begin(_settings.windup,_settings.active,_settings.recovery))
+                var job = _settings.playerClass;
+                bool special = keyboard?.qKey.wasPressedThisFrame == true || pad?.rightShoulder.wasPressedThisFrame == true;
+                var skill = special && job ? job.skill : null;
+                float speed = skill ? skill.timeMultiplier : 1;
+                if ((skill || _attack.WasPressedThisFrame()) && (_duel == null || _duel.Attack(skill ? skill.costMultiplier : 1))
+                    && _swing.Begin(_settings.windup*speed,_settings.active*speed,_settings.recovery*speed))
                 {
                     _locked = _aim;
-                    _reach = _settings.reach;
+                    _damage = skill ? skill.damage : 1;
+                    _reach = _settings.reach * (skill ? skill.reachMultiplier : 1);
                     _minDot = Mathf.Cos(_settings.angle * .5f * Mathf.Deg2Rad);
                 }
             }
@@ -131,7 +138,7 @@ namespace Ashbound.Unity
             if (_swing.Hit(_target.GetInstanceID(),offset.magnitude,offset == Vector2.zero ? 1 : Vector2.Dot(_locked,offset.normalized),_reach,_minDot))
             {
                 _count++;
-                _duel?.Strike();
+                _duel?.Strike(_damage);
             }
         }
 

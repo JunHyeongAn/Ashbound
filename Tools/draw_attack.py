@@ -10,7 +10,9 @@ for row in range(3):
         pose = source.crop((24*stride,32*row,24*(stride+1),32*(row+1)))
         frame = Image.new('RGBA',(48,48))
         shift = (-2,2,3,0)[phase] if row == 1 else 0
-        frame.alpha_composite(pose,(12+shift,8+(0,1,2,0)[phase]))
+        origin = (12+shift,8+(0,1,2,0)[phase])
+        if row != 2:
+            frame.alpha_composite(pose,origin)
         d = ImageDraw.Draw(frame)
         hand = (27+shift,29)
         tip = [[(13,19),(38,26),(35,43),(26,40)],
@@ -20,5 +22,8 @@ for row in range(3):
         d.line([hand,tip], fill='#bbccc3',width=2)
         d.point(tip,fill='#fff2cf')
         d.rectangle((hand[0]-2,hand[1]-1,hand[0]+1,hand[1]+1), fill='#b98057')
+        # 후면에서는 등과 망토가 칼·손보다 카메라에 가깝다.
+        if row == 2:
+            frame.alpha_composite(pose,origin)
         sheet.alpha_composite(frame,(phase*48,row*48))
 sheet.save(art/'Attack.png')

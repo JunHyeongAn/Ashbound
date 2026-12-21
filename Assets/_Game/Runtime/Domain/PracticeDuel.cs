@@ -36,17 +36,16 @@ namespace Ashbound.Domain
             return true;
         }
 
-        public bool Attack()
+        public bool Attack(float costMultiplier = 1)
         {
-            if (!Playing || _guard || Energy < _cost) return false;
-            Energy -= _cost;
-            return true;
+            return !_guard && costMultiplier > 0 && Spend(_cost * costMultiplier);
         }
 
-        public void Strike()
+        public void Strike(int damage = 1)
         {
             if (!Playing) return;
-            Target--;
+            if (damage <= 0) return;
+            Target = Math.Max(0, Target - damage);
             Notice = Target == 0 ? "CLEAR" : "HIT";
         }
 

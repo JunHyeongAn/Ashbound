@@ -5,6 +5,19 @@ namespace Ashbound.Tests.EditMode
 {
     public sealed class PracticeDuelTests
     {
+        [Test]
+        public void SkillCostAndDamageAreAppliedOnce()
+        {
+            var duel = new PracticeDuel();
+            duel.Start(3,2,2,.2f,40,10);
+            Assert.IsTrue(duel.Attack(1.5f));
+            Assert.IsFalse(duel.Attack(1.5f));
+            Assert.AreEqual(40, duel.Energy);
+            duel.Strike(3);
+            Assert.AreEqual(0, duel.Target);
+            Assert.AreEqual("CLEAR", duel.Notice);
+        }
+
         [TestCase(.125f, "PARRY")]
         [TestCase(.25f, "PARRY")]
         [TestCase(.5f, "BLOCK")]

@@ -10,6 +10,7 @@ namespace Ashbound.Unity
         [Range(1,3)] public float sprintSpeed = 1.6f;
         [Range(1,100)] public float sprintDrain = 30;
         [Range(1,100)] public float dodgeCost = 24;
+        public ClassDefinition playerClass;
         [Range(1,10)] public int health = 3;
         [Range(1,20)] public int targetHealth = 5;
         [Range(.6f,5)] public float period = 2;
