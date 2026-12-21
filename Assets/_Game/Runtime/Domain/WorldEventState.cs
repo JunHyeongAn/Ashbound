@@ -128,6 +128,27 @@ namespace Ashbound.Domain
             return true;
         }
 
+        /// <summary>새 회차에 저장된 사건을 복원한다. 순서와 발견 출처가 일치할 때만 적용한다.</summary>
+        public bool Restore(string id, WorldEventPhase phase, PlayerEventStatus status, string source, bool tracked)
+        {
+            var state = Find(id);
+            if (state == null || state.Phase != WorldEventPhase.Scheduled ||
+                state.PlayerStatus != PlayerEventStatus.Undiscovered ||
+                !Enum.IsDefined(typeof(WorldEventPhase), phase) || !Enum.IsDefined(typeof(PlayerEventStatus), status))
+                return false;
+            bool unknown = status == PlayerEventStatus.Undiscovered;
+            if ((unknown && (!string.IsNullOrEmpty(source) || tracked)) ||
+                (!unknown && !state.Definition.Allows(source)) ||
+                (status == PlayerEventStatus.Completed && phase != WorldEventPhase.Resolved) ||
+                (status == PlayerEventStatus.LateDiscovered &&
+                    (phase == WorldEventPhase.Scheduled || phase == WorldEventPhase.Preparing))) return false;
+            state.Phase = phase;
+            state.PlayerStatus = status;
+            state.FirstSource = unknown ? null : source;
+            state.Tracked = tracked;
+            return true;
+        }
+
         private static bool CanAdvance(WorldEventPhase current, WorldEventPhase next)
         {
             switch (current)

@@ -22,7 +22,7 @@ namespace Ashbound.Tests.EditMode
             Assert.That(events.Find(Salt), Is.SameAs(first));
             Assert.That(first.FirstSource, Is.EqualTo(WorldEventLedger.Carrier));
             Assert.That(first.PlayerStatus, Is.EqualTo(PlayerEventStatus.Discovered));
-            Assert.That(first.Phase, Is.EqualTo(WorldEventPhase.Scheduled));
+            Assert.That(first.Phase, Is.EqualTo(WorldEventPhase.Preparing));
         }
 
         [Test]

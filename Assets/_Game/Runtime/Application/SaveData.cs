@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using Ashbound.Domain;
 
 namespace Ashbound.Application
@@ -19,6 +20,17 @@ namespace Ashbound.Application
         public string entranceId;
         /// <summary>v6 필수 전투 값: HP, 스태미나, 회복 지연 초, 경직 초. 이전 저장에는 없다.</summary>
         public float[] combat;
+        /// <summary>선택적 v6 소금 수레 사건 스냅샷. 필드 도입 전 회차는 시간으로 이관한다.</summary>
+        public SaltRecord saltWagon;
+
+        [Serializable]
+        public sealed class SaltRecord
+        {
+            public int phase, player;
+            public bool tracked;
+            public string source;
+            public string[] applied;
+        }
         public string eventId;
         public int[] rules;
         public int minute;
@@ -34,6 +46,7 @@ namespace Ashbound.Application
         {
             var w = session.World;
             var r = w.Rules;
+            var salt = w.Events.Find(WorldEventLedger.SaltWagon);
             return new SaveData
             {
                 version = CurrentVersion, eventId = "event.grain",
@@ -46,6 +59,8 @@ namespace Ashbound.Application
                 regionId = session.CurrentRegionId, entranceId = session.LastEntranceId,
                 outcomes = session.Outcomes(), equipped = session.Equipment.Slot, condition = session.Equipment.Snapshot(),
                 combat = new[] { session.Combat.Health, session.Combat.Stamina, session.Combat.RecoveryDelay, session.Combat.StaggerRemaining },
+                saltWagon = new SaltRecord { phase = (int)salt.Phase, player = (int)salt.PlayerStatus,
+                    tracked = salt.Tracked, source = salt.FirstSource, applied = w.EventSchedule.CaptureApplied() },
                 endMarker = "ashbound-v" + CurrentVersion
             };
         }
@@ -77,7 +92,7 @@ namespace Ashbound.Application
             var r = new WorldRules(rules[0],rules[1],rules[2],rules[3],rules[4],rules[5],rules[6],
                 rules[7],rules[8],rules[9],rules[10],rules[11],rules[12]);
             Require(boughtBefore >= 0 && boughtBefore <= r.Stock && boughtAfter >= 0 && boughtAfter <= 99);
-            var candidate = new GameSession(r, regions);
+            var candidate = new GameSession(r, regions, false);
             var w = candidate.World;
             for (int i=0; i<boughtBefore; i++) Require(w.BuyBread());
             var choice = (GrainRoute)route;
@@ -112,6 +127,19 @@ namespace Ashbound.Application
                     combat[0] == Math.Floor(combat[0]));
                 Require(candidate.Combat.Restore((int)combat[0], combat[1], combat[2], combat[3]));
             }
+            // 과거 경계는 복원할 뿐 다시 실행하지 않는다. 저장 시점 뒤의 콜백만 연결한다.
+            var boundaries = SaltWagonTimeline.AppliedBoundaries(minute);
+            var phase = SaltWagonTimeline.PhaseAt(minute);
+            if (version >= 6 && saltWagon != null)
+            {
+                Require(saltWagon.applied != null && boundaries.SequenceEqual(saltWagon.applied) &&
+                    saltWagon.phase == (int)phase);
+                Require(w.Events.Restore(WorldEventLedger.SaltWagon, phase, (PlayerEventStatus)saltWagon.player,
+                    saltWagon.source, saltWagon.tracked));
+            }
+            else Require(w.Events.Restore(WorldEventLedger.SaltWagon, phase, PlayerEventStatus.Undiscovered, null, false));
+            Require(w.EventSchedule.RestoreApplied(boundaries));
+            candidate.BindSaltTimeline(false);
             return candidate;
         }
     }

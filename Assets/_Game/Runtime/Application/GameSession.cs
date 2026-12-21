@@ -87,9 +87,16 @@ namespace Ashbound.Application
         }
 
         public GameSession(WorldRules rules = null, RegionGraph regions = null)
+            : this(rules, regions, true) { }
+
+        internal GameSession(WorldRules rules, RegionGraph regions, bool initializeNewEvents)
         {
             Regions = regions ?? RegionGraph.CreateCh01();
             World = new WorldState(rules ?? new WorldRules(), WorldDefinitions.Village());
+            if (initializeNewEvents) BindSaltTimeline(true);
         }
+
+        internal void BindSaltTimeline(bool newGame) => SaltWagonTimeline.ScheduleFirstDay(
+            World.EventSchedule, appointment => SaltWagonTimeline.ApplyPhase(World.Events, appointment), newGame);
     }
 }

@@ -97,6 +97,8 @@ namespace Ashbound.Domain
         public WorldClock Clock { get; } = new WorldClock();
         /// <summary>신규 사건의 세계 진행과 플레이어 기록이다. 기존 F01 규칙과 독립적이다.</summary>
         public WorldEventLedger Events { get; } = WorldEventLedger.CreateCh01();
+        /// <summary>기존 세계 시계에 연결한 이름 있는 사건 예약기다.</summary>
+        public EventScheduler EventSchedule { get; }
         public Resident Baker { get; }
         public Resident Guard { get; }
         public Resident Boatman { get; }
@@ -116,6 +118,7 @@ namespace Ashbound.Domain
         public WorldState(WorldRules rules, WorldDefinitions registry)
         {
             Rules = rules ?? throw new ArgumentNullException(nameof(rules));
+            EventSchedule = new EventScheduler(Clock);
             foreach (var key in new[] { "event.grain", "item.bread", "warehouse", "home", "inn" })
                 registry.Require(key);
             Baker = new Resident("npc.baker", "market", registry);
