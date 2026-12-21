@@ -89,5 +89,41 @@ namespace Ashbound.Tests.EditMode
             VillageStory.Execute(w, "warehouse", VillageCommand.Share);
             Assert.That(w.Route, Is.EqualTo(GrainRoute.Missed));
         }
+        [Test]
+        public void GrainQuest_OfferAcceptDeclineAndSave_DoNotChooseForPlayer()
+        {
+            var session = new GameSession();
+            var w = session.World;
+            Assert.That(w.GrainQuest, Is.EqualTo(GrainQuestIntent.Unknown));
+            Assert.That(w.ChooseGrainQuest(true), Is.False);
+            Assert.That(w.OfferGrainQuest(), Is.True);
+            Assert.That(w.GrainQuest, Is.EqualTo(GrainQuestIntent.Offered));
+            Assert.That(VillageStory.BakerReply(w, 1), Does.Contain("붙잡지 않을게요"));
+            Assert.That(w.GrainQuest, Is.EqualTo(GrainQuestIntent.Declined));
+            Assert.That(w.OfferGrainQuest(), Is.False);
+            Assert.That(w.Route, Is.EqualTo(GrainRoute.Open));
+            Assert.That(VillageStory.BakerReply(w, 0), Does.Contain("동쪽 부두"));
+            Assert.That(w.GrainQuest, Is.EqualTo(GrainQuestIntent.Accepted));
+            Assert.That(w.Route, Is.EqualTo(GrainRoute.Open));
+            Assert.That(w.Bread, Is.Zero);
+            var restored = SaveData.Capture(session, 0, 0).Restore().World;
+            Assert.That(restored.GrainQuest, Is.EqualTo(GrainQuestIntent.Accepted));
+            Assert.That(restored.Route, Is.EqualTo(GrainRoute.Open));
+            Assert.That(VillageStory.ExecuteResident(restored, "npc.boatman", VillageCommand.Ship), Does.Contain("의뢰는 끝났다"));
+            Assert.That(restored.Route, Is.EqualTo(GrainRoute.Ship));
+            Assert.That(restored.ChooseGrainQuest(false), Is.False);
+        }
+
+        [Test]
+        public void GrainQuest_DeclinedOrUnanswered_StillExpiresAtDeadline()
+        {
+            var w = new GameSession().World;
+            w.OfferGrainQuest();
+            w.ChooseGrainQuest(false);
+            w.Clock.Advance(w.Rules.Deadline - w.Clock.AbsoluteMinute);
+            Assert.That(w.Route, Is.EqualTo(GrainRoute.Missed));
+            Assert.That(w.GrainQuest, Is.EqualTo(GrainQuestIntent.Declined));
+            Assert.That(w.ChooseGrainQuest(true), Is.False);
+        }
     }
 }
