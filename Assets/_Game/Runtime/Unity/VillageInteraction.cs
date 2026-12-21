@@ -21,6 +21,7 @@ namespace Ashbound.Unity
             int i = Array.IndexOf(Ids, id);
             if (i >= 0 && i < 5) return _signs.Post(i);
             if (!_travel) return null;
+            if (id == "npc.innkeeper") return _travel.Innkeeper;
             if (i >= 5) return _travel.Post(i - 5);
             if (_life && VillageLife.IsResident(id)) return _life.Actor(id);
             var link = _travel.Entrance(id);
@@ -157,7 +158,9 @@ namespace Ashbound.Unity
             int index = Array.IndexOf(Ids, id);
             var post = Post(id);
             if (!post) return;
-            if (VillageLife.IsResident(id))
+            if (id == "npc.innkeeper")
+                _notice = "“어서 와요. 재 묻은 등불 여관이에요. 따뜻한 침상은 여덟 닢이랍니다.”";
+            else if (VillageLife.IsResident(id))
                 _notice = VillageStory.ResidentOpening(_host.Session.World, id);
             else
                 _notice = index >= 0 && index < 5 ? _interaction.Note(index) : post.name;
@@ -189,6 +192,7 @@ namespace Ashbound.Unity
             if (_travel)
             {
                 foreach (string id in _travel.TravelEntrances) Consider(id, range);
+                Consider("npc.innkeeper",range);
                 if (_travel.TownScenery)
                     foreach (string id in _travel.TownScenery.Markers) Consider(id, range);
                 if (_travel.Villagers)
@@ -238,6 +242,8 @@ namespace Ashbound.Unity
         {
             if (!InVillage)
             {
+                if (_host && _host.Session != null && _host.Session.CurrentRegionId == RegionGraybox.InnId)
+                { if (_river) _river.volume = 0; UpdateFootsteps(); return; }
                 if (_river) _river.volume = 0;
                 if (_footsteps && _footsteps.isPlaying) _footsteps.Stop();
                 _stride = 0;
@@ -291,7 +297,7 @@ namespace Ashbound.Unity
             if (_stride < stepDistance || Time.unscaledTime < _nextStepTime ||
                 !_footsteps || _footsteps.isPlaying || _surfaceSteps == null) return;
             Vector2 local = transform.InverseTransformPoint(now);
-            var surface = VillageDistricts.SurfaceAt(local.x,local.y);
+            var surface = _host.Session.CurrentRegionId == RegionGraybox.InnId ? VillageSurface.Wood : VillageDistricts.SurfaceAt(local.x,local.y);
             var clips = _surfaceSteps[(int)surface];
             if (clips == null || clips.Length == 0) { _stride = 0; return; }
             if (_lastSurface != surface) { _previousStep = -1; _lastSurface = surface; }
@@ -424,6 +430,7 @@ namespace Ashbound.Unity
                         return "남쪽 출구를 통해 갈림길로 이동하기";
                 }
             }
+            if (region == RegionGraybox.InnId) { target = "village_inn_b"; return "여관 밖으로 나가 돌목으로 가는 길 이어가기"; }
             if (region == ForestTravel.Crossroads) { target = "crossroads_mountain_a"; return "갈림길 왼쪽의 산길로 이동하기"; }
             if (region == "mountain_path") { target = "mountain_inn_a"; return "산길을 따라 고개 숙소로 이동하기"; }
             if (region == "pass_inn") return "고개 숙소 도착 · 돌목 방면 다음 구간 제작 중";
@@ -525,7 +532,7 @@ namespace Ashbound.Unity
                 if (_font) _style.font = _font;
             }
             string key = _action.activeControl?.device is Gamepad ? "Y / △" : "E";
-            bool npc = _selected != null && (VillageLife.IsResident(_selected) ||
+            bool npc = _selected != null && (_selected == "npc.innkeeper" || VillageLife.IsResident(_selected) ||
                 (_travel && _travel.Villagers && _travel.Villagers.FindAwake(_selected)));
             string title = VillageLife.IsResident(_selected) ? VillageLife.ResidentName(_selected) : selected ? selected.name : "";
             string label = showNotice

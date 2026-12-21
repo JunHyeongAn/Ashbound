@@ -16,6 +16,7 @@ namespace Ashbound.Application
         public int grainQuest;
         public int grainErrand;
         public int harborNotes;
+        public int lodgingNights;
         public int[] outcomes;
         public int equipped;
         public int[] condition;
@@ -54,7 +55,7 @@ namespace Ashbound.Application
             var salt = w.Events.Find(WorldEventLedger.SaltWagon);
             return new SaveData
             {
-                trainingMask = session.Training.Mask, grainQuest = (int)w.GrainQuest, grainErrand = (int)w.GrainErrand, harborNotes = (int)w.HarborNotes, version = CurrentVersion, eventId = "event.grain",
+                trainingMask = session.Training.Mask, grainQuest = (int)w.GrainQuest, grainErrand = (int)w.GrainErrand, harborNotes = (int)w.HarborNotes, lodgingNights = w.LodgingNights, version = CurrentVersion, eventId = "event.grain",
                 rules = new[] { r.Coins, r.Stock, r.Price, r.ShareStock, r.SharePrice, r.ShipStock,
                     r.ShipPrice, r.Deadline / 60, r.Dawn % 1440 / 60, r.WorkHour, r.InnHour, r.HomeHour, r.Trust },
                 minute = session.AbsoluteMinute, fraction = w.Clock.MinuteOfDay % 1,
@@ -117,6 +118,7 @@ namespace Ashbound.Application
             Require(w.Route == choice && w.DecisionMinute == decision);
             Require(w.Applied || boughtAfter == 0);
             for (int i=0; i<boughtAfter; i++) Require(w.BuyBread());
+            Require(w.RestoreLodging(version >= 7 ? lodgingNights : 0));
             Require(coins == w.Coins && stock == w.Stock);
             if (version >= 4)
             {

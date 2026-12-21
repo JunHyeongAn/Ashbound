@@ -129,27 +129,37 @@ namespace Ashbound.Unity
 
         private static readonly Entry BakerSpeech = new Entry
         {
-            title = "제빵사", first = "오늘 빵 얘기를 묻는다",
+            title = "린 · 제빵사", first = "오늘 빵 얘기를 묻는다",
             firstReply = "“한 덩이씩만 내놓고 있어요. 줄을 못 서는 집은 제가 찾아가요.”",
             second = "곡물 사정을 묻는다", secondReply = "“밀이 들어와야 내일도 화덕을 피울 수 있어요.”"
         };
         private static readonly Entry GuardSpeech = new Entry
         {
-            title = "경비", first = "성문 통행을 묻는다",
+            title = "로한 · 경비", first = "성문 통행을 묻는다",
             firstReply = "“통과할 거라면 북쪽 성문으로 가. 닫힌 문은 억지로 열 수 없어.”",
             second = "배급을 묻는다", secondReply = "“오늘 명부가 마감되면 봉인부터 확인한다.”"
         };
         private static readonly Entry BoatmanSpeech = new Entry
         {
-            title = "뱃사공", first = "배에 실을 짐을 묻는다",
+            title = "바렌 · 뱃사공", first = "배에 실을 짐을 묻는다",
             firstReply = "“창고가 열리면 손수레부터 끌고 갈 거야.”",
             second = "강 상류에 대해 묻는다", secondReply = "“어두워진 뒤에는 뱃사람도 강 한가운데를 지나지 않아.”"
+        };
+
+        private static readonly Entry InnkeeperSpeech = new Entry
+        {
+            title = "미라 · 여관 주인",
+            opening = "“어서 와요. 재 묻은 등불 여관이에요. 침상은 여덟 닢이랍니다. 잠깐 앉아서 몸을 녹여도 괜찮아요.”",
+            first = "여관은 오래되었나요?",
+            firstReply = "“남편과 피난민을 재우려고 열었죠. 불이 난 뒤로 손님이 끊이지 않아요. 이제는 저 혼자 운영하지만요.”",
+            second = "요즘 이 근처에 무슨 일이 있나요?",
+            secondReply = "“북쪽 숲에 약탈자가 늘었대요. 해 진 뒤에는 밖에 나가지 않는 게 좋아요. 강에서도 이상한 소리가 난다더군요.”"
         };
 
         /// <summary>표지의 글과 주민이 직접 할 말을 별개로 유지한다.</summary>
         internal Entry FindResident(string id) => !_enabled ? null : id switch
         {
-            "npc.baker" => BakerSpeech, "npc.guard" => GuardSpeech, "npc.boatman" => BoatmanSpeech, _ => null
+            "npc.baker" => BakerSpeech, "npc.guard" => GuardSpeech, "npc.boatman" => BoatmanSpeech, "npc.innkeeper" => InnkeeperSpeech, _ => null
         };
 
         /// <summary>편집기 검사용 원본이다. 비활성 장소도 반환한다.</summary>

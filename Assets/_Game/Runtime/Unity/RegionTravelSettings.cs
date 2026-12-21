@@ -65,6 +65,10 @@ namespace Ashbound.Unity
 
         private static bool Fits(string id, Vector2 p, VillageSettings village)
         {
+            if (id == RegionGraybox.InnDoor.Id)
+                return village && village.ValidationError(p).Length == 0;
+            if (id == RegionGraybox.InnExit.Id)
+                return Math.Abs(p.x) <= .5f && p.y >= -3.6f && p.y <= -2.9f;
             if (id == RegionGraybox.DockExit.Id)
                 return village && village.ValidationError(p).Length == 0;
             foreach (var area in RegionGraybox.Areas)

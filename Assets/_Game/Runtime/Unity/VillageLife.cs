@@ -16,7 +16,7 @@ namespace Ashbound.Unity
         private readonly Sprite[] _sprites = new Sprite[9];
         private readonly SpriteRenderer[] _people = new SpriteRenderer[3];
         private static readonly string[] ResidentIds = { "npc.baker", "npc.guard", "npc.boatman" };
-        private static readonly string[] ResidentNames = { "제빵사", "경비", "뱃사공" };
+        private static readonly string[] ResidentNames = { "린 · 제빵사", "로한 · 경비", "바렌 · 뱃사공" };
         private static readonly Vector2[] Homes =
         {
             new Vector2(-16.4f, 10.8f), new Vector2(-12.1f, -11.65f), new Vector2(15.85f, -12.35f)
@@ -189,7 +189,7 @@ namespace Ashbound.Unity
 
         private Vector2 Target(int i, string location, int routine)
         {
-            // 여관 건물이 들어오기 전까지 중앙 공터를 저녁 모임 장소로 쓴다.
+            // 저녁에는 여관 앞 모임 장소까지 기존 보행 경로로 이동한다.
             Vector2 anchor = location switch
             {
                 "market" => At(0), "dock" => At(2), "gate" => At(3),

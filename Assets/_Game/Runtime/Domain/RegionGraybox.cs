@@ -71,6 +71,10 @@ namespace Ashbound.Domain
             }
         }
 
+        public const string InnId = "blackriver_inn";
+        public static readonly Exit InnDoor = new Exit("village_inn_a", "재 묻은 등불 여관에 들어가기", -18.3f, -12.9f);
+        public static readonly Exit InnExit = new Exit("village_inn_b", "나루 마을로 나가기", 0, -3.35f);
+
         public static readonly Exit DockExit = new Exit("dock_crossroads_a", "갈림길로 나가기", 0, VillageDistricts.SouthExitY);
 
         public static readonly IReadOnlyList<Area> Areas = Array.AsReadOnly(new[]

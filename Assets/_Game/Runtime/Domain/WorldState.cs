@@ -250,6 +250,27 @@ namespace Ashbound.Domain
         public bool GateBlocked => Applied && Guard.GrainMemory?.Witnessed == true;
         public bool Shipment => Applied && Route == GrainRoute.Ship;
         public int Coins { get; private set; }
+        public const int LodgingPrice = 8;
+        public int LodgingNights { get; private set; }
+
+        /// <summary>여관에서 선불로 숙박한다. 부족하면 세계 시계와 돈 모두 불변이다.</summary>
+        public bool TryLodge()
+        {
+            if (Coins < LodgingPrice) return false;
+            Coins -= LodgingPrice;
+            LodgingNights++;
+            Sleep();
+            return true;
+        }
+
+        /// <summary>저장 복원에서 이미 기록된 세계 시각은 재생하지 않고 숙박 지출만 복원한다.</summary>
+        public bool RestoreLodging(int nights)
+        {
+            if (LodgingNights != 0 || nights < 0 || nights > Coins / LodgingPrice) return false;
+            Coins -= nights * LodgingPrice;
+            LodgingNights = nights;
+            return true;
+        }
         public int Bread { get; private set; }
         /// <summary>첫 재입고 전까지 산 수량이다. 복원 시 적용 단가를 구별한다.</summary>
         public int BoughtBeforeDawn { get; private set; }

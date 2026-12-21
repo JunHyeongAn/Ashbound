@@ -11,11 +11,11 @@ namespace Ashbound.Tests.EditMode
         public void ContractContainsSevenRegionsAndLegacyForest()
         {
             var graph = RegionGraph.CreateCh01();
-            Assert.AreEqual(7, graph.Regions.Count(r => !r.Legacy));
+            Assert.AreEqual(8, graph.Regions.Count(r => !r.Legacy));
             Assert.AreEqual(1, graph.Regions.Count(r => r.Legacy));
             Assert.IsTrue(graph.ContainsRegion("forest"));
             Assert.IsFalse(graph.ContainsRegion("village"));
-            Assert.AreEqual(10, graph.Connections.Count);
+            Assert.AreEqual(11, graph.Connections.Count);
         }
 
         [Test]

@@ -27,13 +27,15 @@ namespace Ashbound.Unity
         private string _opening, _place, _result;
         private SessionHost _host;
         private VillageCommand _command;
-        private bool Speaking => VillageLife.IsResident(_place);
+        private bool Speaking => VillageLife.IsResident(_place) || _place == "npc.innkeeper";
         internal string CurrentSpeaker => Locked && Speaking ? _place : null;
 
-        private VillageCommand ActionAt(string target) => VillageStory.PlayAction(World, target);
+        private VillageCommand ActionAt(string target) => target == "npc.innkeeper" && _host.Session.CurrentRegionId == RegionGraybox.InnId
+            ? VillageCommand.Lodge : VillageStory.PlayAction(World, target);
 
         private int QuestionCount(string target)
         {
+            if (target == "npc.innkeeper") return 2;
             if (target == "warehouse" && ActionAt(target) == VillageCommand.CollectSack) return 0;
             if (target == "npc.baker")
             {
@@ -166,7 +168,7 @@ namespace Ashbound.Unity
         {
             // 시장/부두 표지는 읽는 물건이다. 거래와 운송에 관한 대화는 실제 주민에게서만 연다.
             if (!_dialogue || !_motor || Locked || id == "market" || id == "dock") return;
-            _entry = VillageLife.IsResident(id) ? _dialogue.FindResident(id) : _dialogue.Find(id);
+            _entry = (VillageLife.IsResident(id) || id == "npc.innkeeper") ? _dialogue.FindResident(id) : _dialogue.Find(id);
             _command = ActionAt(id);
             _questions = QuestionCount(id);
             if (_entry == null || !_flow.Open(_command != VillageCommand.None, _questions)) return;
@@ -274,7 +276,9 @@ namespace Ashbound.Unity
                     else _result = "지금은 숲길을 이용할 수 없다.";
                     return;
                 }
-                _result = VillageStory.ExecutePlayAction(World, _place, _command);
+                _result = _command == VillageCommand.Lodge
+                    ? (_host.Session.LodgeAtInn() ? "이불에서 장작 냄새가 난다. 푹 자고 일어나니 새벽이다. 체력이 회복되었다." : "“미안해요. 숙박비는 여덟 닢이에요. 돈이 부족하면 방을 내드릴 수 없어요.”")
+                    : VillageStory.ExecutePlayAction(World, _place, _command);
                 return;
             }
 
@@ -334,6 +338,7 @@ namespace Ashbound.Unity
             if (_confirm && _command == VillageCommand.Pass)
                 return World.GateBlocked ? "경비가 통행을 막고 있다." :
                     $"숲까지 {GetComponent<ForestTravel>().Minutes}분 걸린다. 이동 중에도 시간이 흐른다.";
+            if (_confirm && _command == VillageCommand.Lodge) return $"숙박비 {WorldState.LodgingPrice}닢 · 현재 {World.Coins}닢. 다음 새벽까지 쉬고 체력을 회복한다.";
             if (_confirm) return VillageStory.Consequence(World, _command);
             if (Stage != DialogueFlow.Stage.Answer && _place == "ranger")
             {
@@ -347,7 +352,7 @@ namespace Ashbound.Unity
                 if(spared+killed>0) return $"숲길 보고 · 풀어 준 사람 {spared}명, 사망 {killed}명.";
             }
             if (Stage != DialogueFlow.Stage.Answer)
-                return Speaking ? VillageStory.ResidentOpening(World, _place) :
+                return _place == "npc.innkeeper" ? _entry.opening : Speaking ? VillageStory.ResidentOpening(World, _place) :
                     !string.IsNullOrWhiteSpace(_entry.opening) ? _entry.opening :
                     VillageStory.Describe(World, _place, _opening);
             if (_result != null) return _result;

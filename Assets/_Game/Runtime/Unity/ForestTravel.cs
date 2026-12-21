@@ -22,6 +22,9 @@ namespace Ashbound.Unity
         private readonly Dictionary<string, GameObject> _areas = new Dictionary<string, GameObject>();
         private readonly Dictionary<int, Texture2D> _grayboxTextures = new Dictionary<int, Texture2D>();
         private GameObject _woods;
+        private Transform _innkeeper;
+        private Texture2D _innArt, _innPerson;
+        internal Transform Innkeeper => _innkeeper && _innkeeper.gameObject.activeInHierarchy ? _innkeeper : null;
         internal IEnumerable<string> TravelEntrances => _entrances.Keys;
         private string _visible = GameSession.StartRegionId;
         private Rigidbody2D _player;
@@ -71,6 +74,7 @@ namespace Ashbound.Unity
             TownScenery = VillageSetDressing.Mount(districts, _host, _player.transform, _forestposts);
             Villagers = TownVillagers.Mount(districts, _host);
             _village.Add(districts.gameObject);
+            BuildInn();
         }
 
         private void BuildGrayboxes()
@@ -106,6 +110,87 @@ namespace Ashbound.Unity
             var dock = RegionGraybox.DockExit;
             var villageExit = AddEntrance(dock.Id, dock.Title, transform, _host.EntrancePosition(dock.Id, dock.X, dock.Y));
             _village.Add(villageExit.gameObject);
+        }
+
+        // V01: 별도 실내 원화와 가구 충돌. 기본 그래프와 같은 지역 ID를 사용한다.
+        private void BuildInn()
+        {
+            var root = Child("재 묻은 등불 여관 · 실내",transform,Vector2.zero);
+            _areas.Add(RegionGraybox.InnId,root.gameObject);
+            const int w=320,h=180;
+            var pixels=new Color32[w*h];
+            var random=new System.Random(184);
+            void P(int x,int y,Color32 c){ if(x>=0&&x<w&&y>=0&&y<h)pixels[y*w+x]=c; }
+            void R(int x,int y,int width,int height,Color32 c)
+            { for(int yy=y;yy<y+height;yy++)for(int xx=x;xx<x+width;xx++)P(xx,yy,c); }
+            Color32 C(int red,int green,int blue)=>new Color32((byte)red,(byte)green,(byte)blue,255);
+            R(0,0,w,h,C(21,20,22));
+            // 발이 닿는 방은 널판이고 외부는 어둡게 비운다.
+            for(int y=23;y<159;y++)for(int x=29;x<291;x++)
+            {
+                int n=random.Next(0,9);
+                int shade=((y-23)/8)%2*5;
+                P(x,y,(y-23)%8==0|| (x+((y-23)/8%3)*19)%53==0
+                    ?C(58,43,35):C(91+shade+n,66+shade+n,46+shade+n));
+            }
+            R(24,153,272,16,C(43,38,38));
+            for(int y=153;y<169;y+=5)for(int x=25;x<294;x+=18)
+                R(x+(y%2)*6,y,15,3,C(74,65,62));
+            R(24,20,5,149,C(45,35,31));R(291,20,5,149,C(45,35,31));
+            R(24,19,121,5,C(43,34,31));R(175,19,121,5,C(43,34,31));
+            // 벽난로, 책장, 창문, 바닥 러그.
+            R(43,153,39,20,C(68,65,64));R(49,150,27,14,C(29,25,28));R(52,151,20,5,C(141,63,31));
+            R(57,156,8,8,C(222,126,49));R(60,159,3,5,C(250,191,88));
+            R(116,153,31,13,C(46,58,63));R(118,155,27,9,C(86,103,102));R(131,153,2,13,C(49,45,43));
+            R(230,153,32,13,C(61,43,34));for(int x=233;x<259;x+=5)R(x,155,3,8,C(112,86,51));
+            R(127,42,66,34,C(86,48,43));R(130,45,60,28,C(116,64,51));R(133,48,54,22,C(88,47,44));
+            for(int x=137;x<186;x+=8)R(x,53,4,12,C(132,101,66));
+            // 가구의 발 위치는 아래 AddInnSolid와 일치한다.
+            void Table(int x,int y,int width,int height)
+            {
+                R(x,y,width,height,C(45,33,29));R(x+2,y+3,width-4,height-5,C(112,78,48));
+                R(x+3,y+height-3,width-6,2,C(155,108,64));
+                R(x+5,y-3,4,4,C(48,34,30));R(x+width-9,y-3,4,4,C(48,34,30));
+                R(x+width/2-3,y+5,6,5,C(171,143,98));R(x+width/2-2,y+6,4,3,C(105,78,54));
+            }
+            Table(80,91,32,21);Table(145,109,32,21);Table(209,91,32,21);
+            R(214,127,62,15,C(47,32,28));R(216,130,58,10,C(124,88,53));R(216,139,58,2,C(158,118,68));
+            for(int x=222;x<272;x+=11){R(x,132,5,6,C(81,69,48));R(x+1,137,3,1,C(165,144,92));}
+            R(41,115,30,29,C(59,40,33));R(44,119,24,22,C(117,84,67));R(45,132,22,8,C(185,173,143));R(44,119,24,12,C(88,99,81));
+            R(84,128,12,16,C(77,53,36));R(85,140,10,2,C(145,103,60));
+            _innArt=new Texture2D(w,h,TextureFormat.RGBA32,false){name="Blackriver Inn - room",filterMode=FilterMode.Point};
+            _innArt.SetPixels32(pixels);_innArt.Apply(false,true);
+            Draw(Child("널판과 가구 원화",root,Vector2.zero).gameObject,_innArt,new Rect(0,0,w,h),Vector2.one*.5f,-2);
+            void Solid(string name,float x,float y,float width,float height)
+            {
+                var collider=Child(name,root,new Vector2(x,y)).gameObject.AddComponent<BoxCollider2D>();
+                collider.size=new Vector2(width,height);
+            }
+            Solid("북쪽 벽",0,4.0f,17f,.7f);
+            Solid("서쪽 벽",-8.3f,0,.65f,9f);Solid("동쪽 벽",8.3f,0,.65f,9f);
+            Solid("남쪽 벽 왼쪽",-4.65f,-4.25f,7.1f,.5f);Solid("남쪽 벽 오른쪽",4.65f,-4.25f,7.1f,.5f);
+            Solid("왼쪽 탁자",-4,0.7f,1.8f,1f);Solid("중앙 탁자",.05f,1.85f,1.8f,1f);Solid("오른쪽 탁자",4.05f,.7f,1.8f,1f);
+            Solid("카운터",5.3f,2.8f,3.75f,.65f);Solid("침상",-6.5f,2.45f,1.75f,1.45f);
+            Solid("장작 상자",-4.4f,2.85f,.7f,.8f);
+
+            // 여관 주인의 독립 스프라이트. 카운터 앞에서 직접 상호작용할 수 있다.
+            var person=new Color32[16*24];
+            void PersonRect(int x,int y,int width,int height,Color32 c)
+            { for(int yy=y;yy<y+height;yy++)for(int xx=x;xx<x+width;xx++)person[yy*16+xx]=c; }
+            PersonRect(4,1,3,5,C(47,38,33));PersonRect(9,1,3,5,C(47,38,33));
+            PersonRect(3,6,10,11,C(88,64,48));PersonRect(5,7,6,9,C(166,150,116));
+            PersonRect(2,8,2,7,C(151,111,83));PersonRect(12,8,2,7,C(151,111,83));
+            PersonRect(5,17,6,5,C(181,133,99));PersonRect(4,21,8,2,C(64,49,42));
+            PersonRect(6,19,1,1,C(42,34,32));PersonRect(9,19,1,1,C(42,34,32));PersonRect(6,17,4,1,C(94,65,53));
+            _innPerson=new Texture2D(16,24,TextureFormat.RGBA32,false){name="Innkeeper - Mira",filterMode=FilterMode.Point};
+            _innPerson.SetPixels32(person);_innPerson.Apply(false,true);
+            _innkeeper=Child("미라 · 여관 주인",root,new Vector2(5.9f,1.85f));
+            Draw(_innkeeper.gameObject,_innPerson,new Rect(0,0,16,24),new Vector2(.5f,0),3);
+            var door=RegionGraybox.InnDoor;
+            _village.Add(AddEntrance(door.Id,door.Title,transform,_host.EntrancePosition(door.Id,door.X,door.Y)).gameObject);
+            var exit=RegionGraybox.InnExit;
+            AddEntrance(exit.Id,exit.Title,root,_host.EntrancePosition(exit.Id,exit.X,exit.Y));
+            root.gameObject.SetActive(false);
         }
 
         private void PaintBlock(Transform parent, string title, float x, float y,
@@ -275,6 +360,8 @@ namespace Ashbound.Unity
         private void OnDestroy()
         {
             foreach (var sprite in _sprites) if (sprite) Destroy(sprite);
+            if (_innArt) Destroy(_innArt);
+            if (_innPerson) Destroy(_innPerson);
             foreach (var texture in _grayboxTextures.Values) if (texture) Destroy(texture);
         }
     }

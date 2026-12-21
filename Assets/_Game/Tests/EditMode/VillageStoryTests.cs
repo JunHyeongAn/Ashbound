@@ -115,6 +115,32 @@ namespace Ashbound.Tests.EditMode
         }
 
         [Test]
+        public void Inn_TravelPayRecoverAndRestore_WithoutDoubleCharging()
+        {
+            var session = new GameSession();
+            Assert.That(session.LodgeAtInn(), Is.False);
+            int start = session.AbsoluteMinute;
+            Assert.That(session.Travel(RegionGraybox.InnDoor.Id, default, _ => true), Is.True);
+            Assert.That(session.CurrentRegionId, Is.EqualTo(RegionGraybox.InnId));
+            Assert.That(session.AbsoluteMinute, Is.EqualTo(start));
+            Assert.That(session.Combat.Restore(30,50,0,0),Is.True);
+            Assert.That(session.LodgeAtInn(),Is.True);
+            Assert.That(session.World.Coins,Is.EqualTo(2));
+            Assert.That(session.Combat.Health,Is.EqualTo(100));
+            int dawn=session.AbsoluteMinute;
+            Assert.That(dawn,Is.GreaterThan(start));
+            Assert.That(session.LodgeAtInn(),Is.False);
+            Assert.That(session.AbsoluteMinute,Is.EqualTo(dawn));
+            var restored=SaveData.Capture(session,0,-3.35f).Restore();
+            Assert.That(restored.CurrentRegionId,Is.EqualTo(RegionGraybox.InnId));
+            Assert.That(restored.World.Coins,Is.EqualTo(2));
+            Assert.That(restored.World.LodgingNights,Is.EqualTo(1));
+            Assert.That(restored.AbsoluteMinute,Is.EqualTo(dawn));
+            Assert.That(restored.Travel(RegionGraybox.InnExit.Id,default,_=>true),Is.True);
+            Assert.That(restored.CurrentRegionId,Is.EqualTo(GameSession.StartRegionId));
+        }
+
+        [Test]
         public void HomewardJourney_AlwaysHasAnExit_AndLetterOrGrainDoNotGateIt()
         {
             var session = new GameSession();

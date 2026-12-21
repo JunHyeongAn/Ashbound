@@ -195,6 +195,7 @@ namespace Ashbound.Domain
             new[]
             {
                 new RegionDefinition("dock_village", false),
+                new RegionDefinition("blackriver_inn", false),
                 new RegionDefinition("crossroads", false),
                 new RegionDefinition("river_ford", false),
                 new RegionDefinition("mountain_path", false),
@@ -205,6 +206,7 @@ namespace Ashbound.Domain
             },
             new[]
             {
+                new RegionConnection("village_inn", "dock_village", "village_inn_a", "blackriver_inn", "village_inn_b", 0, RegionCondition.Always),
                 new RegionConnection("dock_crossroads", "dock_village", "dock_crossroads_a", "crossroads", "dock_crossroads_b", 10, RegionCondition.Always),
                 new RegionConnection("crossroads_ford", "crossroads", "crossroads_ford_a", "river_ford", "crossroads_ford_b", 10, RegionCondition.Always),
                 new RegionConnection("crossroads_mountain", "crossroads", "crossroads_mountain_a", "mountain_path", "crossroads_mountain_b", 15, RegionCondition.Always),

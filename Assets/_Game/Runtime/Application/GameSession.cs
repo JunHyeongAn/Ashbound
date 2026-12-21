@@ -24,6 +24,13 @@ namespace Ashbound.Application
         public WorldClock Clock => World.Clock;
         public int AbsoluteMinute => Clock.AbsoluteMinute;
 
+        /// <summary>실제 여관에 있을 때만 숙박과 회복을 함께 처리한다.</summary>
+        public bool LodgeAtInn()
+        {
+            if (CurrentRegionId != RegionGraybox.InnId || !Combat.Alive || !World.TryLodge()) return false;
+            return Combat.Restore(Combat.MaximumHealth, CombatResources.MaximumStamina, 0, 0);
+        }
+
         public const string StartRegionId = "dock_village";
         public const string LegacyForestId = "forest";
         public RegionGraph Regions { get; }

@@ -1,7 +1,7 @@
 namespace Ashbound.Domain
 {
     /// <summary>표시 문구와 실제 명령을 분리해 대화가 바뀌어도 다른 행동을 실행하지 않는다.</summary>
-    public enum VillageCommand { None, Share, Ship, Buy, Rest, Pass, Petition, Escort, Persuade, TakeManifest, ShowManifest, CollectSack, DeliverSack }
+    public enum VillageCommand { None, Share, Ship, Buy, Rest, Pass, Petition, Escort, Persuade, TakeManifest, ShowManifest, CollectSack, DeliverSack, Lodge }
 
     /// <summary>현재 장소에서 선택할 수 있는 행동과 결과. 대화창은 실행 직전에 조건을 재확인한다.</summary>
     public static class VillageStory
@@ -162,7 +162,7 @@ namespace Ashbound.Domain
         {
             if (w.Route != GrainRoute.Open)
                 return question == 0 ? "“남쪽 큰길은 갈림길로 이어져요. 강가 길은 비가 오면 미끄러우니 조심하세요.”"
-                    : "“해 뜨기 전에 화덕에 불을 붙여요. 밀가루가 없으면 그날은 쉬어야죠.”";
+                    : "“어머니에게 배운 방식으로 해 뜨기 전에 반죽해요. 불이 난 뒤 여기로 왔는데, 그때 빵 한 덩이가 얼마나 귀한지 알게 됐어요.”";
             if (question == 1)
             {
                 w.ChooseGrainQuest(false);
@@ -213,6 +213,7 @@ namespace Ashbound.Domain
             VillageCommand.Share => "봉인을 끊고 주민에게 배급한다",
             VillageCommand.Ship => "공식 운송을 승인한다",
             VillageCommand.Rest => "다음 새벽까지 잔다",
+            VillageCommand.Lodge => "방을 빌린다 (8닢)",
             VillageCommand.Buy => "빵 한 개를 산다",
             VillageCommand.Pass => "성문을 지나 숲으로 간다",
             VillageCommand.Petition => "제빵사에게 탄원서를 부탁한다",
