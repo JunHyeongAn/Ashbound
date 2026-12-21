@@ -43,8 +43,12 @@ namespace Ashbound.Unity
         private VillageDialogue _dialogueView;
         private VillageInventory _inventory;
         private GUIStyle _guideStyle, _markerStyle;
-        private AudioSource _river, _effects;
-        private AudioClip _riverClip, _bellClip, _inspectClip, _stepClip;
+        private AudioSource _river, _effects, _footsteps;
+        private AudioClip _riverClip, _bellClip, _inspectClip;
+        private AudioClip[] _stepClips;
+        private readonly System.Random _stepRandom = new System.Random();
+        private int _previousStep = -1;
+        private float _nextStepTime;
         private Vector2 _lastFoot;
         private float _stride;
         private bool _followGuide;
@@ -240,6 +244,8 @@ namespace Ashbound.Unity
             if (!InVillage)
             {
                 if (_river) _river.volume = 0;
+                if (_footsteps && _footsteps.isPlaying) _footsteps.Stop();
+                _stride = 0;
                 _nearRiver = false;
                 return;
             }
@@ -290,12 +296,27 @@ namespace Ashbound.Unity
             float distance = Vector2.Distance(now, _lastFoot) / Mathf.Max(.01f, transform.lossyScale.x);
             _lastFoot = now;
             // 재로드·수면·지역 이동 시 좌표 점프는 발소리로 처리하지 않는다.
-            if (GuideBlocked || distance > 1f) { _stride = 0; return; }
+            if (GuideBlocked || distance > 1f)
+            {
+                _stride = 0;
+                if (_footsteps && _footsteps.isPlaying) _footsteps.Stop();
+                return;
+            }
             if (distance <= .001f) return;
             _stride += distance;
-            if (_stride < .65f) return;
-            _stride %= .65f;
-            if (_effects && _stepClip) _effects.PlayOneShot(_stepClip, .3f);
+            const float stepDistance = .95f;
+            _stride = Mathf.Min(_stride, stepDistance);
+            if (_stride < stepDistance || Time.unscaledTime < _nextStepTime ||
+                !_footsteps || _footsteps.isPlaying || _stepClips == null || _stepClips.Length == 0) return;
+            _stride = 0;
+            _nextStepTime = Time.unscaledTime + .27f;
+            int index = _stepRandom.Next(_stepClips.Length);
+            if (index == _previousStep && _stepClips.Length > 1) index = (index + 1) % _stepClips.Length;
+            _previousStep = index;
+            _footsteps.pitch = .93f + (float)_stepRandom.NextDouble() * .10f;
+            _footsteps.volume = .12f + (float)_stepRandom.NextDouble() * .04f;
+            _footsteps.clip = _stepClips[index];
+            _footsteps.Play();
         }
 
         // 임시 합성 음향: 외부 저작물 없이 반복 재생되는 강물과 짧은 금속 종, 조사 피드백.
@@ -320,9 +341,6 @@ namespace Ashbound.Unity
                 else if (kind == 1)
                     samples[i] = (.36f * Mathf.Sin(2 * Mathf.PI * 196f * t) +
                         .14f * Mathf.Sin(2 * Mathf.PI * 493f * t)) * Mathf.Exp(-3.6f * t) * Mathf.Clamp01(t * 100);
-                else if (kind == 3)
-                    samples[i] = (smooth * .8f + noise * .12f) *
-                        Mathf.Exp(-23f * t) * Mathf.Clamp01(t * 150);
                 else
                     samples[i] = .22f * Mathf.Sin(2 * Mathf.PI * (430f * t - 350f * t * t)) *
                         Mathf.Exp(-18f * t) * Mathf.Clamp01(t * 120);
@@ -337,7 +355,7 @@ namespace Ashbound.Unity
             _riverClip = MakeSound("나루 강물 임시 환경음", 0, 6f);
             _bellClip = MakeSound("나루 종 임시 효과음", 1, 1.8f);
             _inspectClip = MakeSound("조사 임시 효과음", 2, .22f);
-            _stepClip = MakeSound("마른 길 발소리 임시 효과음", 3, .16f);
+
             _river = gameObject.AddComponent<AudioSource>();
             _river.playOnAwake = false;
             _river.spatialBlend = 0;
@@ -348,6 +366,21 @@ namespace Ashbound.Unity
             _effects = gameObject.AddComponent<AudioSource>();
             _effects.playOnAwake = false;
             _effects.spatialBlend = 0;
+
+            // 원본 발소리 에셋만 사용한다. 에셋 누락 시 거친 합성음을 재생하지 않는다.
+            _stepClips = Resources.LoadAll<AudioClip>("Footsteps");
+            System.Array.Sort(_stepClips, (a, b) => string.CompareOrdinal(a.name, b.name));
+            var footstepChannel = new GameObject("여행자 발소리");
+            footstepChannel.transform.SetParent(transform, false);
+            _footsteps = footstepChannel.AddComponent<AudioSource>();
+            _footsteps.playOnAwake = false;
+            _footsteps.loop = false;
+            _footsteps.spatialBlend = 0;
+            _footsteps.volume = .14f;
+            var lowPass = footstepChannel.AddComponent<AudioLowPassFilter>();
+            lowPass.cutoffFrequency = 2200f;
+            lowPass.lowpassResonanceQ = 1f;
+            if (_stepClips.Length == 0) Debug.LogWarning("[Audio] Footsteps 리소스가 없습니다.", this);
         }
 
         private string GuideText(WorldState w, out string target)
@@ -367,7 +400,7 @@ namespace Ashbound.Unity
                         return "[제안] 마지막 곡물\n제빵사는 곡물이 모자라 도움을 구하고 있다. 대화에서 도울지 결정하자. 빵을 살 필요는 없다.";
                     default:
                         target = Post("npc.baker") ? "npc.baker" : "market";
-                        return "시장의 제빵사에게 말을 걸어 보자. 도움을 구하고 있는 듯하다."
+                        return "시장의 제빵사에게 말을 걸어 보자. 도움을 구하고 있는 듯하다.";
                 }
             }
             target = ForestTravel.ToCrossroads;
@@ -490,7 +523,7 @@ namespace Ashbound.Unity
             if (_riverClip) Destroy(_riverClip);
             if (_bellClip) Destroy(_bellClip);
             if (_inspectClip) Destroy(_inspectClip);
-            if (_stepClip) Destroy(_stepClip);
+            if (_footsteps) Destroy(_footsteps.gameObject);
             if (_font) Destroy(_font);
         }
     }

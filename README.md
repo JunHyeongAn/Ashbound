@@ -860,6 +860,12 @@ Play를 끈 상태에서 **Ashbound → 게임 설정 → CH01 지역·출입구
 
 **검증 계획:** PlayMode의 `Opening_SkipReleasesInputWithoutAcceptingQuest`, `Opening_ApproachesRealBakerBeforeQuestOffer` 2건을 추가했다. 기존 회귀는 오프닝을 건너뛴 조작 상태에서 실행하도록 테스트 픽스처만 설정했다. Windows Unity 6000.3.24f1의 새 회차에서 전체 재생, 컷 넘김, 스킵, 제빵사 접근 실패 대체 경로, 입력 해제, 시계 유지, 수락 후 안내, F5/F9 재생 방지, 16:9/4:3 자막, 음량 0을 확인한다. 현재 환경에서는 Unity 컴파일·PlayMode·화면 및 음향 검수 미실행. 따라서 AB-064 전체 완료 및 품질 승인은 보류한다.
 
+### 2.28 나루 발소리 개선
+
+기존 짧은 합성 노이즈 발소리는 제거했다. Kenney RPG Audio 1.0의 `footstep00.ogg`, `footstep02.ogg`, `footstep06.ogg`, `footstep09.ogg` 원본 네 종(CC0 1.0)을 `Assets/_Game/Resources/Footsteps`에 포함한다. 전용 AudioSource와 2.2kHz 로우패스 필터를 적용해 강물·종·조사음에는 영향을 주지 않는다. 0.95칸 이동마다 재생하고 최소 간격 0.27초, 이전 클립 종료 확인, 연속 동일 샘플 방지, 피치 0.93~1.03 및 음량 0.12~0.16의 변화를 적용한다. 대화·연출·인벤토리 및 지역 이동 시 발소리를 정지한다. 실제 표면별 음원 구분은 후속 범위다.
+
+출처: [Kenney RPG Audio](https://kenney.nl/assets/rpg-audio), [원본 파일 및 CC0 출처 기록](https://github.com/euuuuuuan/moonshard-warden-public/blob/main/CREDITS.md), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). 파일은 원본 바이트 그대로 포함하며 음색 조정은 런타임에 적용한다. Unity에서 걷기/정지/대화/지역 이동 및 실제 청음 확인 필요. 이전 도입 안내의 누락된 세미콜론도 함께 수정했다.
+
 ## 3. 첫 플레이 경험
 
 작은 강변 마을에서 시작한다. 아침에는 생선 상자가 길에 쌓이고 저녁에는 나룻배가 묶인다. 기근이 심해지면 시장의 빈 천막과 멈춘 화덕으로 변화가 보인다. 직접 제작한 도트, 실루엣, 팔레트와 효과음을 쓴다. 해가 뜨면 배급소 앞에 늘어선 빈 그릇과 지난밤에 걸어 잠근 빗장이 보인다. 사건을 겪은 뒤에는 어떤 집이 다시 화덕에 불을 지피는지 살필 수 있다.
