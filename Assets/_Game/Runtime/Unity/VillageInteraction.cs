@@ -44,8 +44,10 @@ namespace Ashbound.Unity
         private VillageInventory _inventory;
         private GUIStyle _guideStyle, _markerStyle;
         private AudioSource _river, _effects;
-        private AudioClip _riverClip, _bellClip, _inspectClip;
-        private bool _showGuide = true, _followGuide;
+        private AudioClip _riverClip, _bellClip, _inspectClip, _stepClip;
+        private Vector2 _lastFoot;
+        private float _stride;
+        private bool _followGuide;
         private bool _nearRiver;
         private GrainRoute _lastRoute;
         private bool _lastApplied;
@@ -239,10 +241,11 @@ namespace Ashbound.Unity
                 _lastApplied = world.Applied;
                 _followGuide = false;
                 _nearRiver = false;
+                _stride = 0;
+                if (_player) _lastFoot = _player.position;
             }
             if (!GuideBlocked && Keyboard.current?.jKey.wasPressedThisFrame == true)
             {
-                _showGuide = true;
                 _followGuide = !_followGuide;
             }
             if (!GuideBlocked && (_lastRoute != world.Route || _lastApplied != world.Applied))
@@ -251,6 +254,7 @@ namespace Ashbound.Unity
                 _lastRoute = world.Route;
                 _lastApplied = world.Applied;
             }
+            UpdateFootsteps();
             var dock = Post("dock");
             if (!_river || !dock || !_player) return;
             float distance = Vector2.Distance(_player.position, dock.position) / Mathf.Max(.01f, transform.lossyScale.x);
@@ -261,6 +265,21 @@ namespace Ashbound.Unity
                 if (_effects && _bellClip) _effects.PlayOneShot(_bellClip, .22f);
             }
             if (distance > 9f) _nearRiver = false;
+        }
+
+        private void UpdateFootsteps()
+        {
+            if (!_player) return;
+            Vector2 now = _player.position;
+            float distance = Vector2.Distance(now, _lastFoot) / Mathf.Max(.01f, transform.lossyScale.x);
+            _lastFoot = now;
+            // 재로드·수면·지역 이동 시 좌표 점프는 발소리로 처리하지 않는다.
+            if (GuideBlocked || distance > 1f) { _stride = 0; return; }
+            if (distance <= .001f) return;
+            _stride += distance;
+            if (_stride < .65f) return;
+            _stride %= .65f;
+            if (_effects && _stepClip) _effects.PlayOneShot(_stepClip, .3f);
         }
 
         // 임시 합성 음향: 외부 저작물 없이 반복 재생되는 강물과 짧은 금속 종, 조사 피드백.
@@ -285,6 +304,9 @@ namespace Ashbound.Unity
                 else if (kind == 1)
                     samples[i] = (.36f * Mathf.Sin(2 * Mathf.PI * 196f * t) +
                         .14f * Mathf.Sin(2 * Mathf.PI * 493f * t)) * Mathf.Exp(-3.6f * t) * Mathf.Clamp01(t * 100);
+                else if (kind == 3)
+                    samples[i] = (smooth * .8f + noise * .12f) *
+                        Mathf.Exp(-23f * t) * Mathf.Clamp01(t * 150);
                 else
                     samples[i] = .22f * Mathf.Sin(2 * Mathf.PI * (430f * t - 350f * t * t)) *
                         Mathf.Exp(-18f * t) * Mathf.Clamp01(t * 120);
@@ -299,6 +321,7 @@ namespace Ashbound.Unity
             _riverClip = MakeSound("나루 강물 임시 환경음", 0, 6f);
             _bellClip = MakeSound("나루 종 임시 효과음", 1, 1.8f);
             _inspectClip = MakeSound("조사 임시 효과음", 2, .22f);
+            _stepClip = MakeSound("마른 길 발소리 임시 효과음", 3, .16f);
             _river = gameObject.AddComponent<AudioSource>();
             _river.playOnAwake = false;
             _river.spatialBlend = 0;
@@ -368,7 +391,7 @@ namespace Ashbound.Unity
 
         private void DrawVillageGuide()
         {
-            if (!InVillage || GuideBlocked || !_showGuide || Event.current.type != EventType.Repaint) return;
+            if (!InVillage || GuideBlocked || Event.current.type != EventType.Repaint) return;
             if (_guideStyle == null)
             {
                 _guideStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, wordWrap = true, padding = new RectOffset(9, 9, 5, 5) };
@@ -377,8 +400,13 @@ namespace Ashbound.Unity
             }
             var w = _host.Session.World;
             string body = GuideText(w, out string target);
-            float width = Mathf.Min(330, Screen.width * .45f);
-            var panel = new Rect(Screen.width - width - 10, 10, width, 138);
+            var salt = w.Events.Find(WorldEventLedger.SaltWagon);
+            bool letterKnown = salt != null && salt.FirstSource == WorldEventLedger.Letter;
+            string clue = letterKnown
+                ? "그을린 편지 · 윤슬 / 말린 배꽃. 남쪽 갈림길에서 다른 여행길을 살펴볼 수 있다."
+                : "동쪽 검은 강 나루에서 낯선 종소리가 들린다.";
+            float width = Mathf.Min(380, Screen.width * .46f);
+            var panel = new Rect(Screen.width - width - 10, 10, width, 196);
             Color old = GUI.color;
             GUI.color = new Color32(27, 25, 31, 230);
             GUI.DrawTexture(panel, Texture2D.whiteTexture);
@@ -387,7 +415,9 @@ namespace Ashbound.Unity
             GUI.Label(new Rect(panel.x, panel.y, width, 30), "나루 · 여행자의 단서", _guideStyle);
             _guideStyle.normal.textColor = new Color32(232, 223, 205, 255);
             GUI.Label(new Rect(panel.x, panel.y + 28, width, 82), body, _guideStyle);
-            GUI.Label(new Rect(panel.x, panel.y + 107, width, 30),
+            _guideStyle.normal.textColor = new Color32(192, 186, 168, 255);
+            GUI.Label(new Rect(panel.x, panel.y + 108, width, 57), clue, _guideStyle);
+            GUI.Label(new Rect(panel.x, panel.y + 165, width, 30),
                 _followGuide ? "J  길 안내 끄기" : "J  길 안내 켜기 · E 길게 조사", _guideStyle);
             if (w.Route == GrainRoute.Open)
             {
@@ -395,7 +425,6 @@ namespace Ashbound.Unity
                 if (!_followGuide || target != "npc.boatman") DrawMarker("npc.boatman", "!", false);
                 if (!_followGuide || target != "warehouse") DrawMarker("warehouse", "!", false);
             }
-            var salt = w.Events.Find(WorldEventLedger.SaltWagon);
             if (salt != null && salt.PlayerStatus == PlayerEventStatus.Undiscovered)
                 DrawMarker("town_wharf", "?", false);
             if (_followGuide) DrawMarker(target, "◆", true);
@@ -431,6 +460,7 @@ namespace Ashbound.Unity
             if (_riverClip) Destroy(_riverClip);
             if (_bellClip) Destroy(_bellClip);
             if (_inspectClip) Destroy(_inspectClip);
+            if (_stepClip) Destroy(_stepClip);
             if (_font) Destroy(_font);
         }
     }
