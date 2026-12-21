@@ -874,6 +874,14 @@ Play를 끈 상태에서 **Ashbound → 게임 설정 → CH01 지역·출입구
 - `GrainErrandStage`(None/Manifest/Permit/Carrying/Delivered)를 v7 선택 필드에 저장하고, 합법 반출과 구형 불법 배급의 경비 기억을 구분한다. 기존 저장의 필드 누락은 None. 인벤토리에 장부/허가/포대를 표시하고 실제 포대의 대기·운반·전달 스프라이트를 연동한다. HUD는 수락한 심부름의 다음 행동만 간단히 안내하고 완료·거절 시 숨긴다.
 - 회귀 1건 추가: 허가 전 수거 불가, 장부·허가·포대 중복 방지, 운반 상태 저장 복원, 합법 반출의 북문 통행과 재입고. Unity 컴파일/PlayMode/실제 플레이는 미검증. 일꾼의 나머지 포대 운반은 대사와 예약으로 표현하며 별도 운반 AI는 미구현.
 
+### 2.30 지면별 발소리 (나루)
+
+마을 원화의 도로 중심선/작은 흙길/돌 포장 타원/부두 널판 범위를 `VillageDistricts.SurfaceAt`에 연결했다. Grass/Dirt/Stone/Wood에 별도의 음원 그룹을 재생한다. 누락 그룹은 무음과 경고로 처리하며 돌 소리로 대체하지 않는다. 원화 생성 좌표 기반 근사이며 나루 외 지역은 기존처럼 발소리가 없다.
+
+- 풀·나무: Kenney Impact Sounds, CC0 1.0, [원본 팩](https://kenney.nl/assets/impact-sounds), [보관본](https://github.com/iree-gd/iree.gd/tree/9db7d7069a9ad75c77e9b5657d1ae5bdf615a6bc/sample/assets/audio/impact). 각각 000~001 OGG.
+- 흙: Little Robot Sound Factory (www.littlerobotsoundfactory.com), Fantasy Sound Effects Library, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [작품 모음](https://freesound.org/people/LittleRobotSoundFactory/packs/16687/), [OGG 보관본 및 크레딧](https://github.com/stefandevai/ysamba/tree/dd02cdf4a8e811f97f78ed0b80b660c08bd03731/data/audio). `footstep_dirt_00~01.ogg`는 OGG 그대로, 런타임 필터·피치·음량 조정만 한다. Resources/Footsteps/CREDITS.txt에도 출처를 보존한다.
+- 지면 네 종류 좌표 테스트 추가. Unity 컴파일, 실제 청음 및 플레이 테스트는 미실행.
+
 ## 3. 첫 플레이 경험
 
 작은 강변 마을에서 시작한다. 아침에는 생선 상자가 길에 쌓이고 저녁에는 나룻배가 묶인다. 기근이 심해지면 시장의 빈 천막과 멈춘 화덕으로 변화가 보인다. 직접 제작한 도트, 실루엣, 팔레트와 효과음을 쓴다. 해가 뜨면 배급소 앞에 늘어선 빈 그릇과 지난밤에 걸어 잠근 빗장이 보인다. 사건을 겪은 뒤에는 어떤 집이 다시 화덕에 불을 지피는지 살필 수 있다.

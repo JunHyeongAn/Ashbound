@@ -45,7 +45,9 @@ namespace Ashbound.Unity
         private GUIStyle _guideStyle, _markerStyle;
         private AudioSource _river, _effects, _footsteps;
         private AudioClip _riverClip, _bellClip, _inspectClip;
-        private AudioClip[] _stepClips;
+        private AudioClip[][] _surfaceSteps;
+        private AudioLowPassFilter _stepFilter;
+        private VillageSurface _lastSurface;
         private readonly System.Random _stepRandom = new System.Random();
         private int _previousStep = -1;
         private float _nextStepTime;
@@ -307,15 +309,23 @@ namespace Ashbound.Unity
             const float stepDistance = .95f;
             _stride = Mathf.Min(_stride, stepDistance);
             if (_stride < stepDistance || Time.unscaledTime < _nextStepTime ||
-                !_footsteps || _footsteps.isPlaying || _stepClips == null || _stepClips.Length == 0) return;
+                !_footsteps || _footsteps.isPlaying || _surfaceSteps == null) return;
+            Vector2 local = transform.InverseTransformPoint(now);
+            var surface = VillageDistricts.SurfaceAt(local.x,local.y);
+            var clips = _surfaceSteps[(int)surface];
+            if (clips == null || clips.Length == 0) { _stride = 0; return; }
+            if (_lastSurface != surface) { _previousStep = -1; _lastSurface = surface; }
             _stride = 0;
             _nextStepTime = Time.unscaledTime + .27f;
-            int index = _stepRandom.Next(_stepClips.Length);
-            if (index == _previousStep && _stepClips.Length > 1) index = (index + 1) % _stepClips.Length;
+            int index = _stepRandom.Next(clips.Length);
+            if (index == _previousStep && clips.Length > 1) index = (index + 1) % clips.Length;
             _previousStep = index;
-            _footsteps.pitch = .93f + (float)_stepRandom.NextDouble() * .10f;
-            _footsteps.volume = .12f + (float)_stepRandom.NextDouble() * .04f;
-            _footsteps.clip = _stepClips[index];
+            _footsteps.pitch = .96f + (float)_stepRandom.NextDouble() * .10f;
+            float volume = surface == VillageSurface.Grass ? .15f : surface == VillageSurface.Dirt ? .12f : .13f;
+            _footsteps.volume = volume * (.9f + (float)_stepRandom.NextDouble() * .2f);
+            if (_stepFilter) _stepFilter.cutoffFrequency = surface == VillageSurface.Grass ? 5200f :
+                surface == VillageSurface.Dirt ? 2900f : surface == VillageSurface.Wood ? 2800f : 2200f;
+            _footsteps.clip = clips[index];
             _footsteps.Play();
         }
 
@@ -368,8 +378,13 @@ namespace Ashbound.Unity
             _effects.spatialBlend = 0;
 
             // 원본 발소리 에셋만 사용한다. 에셋 누락 시 거친 합성음을 재생하지 않는다.
-            _stepClips = Resources.LoadAll<AudioClip>("Footsteps");
-            System.Array.Sort(_stepClips, (a, b) => string.CompareOrdinal(a.name, b.name));
+            var allSteps = Resources.LoadAll<AudioClip>("Footsteps");
+            System.Array.Sort(allSteps, (a,b) => string.CompareOrdinal(a.name,b.name));
+            _surfaceSteps = new AudioClip[4][];
+            _surfaceSteps[(int)VillageSurface.Grass] = System.Array.FindAll(allSteps, a => a.name.StartsWith("footstep_grass_", StringComparison.Ordinal));
+            _surfaceSteps[(int)VillageSurface.Dirt] = System.Array.FindAll(allSteps, a => a.name.StartsWith("footstep_dirt_", StringComparison.Ordinal));
+            _surfaceSteps[(int)VillageSurface.Stone] = System.Array.FindAll(allSteps, a => a.name.StartsWith("footstep", StringComparison.Ordinal) && !a.name.Contains("_"));
+            _surfaceSteps[(int)VillageSurface.Wood] = System.Array.FindAll(allSteps, a => a.name.StartsWith("footstep_wood_", StringComparison.Ordinal));
             var footstepChannel = new GameObject("여행자 발소리");
             footstepChannel.transform.SetParent(transform, false);
             _footsteps = footstepChannel.AddComponent<AudioSource>();
@@ -377,10 +392,11 @@ namespace Ashbound.Unity
             _footsteps.loop = false;
             _footsteps.spatialBlend = 0;
             _footsteps.volume = .14f;
-            var lowPass = footstepChannel.AddComponent<AudioLowPassFilter>();
-            lowPass.cutoffFrequency = 2200f;
-            lowPass.lowpassResonanceQ = 1f;
-            if (_stepClips.Length == 0) Debug.LogWarning("[Audio] Footsteps 리소스가 없습니다.", this);
+            _stepFilter = footstepChannel.AddComponent<AudioLowPassFilter>();
+            _stepFilter.cutoffFrequency = 2200f;
+            _stepFilter.lowpassResonanceQ = 1f;
+            for (int i=0; i<_surfaceSteps.Length; i++)
+                if (_surfaceSteps[i].Length == 0) Debug.LogWarning("[Audio] 지면 발소리 누락: " + (VillageSurface)i, this);
         }
 
         private string GuideText(WorldState w, out string target)

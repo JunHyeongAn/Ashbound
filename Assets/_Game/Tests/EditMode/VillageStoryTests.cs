@@ -114,6 +114,13 @@ namespace Ashbound.Tests.EditMode
             Assert.That(restored.ChooseGrainQuest(false), Is.False);
         }
 
+        [TestCase(0f,0f,VillageSurface.Stone)]
+        [TestCase(-14.5f,0f,VillageSurface.Dirt)]
+        [TestCase(-19f,6f,VillageSurface.Grass)]
+        [TestCase(16f,-4f,VillageSurface.Wood)]
+        public void GroundSurface_MatchesVillageArtwork(float x,float y,VillageSurface surface)
+            => Assert.That(VillageDistricts.SurfaceAt(x,y), Is.EqualTo(surface));
+
         [Test]
         public void LocalGrain_ManifestPermitPhysicalDelivery_RestoresWithoutIllegalPenalty()
         {
