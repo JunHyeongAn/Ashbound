@@ -269,6 +269,44 @@ namespace Ashbound.Tests.PlayMode
             Assert.That(travel.Entrance("aqueduct_shortcut_b"), Is.Null);
         }
 
+        /// <summary>실제 E 입력으로 출입구를 사용하며 같은 홀드로 다시 이동하지 않는다.</summary>
+        [UnityTest, Category("AB-051")]
+        public IEnumerator RegionEntrance_KeyboardHoldMovesOnceUntilReleased()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneUtility.GetBuildIndexByScenePath(Path));
+            yield return null;
+            var host = Object.FindFirstObjectByType<SessionHost>();
+            host.GetComponent<VillageSave>().enabled = false;
+            host.GetComponent<VillageDaylight>().PreviewMinute = 480;
+            var travel = host.GetComponent<ForestTravel>();
+            var interaction = host.GetComponent<VillageInteraction>();
+            var body = host.GetComponentInChildren<PlayerMotor>().GetComponent<Rigidbody2D>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var session = host.Session;
+            int start = session.AbsoluteMinute;
+            try
+            {
+                body.position = travel.Entrance(ForestTravel.ToCrossroads).position;
+                Physics2D.SyncTransforms();
+                yield return null;
+                Assert.That(interaction.CurrentId, Is.EqualTo(ForestTravel.ToCrossroads));
+                float hold = InputSystem.settings.defaultHoldTime + .25f;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
+                yield return new WaitForSecondsRealtime(hold);
+                Assert.That(session.CurrentRegionId, Is.EqualTo(ForestTravel.Crossroads));
+                yield return new WaitForSecondsRealtime(hold);
+                Assert.That(session.AbsoluteMinute, Is.EqualTo(start + 10));
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+                Assert.That(interaction.CurrentId, Is.EqualTo(ForestTravel.ToVillage));
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
+                yield return new WaitForSecondsRealtime(hold);
+                Assert.That(session.CurrentRegionId, Is.EqualTo(Ashbound.Application.GameSession.StartRegionId));
+                Assert.That(session.AbsoluteMinute, Is.EqualTo(start + 20));
+            }
+            finally { InputSystem.RemoveDevice(keyboard); }
+        }
+
         /// <summary>두 번째 질문의 분기가 첫 질문의 대사를 바꾸지 않는지 확인한다.</summary>
         [UnityTest, Category("AB-015")]
         public IEnumerator ScriptCopy_IndependentSecondAnswer()
