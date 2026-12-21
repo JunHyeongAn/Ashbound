@@ -4,17 +4,19 @@ using Ashbound.Domain;
 
 namespace Ashbound.Application
 {
-    /// <summary>F01 전용 버전 2. JsonUtility가 읽는 필드 이름과 규칙 배열 순서를 유지한다.</summary>
+    /// <summary>버전 5 지역 식별자 저장. 이전 F01 필드 이름과 규칙 배열 순서는 유지한다.</summary>
     [Serializable]
     public sealed class SaveData
     {
-        public const int CurrentVersion = 4;
+        public const int CurrentVersion = 5;
         public int version;
         public int[] outcomes;
         public int equipped;
         public int[] condition;
-        /// <summary>v1은 마을 고정, v2는 village 또는 forest다.</summary>
+        /// <summary>v1은 마을 고정, v2~4는 village/forest, v5는 지역 ID의 호환 표현이다.</summary>
         public string area;
+        public string regionId;
+        public string entranceId;
         public string eventId;
         public int[] rules;
         public int minute;
@@ -23,7 +25,9 @@ namespace Ashbound.Application
         public float tileX, tileY;
         public string endMarker;
 
-        /// <summary>화면 배율 변경에 무관한 마을 로컬 좌표를 기록한다.</summary>
+        private static string AreaName(string region) => region == GameSession.StartRegionId ? "village" : region;
+
+        /// <summary>화면 배율 변경에 무관한 지역 로컬 좌표를 기록한다.</summary>
         public static SaveData Capture(GameSession session, float x, float y)
         {
             var w = session.World;
@@ -36,8 +40,9 @@ namespace Ashbound.Application
                 minute = session.AbsoluteMinute, fraction = w.Clock.MinuteOfDay % 1,
                 route = (int)w.Route, decision = w.DecisionMinute,
                 boughtBefore = w.BoughtBeforeDawn, boughtAfter = w.Bread - w.BoughtBeforeDawn,
-                coins = w.Coins, stock = w.Stock, tileX = x, tileY = y, area = session.InForest ? "forest" : "village",
-                outcomes = session.Outcomes(), equipped = session.Equipment.Slot, condition = session.Equipment.Snapshot(), endMarker = "ashbound-v4"
+                coins = w.Coins, stock = w.Stock, tileX = x, tileY = y, area = AreaName(session.CurrentRegionId),
+                regionId = session.CurrentRegionId, entranceId = session.LastEntranceId,
+                outcomes = session.Outcomes(), equipped = session.Equipment.Slot, condition = session.Equipment.Snapshot(), endMarker = "ashbound-v5"
             };
         }
 
@@ -52,10 +57,19 @@ namespace Ashbound.Application
             if (version > CurrentVersion) throw new NotSupportedException("더 새 버전의 저장 파일입니다.");
             Require(eventId == "event.grain");
             if (version == 1) Require(endMarker == "ashbound-v1" && string.IsNullOrEmpty(area));
-            else Require(((version == 2 && endMarker == "ashbound-v2") || (version == 3 && endMarker == "ashbound-v3") || (version == 4 && endMarker == "ashbound-v4")) && (area == "forest" || area == "village"));
+            else if (version >= 2 && version <= 4)
+                Require(endMarker == "ashbound-v" + version && (area == "forest" || area == "village"));
+            else Require(version == 5 && endMarker == "ashbound-v5" &&
+                !string.IsNullOrEmpty(regionId) && area == AreaName(regionId));
+            string targetRegion = version < 5
+                ? (area == "forest" ? GameSession.LegacyForestId : GameSession.StartRegionId)
+                : regionId;
             Require(rules != null && rules.Length == 13 && minute >= WorldTime.StartMinute &&
                 minute < int.MaxValue - 2880 && fraction >= 0 && fraction < 1);
-            Require(Math.Abs(tileX) <= 8 && Math.Abs(tileY) <= 4.25f);
+            bool legacyMap = targetRegion == GameSession.StartRegionId || targetRegion == GameSession.LegacyForestId;
+            // 신규 맵의 실제 경계/충돌 검사는 AB-048에서 담당한다. 여기서는 비정상 수치만 차단한다.
+            Require(Math.Abs(tileX) <= (legacyMap ? 8 : 128) &&
+                Math.Abs(tileY) <= (legacyMap ? 4.25f : 128));
             var r = new WorldRules(rules[0],rules[1],rules[2],rules[3],rules[4],rules[5],rules[6],
                 rules[7],rules[8],rules[9],rules[10],rules[11],rules[12]);
             Require(boughtBefore >= 0 && boughtBefore <= r.Stock && boughtAfter >= 0 && boughtAfter <= 99);
@@ -76,7 +90,7 @@ namespace Ashbound.Application
             Require(w.Applied || boughtAfter == 0);
             for (int i=0; i<boughtAfter; i++) Require(w.BuyBread());
             Require(coins == w.Coins && stock == w.Stock);
-            if (version == 4)
+            if (version >= 4)
             {
                 Require(outcomes != null && outcomes.Length == 3);
                 for (int i=0;i<3;i++)
@@ -86,7 +100,7 @@ namespace Ashbound.Application
                 }
             }
             if (version >= 3) Require(candidate.Equipment.Restore(equipped,condition));
-            candidate.RestoreArea(area == "forest");
+            Require(candidate.RestoreRegion(targetRegion, version < 5 ? null : entranceId));
             return candidate;
         }
     }

@@ -19,21 +19,61 @@ namespace Ashbound.Application
         public WorldClock Clock => World.Clock;
         public int AbsoluteMinute => Clock.AbsoluteMinute;
 
-        /// <summary>지역은 회차에 귀속된다. 이동 중에도 같은 시계와 예약을 유지한다.</summary>
-        public bool InForest { get; private set; }
+        public const string StartRegionId = "dock_village";
+        public const string LegacyForestId = "forest";
+        public RegionGraph Regions { get; } = RegionGraph.CreateCh01();
 
-        /// <summary>출발 시 성문을 검사한다. 밖에서 통행 금지가 발효되어도 귀환은 허용한다.</summary>
+        /// <summary>지역은 회차에 귀속된다. 이동 중에도 같은 시계와 예약을 유지한다.</summary>
+        public string CurrentRegionId { get; private set; } = StartRegionId;
+
+        /// <summary>마지막 도착 출입구. 새 게임이나 이전 버전에서 이관하면 비어 있을 수 있다.</summary>
+        public string LastEntranceId { get; private set; }
+
+        /// <summary>기존 마을/숲 화면 어댑터의 호환용 읽기 속성이다.</summary>
+        public bool InForest => CurrentRegionId == LegacyForestId;
+
+        /// <summary>기존 마을/숲의 설정 이동 분을 유지한다. 신규 지역에서는 이 호환 명령을 사용할 수 없다.</summary>
         public bool Travel(bool forest, int minutes)
         {
-            if (minutes < 0 || minutes > 180 || forest == InForest || (forest && World.GateBlocked))
+            if (minutes < 0 || minutes > 180 || (forest
+                ? CurrentRegionId != StartRegionId || World.GateBlocked
+                : CurrentRegionId != LegacyForestId))
                 return false;
             Clock.Advance(minutes);
-            InForest = forest;
+            CurrentRegionId = forest ? LegacyForestId : StartRegionId;
+            LastEntranceId = forest ? "village_forest_b" : "village_forest_a";
             return true;
         }
 
-        // 로드 시에는 이미 처리한 이동 시간을 다시 부과하지 않는다.
-        internal void RestoreArea(bool forest) => InForest = forest;
+        /// <summary>그래프 연결로 이동한다. 물리 출입구 및 도착 좌표 확인은 Unity 연결 단계에서 선행한다.</summary>
+        public bool Travel(string entranceId, RegionTravelAccess access)
+        {
+            // 호출자가 기존 F01 성문 금지를 해제할 수 없도록 실제 회차 규칙을 우선한다.
+            var effective = new RegionTravelAccess(access.FordPassable, access.AqueductDiscovered,
+                access.ShortcutOpened, access.LegacyGateBlocked || World.GateBlocked,
+                access.BoatAvailable, access.WithWagon);
+            if (!Regions.TryResolve(CurrentRegionId, entranceId, effective, out var arrival))
+                return false;
+            Clock.Advance(arrival.Minutes);
+            CurrentRegionId = arrival.RegionId;
+            LastEntranceId = arrival.EntranceId;
+            return true;
+        }
+
+        /// <summary>저장된 지역/입구 참조를 검사하고 시간 부과 없이 복원한다.</summary>
+        internal bool RestoreRegion(string regionId, string entranceId)
+        {
+            if (!Regions.ContainsRegion(regionId)) return false;
+            if (string.IsNullOrEmpty(entranceId))
+            {
+                if (regionId != StartRegionId && regionId != LegacyForestId) return false;
+                entranceId = null;
+            }
+            else if (!Regions.ContainsEntrance(regionId, entranceId)) return false;
+            CurrentRegionId = regionId;
+            LastEntranceId = entranceId;
+            return true;
+        }
 
         public GameSession(WorldRules rules = null)
         {

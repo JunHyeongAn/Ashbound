@@ -11,7 +11,7 @@
 | 저장소 | [JunHyeongAn/Ashbound](https://github.com/JunHyeongAn/Ashbound) · 기본 브랜치 `master` |
 | 확인 기준 | 기획 재검토 시점의 구현 기준은 `ed3c734`. §2는 기능별 사용법, §3은 첫 시연 설계다. |
 | 현재 구현 | 마을 사건·거래·일정, 숲 왕복, 전투·장비·스킬, 적 처분과 저장. Unity 통합 검증은 §6 참고 |
-| 다음 | AB-043·045 완료, AB-044 Unity 미확보로 차단. AB-046 지역 그래프 구현 후 자동 검사 및 Unity EditMode 검토. CH01 2/50 완료. |
+| 다음 | AB-043·045 완료, AB-044 Unity 미확보로 차단. AB-046 자동 검사 통과(Unity E 대기), AB-047 세션·v5 저장 이관 구현 및 자동 검사 대기. CH01 2/50 완료. |
 | 검증 대기 | 초기 Windows Play와 AB-003 초기화 로그 확인. 이후 Unity Test Runner 전체 결과 및 편집기 수동 확인 필요 |
 | 첫 시연 목표 | 같은 아침 저장에서 세 경로를 플레이하고 다음 날 시장, 경비, 주민의 차이를 확인한 뒤 재접속해도 유지 |
 | 문서 읽는 순서 | §1.5~1.6 CH01 기획·명세 → §5.1 실행 WBS → §2 실행 → §3 기존 시연 → §4 구조 → §5 기존 작업 → §6 테스트 → §7 커밋과 인계 |
@@ -382,7 +382,7 @@ J로 여는 탭: 사건/소문/발견/인물. 사건 항목은 발견 시각·�
 
 #### 1.6.13 저장과 복원
 
-현행 v4는 지역(마을/숲), 회차 규칙, 위치·시간, 사건, 장비 내구도, 적 최종 처분을 복원한다. 신규 범위에 맞춰 v5 이후 스키마를 단계적으로 도입한다. 예시(완전한 DTO가 아님):
+v4까지는 지역(마을/숲), 회차 규칙, 위치·시간, 사건, 장비 내구도, 적 최종 처분을 복원했다. AB-047에서 v5 지역 ID·입구 이관을 구현하고 나머지 신규 범위는 이후 단계에서 도입한다. 예시(완전한 DTO가 아님):
 
 ```json
 {
@@ -888,6 +888,14 @@ E 입력 → InteractionPresenter → ChooseOutcome(eventId, optionId)
 
 [RegionGraph.cs](Assets/_Game/Runtime/Domain/RegionGraph.cs)는 순수 C# 지역/출입구/연결 정의 및 통행 판정을 제공한다. CreateCh01은 §4.1 JSON 계약의 7개 지역과 별도 호환 숲, 10개 연결을 작성한다. TryResolve는 현재 지역과 출입구 및 RegionTravelAccess 사본을 검사하고 성공 시 반대편 지역/입구/이동 분을 반환한다. 실패 시 null이며 시계·세션을 변경하지 않는다. 중복 지역·연결·출입구, 미등록 참조, 잘못된 시간/조건은 생성 시 거부한다. 기존 성문은 출발만 차단하고 귀환을 허용한다. 폐수로와 배는 수레를 허용하지 않으며 열린 산길은 무료 도보 대안이다. 이 단계는 규칙 구현이며 실제 지역 이동/씬/설정 에셋은 AB-047~050에서 연결한다. [RegionGraphTests.cs](Assets/_Game/Tests/EditMode/RegionGraphTests.cs)와 JSON-코드 일치 Python 검사를 실행한다.
 
+### 4.3 회차 지역 상태 및 저장 v5 · AB-047
+
+GameSession.CurrentRegionId, LastEntranceId를 실제 회차 상태로 사용한다. Regions.CreateCh01 정의에 대한 Travel(entranceId, access)는 조건과 출입구 참조를 먼저 검사하고 성공 시 WorldClock에 연결 분을 한 번 부과한 뒤 도착 지역·입구를 기록한다. 기존 Travel(bool, minutes)는 마을/숲만 허용하고 ForestSettings의 이동 분을 유지한다. InForest는 읽기 호환 속성이다. 실제 F01 성문 금지는 호출자가 전달한 조건보다 우선하며 숲에서 돌아오는 길은 유지한다.
+
+SaveData.CurrentVersion=5, endMarker=ashbound-v5. 기존 필드에 regionId, entranceId를 추가하고 area는 기존 village/forest 호환 값(신규 지역은 지역 ID)을 유지한다. v1은 마을, v2~4의 village는 dock_village, forest는 forest로 변환한다. 이전 저장에 없는 출입구는 null로 유지하고 신규 지역에는 정확한 입구를 요구한다. v1~2 장비, v1~3 적 처분은 이전 계약에 따라 기본값을 부여한다. 위치는 기존 마을/숲 경계를 유지하며 신규 지역은 수치 유효성 검사만 먼저 하고 실제 맵 경계·충돌 검사는 AB-048에 남긴다. 새 세션 복원 중 시간·입구 비용을 재부과하지 않는다.
+
+사용법: 현재 Village의 F5/F9/F8은 그대로 사용하며 v1~4 기록을 불러온 뒤 저장하면 v5로 기록된다. AB-048 이전에 화면 연결 없는 신규 지역 기록은 VillageSave에서 명시적으로 거절하고 기존 회차를 유지한다. 실제 새 지역 이동은 아직 화면에 연결하지 않았다. [RegionSaveTests.cs](Assets/_Game/Tests/EditMode/RegionSaveTests.cs)에서 v1~4 이관, 시간, 재로드, 출입구 오류 및 성문 규칙을 검사한다.
+
 ## 5. 단위 작업 목록
 
 사용자 요청에 따라 AB-010의 시계·예약, AB-019의 시각 표시, AB-040의 낮밤·그림자를 선행 구현했다. 상태와 수면은 §2.10에서 연결했다. 날씨·환경음은 미구현이다.
@@ -982,7 +990,7 @@ E 입력 → InteractionPresenter → ChooseOutcome(eventId, optionId)
 | ID | 상태 | 작업 | 선행 | 공수(h) | 역할 | 변경 대상/산출물 | 완료 기준 | 검증 |
 |---|---|---|---|---:|---|---|---|---|
 | AB-046 | 검토 | 지역 정의 및 연결 그래프 | AB-045 | 6 | 세계 | Domain RegionDefinition/RegionConnection, Settings | 7개 지역 ID와 연결 정의, 잘못된 참조·중복·비허용 출입 거절, F01 성문 규칙 보존 | D/E |
-| AB-047 | 대기 | 세션 지역 상태 및 v4 이관 | AB-046 | 6 | 저장 | GameSession, SaveData, FileSaveStore | InForest 기반 저장을 지역 ID로 이관; v1~4 복원·상태 무손실, 잘못된 지역 거절 | D/E |
+| AB-047 | 검토 | 세션 지역 상태 및 v4 이관 | AB-046 | 6 | 저장 | GameSession, SaveData, FileSaveStore | InForest 기반 저장을 지역 ID로 이관; v1~4 복원·상태 무손실, 잘못된 지역 거절 | D/E |
 | AB-048 | 대기 | 지역 전환 및 출입구 배치 | AB-047 | 8 | 세계 | ForestTravel, SessionHost, RegionTravel(후보), Village.unity | 진입/귀환 좌표·카메라 복구; 이동 시간 한 번, 실패 시 원래 지역·시간 유지; 반복 전환 세션 하나 | D/P |
 | AB-049 | 대기 | 6개 주요 지역 회색상자 제작 | AB-048 | 10 | 레벨 | Scenes, Art, Prefabs, RegionSettings | 나루·갈림길·여울·산길·하류 장터·고개 숙소를 도보 연결; 좁은 다리/열린 여울/우회로 배치, 폐수로 입구 예약 | P/M |
 | AB-050 | 대기 | 지역·연결 편집 도구 | AB-046, AB-048 | 5 | 도구 | AshboundSettingsWindow, 지역 에셋 | 입출구·시간·통행 조건 편집, 잘못된 연결/막힌 좌표 검사 및 저장 후 재진입 | E/P/M |
@@ -1172,7 +1180,7 @@ flowchart TD
 | 첫 시연에 전체 경제/직업/날씨를 포함 | 일정 및 완성도 악화 | 필수 범위 고정, 후보 기능은 후속 백로그로, 추가 시 비용/게이트 재산정 |
 | 초행 검수 부족 | 재미 검증 불가 | 개발자 자체 테스트와 초행 관찰 구분; 기록 없으면 G5 미통과 |
 
-**다음 작업:** AB-046 지역 그래프 검증 후 AB-047 세션 지역 상태 및 v4 이관. Unity 실기 검증이 차단된 동안 순수 코드만 잠정 진행하며 AB-044 및 G0/G1은 미통과 상태로 유지한다. WBS는 구현 우선순위의 기준이며 상세 수치·콘텐츠는 §1.6, 기존 사용법은 §2를 따른다.
+**다음 작업:** AB-047 자동 검사 결과 확인 후 AB-048 지역 전환 및 출입구 배치. Unity 실기 검증이 차단된 동안 순수 코드만 잠정 진행하며 AB-044 및 G0/G1은 미통과 상태로 유지한다. WBS는 구현 우선순위의 기준이며 상세 수치·콘텐츠는 §1.6, 기존 사용법은 §2를 따른다.
 
 ## 6. 테스트 작성과 검증 기록
 
@@ -1244,6 +1252,8 @@ done
 | AB-044 | 2026-12-21 · 현재 채팅 실행 환경 | Unity Editor/라이선스 및 Windows Player 환경 미확보. 실제 실행 수 0(미실행) | Windows Unity 6000.3.24f1에서 §2.1~2.3, §6 Run All 및 F01/숲/저장 시나리오 실행 후 결과 기록 |
 
 | AB-045 | 2026-12-21 · `32b5087` · GitHub Actions | 설정 6/6, Python 23/23(계약 5건 추가), .NET 64/64, 실패·건너뜀 0(.NET), [실행 50724569197](https://github.com/JunHyeongAn/Ashbound/actions/runs/50724569197) | 문서/계약 범위 완료; Unity 실행은 AB-044 별도 차단 |
+
+| AB-046 | 2026-12-21 · `017609c` · GitHub Actions | 설정 6/6, Python 24/24, .NET 71/71(지역 그래프 7건 추가), 실패·건너뜀 0(.NET), [실행 50724830565](https://github.com/JunHyeongAn/Ashbound/actions/runs/50724830565) | Unity EditMode 미실행으로 검토 유지 |
 
 새 행에는 작업 ID, 날짜, 검증한 코드 리비전, OS·Unity 버전, E/P별 실행·실패·건너뜀 수, 수동 결과, 증거 위치, 미실행 사유를 적는다.
 
@@ -1317,5 +1327,7 @@ ChoiceResult ChooseOutcome(string optionId);
 | AB-045 · ChatGPT · 1e24b78 기준 | 공통 ID·시간·입력·구버전 이관 규칙 확정 초안; 기존 숲 호환 지역 유지 | README §4.1, Tools/ch01_contract.json, Tools/test_ch01_contract.py · CI 대기 | 검사 통과 후 AB-046, G0 미통과 |
 
 | AB-046 · ChatGPT · 32b5087 기준 | 순수 C# 지역 정의·출입구 그래프와 조건 판정, 시계/세션과 분리 | RegionGraph.cs, RegionGraphTests.cs, Python 계약 일치 검사 · CI 대기 | AB-047에서 세션/저장 이관, Unity E 미실행 |
+
+| AB-047 · ChatGPT · 017609c 기준 | 세션 지역 ID/입구 및 v1~4 호환 v5 저장, 기존 화면의 미지원 지역 복원 방지 | GameSession, SaveData, RegionGraph, VillageSave, RegionSaveTests · CI 대기 | AB-048 실제 전환·출입구 연결, Unity E/P 미실행 |
 
 새 기록에는 담당, 작업 ID, 기준 커밋, 결정과 근거, 변경 경로, 마지막 성공 단계, 실패 재현법, 다음에 열 파일을 포함한다. 설계가 바뀌면 해당 본문도 갱신해 현재 규칙을 한 곳에서 찾을 수 있게 한다.

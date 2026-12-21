@@ -153,6 +153,15 @@ namespace Ashbound.Domain
         /// <summary>등록된 지역인지 확인한다. 알 수 없는 값은 false다.</summary>
         public bool ContainsRegion(string id) => id != null && _regions.ContainsKey(id);
 
+        /// <summary>입구가 지정 지역에 속하는지 검사한다. 통행 가능 여부와는 독립적이다.</summary>
+        public bool ContainsEntrance(string regionId, string entranceId)
+        {
+            if (!ContainsRegion(regionId) || entranceId == null ||
+                !_entrances.TryGetValue(entranceId, out var edge)) return false;
+            return (edge.From.RegionId == regionId && edge.From.EntranceId == entranceId) ||
+                (edge.To.RegionId == regionId && edge.To.EntranceId == entranceId);
+        }
+
         /// <summary>현재 지역의 출입구에서 이동할 수 있는지 검사한다. 실패 시 도착점은 null이며 상태 변경은 없다.</summary>
         public bool TryResolve(string currentRegion, string entranceId, RegionTravelAccess access, out RegionArrival arrival)
         {
