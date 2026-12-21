@@ -77,3 +77,16 @@ class Ch01ContractTests(unittest.TestCase):
         self.assertIn('"forest"', source)
         self.assertEqual(ids["legacyEvent"], "event.grain")
         self.assertEqual(ids["shortcut"], next(c["id"] for c in self.contract["connections"] if c["condition"] == "opened"))
+
+    def test_runtime_graph_matches_contract(self):
+        source = (ROOT / "Assets/_Game/Runtime/Domain/RegionGraph.cs").read_text(encoding="utf-8-sig")
+        regions = re.findall(r'new RegionDefinition\("([^"]+)", (true|false)\)', source)
+        self.assertEqual(regions, [(r["id"], str(r["legacy"]).lower()) for r in self.contract["regions"]])
+        pattern = r'new RegionConnection\("([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", (\d+), RegionCondition\.(\w+)\)'
+        actual = re.findall(pattern, source)
+        expected = []
+        for c in self.contract["connections"]:
+            expected.append((c["id"], c["from"]["region"], c["from"]["entrance"],
+                             c["to"]["region"], c["to"]["entrance"], str(c["minutes"]),
+                             "".join(word.title() for word in c["condition"].split("_"))))
+        self.assertEqual(actual, expected)
