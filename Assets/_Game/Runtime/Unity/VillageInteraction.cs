@@ -40,6 +40,17 @@ namespace Ashbound.Unity
         private string _selected;
         private GUIStyle _style;
         private Font _font;
+        private VillageDialogue _dialogueView;
+        private VillageInventory _inventory;
+        private GUIStyle _guideStyle, _markerStyle;
+        private AudioSource _river, _effects;
+        private AudioClip _riverClip, _bellClip, _inspectClip;
+        private bool _showGuide = true, _followGuide;
+        private bool _nearRiver;
+        private GrainRoute _lastRoute;
+        private bool _lastApplied;
+        private Ashbound.Application.GameSession _guideSession;
+        private const string LetterClue = "불에 그슬린 봉투 · 사흘 전 발신. 수취인 윤슬은 십이 년 전 대화재의 사망자 명부에 올라 있다. 주소 한 줄과 말린 배꽃 한 송이가 남아 있다.";
 
         /// <summary>유효한 Hold 완료 시 한 번 발생한다. 구독자는 비활성화 시 해제한다.</summary>
         public event Action<string> Inspected;
@@ -66,6 +77,9 @@ namespace Ashbound.Unity
             _player = motor.GetComponent<Rigidbody2D>();
             _action = InputSystem.actions.FindAction("Player/Interact", true);
             Subscribe();
+            _dialogueView = GetComponent<VillageDialogue>();
+            _inventory = GetComponent<VillageInventory>();
+            InitializeSound();
         }
 
         private void OnEnable()
@@ -108,6 +122,7 @@ namespace Ashbound.Unity
             Scan();
             string id = _focus.Complete();
             if (id == null) return;
+            if (_effects && _inspectClip) _effects.PlayOneShot(_inspectClip, .45f);
             if (id == "return")
             {
                 _travel.MoveTo(false);
@@ -127,8 +142,14 @@ namespace Ashbound.Unity
             if (_travel && ((_travel.TownScenery && _travel.TownScenery.TryDescribe(id, out _notice)) ||
                 (_travel.Villagers && _travel.Villagers.TryDescribe(id, out _notice))))
             {
+                if (id == "town_wharf" && _host && _host.Session != null)
+                {
+                    // CH01의 첫 발견만 기록한다. 읽기만 해도 의뢰 수락이나 운송은 발생하지 않는다.
+                    _host.Session.World.Events.Discover(WorldEventLedger.SaltWagon, WorldEventLedger.Letter);
+                    _notice = LetterClue;
+                }
                 _ambient = true;
-                _until = Time.unscaledTime + Mathf.Max(4, _interaction.Seconds);
+                _until = Time.unscaledTime + Mathf.Max(id == "town_wharf" ? 10 : 4, _interaction.Seconds);
                 return;
             }
             int index = Array.IndexOf(Ids, id);
@@ -144,6 +165,7 @@ namespace Ashbound.Unity
 
         private void Update()
         {
+            UpdateVillageGuide();
             if (_action.enabled) Scan();
             else
             {
@@ -195,14 +217,200 @@ namespace Ashbound.Unity
             return count < _hits.Length;
         }
 
+        // 기존 F01의 실제 상태를 읽는 안내다. 미수락 CH01 사건을 강제로 추적하지 않는다.
+        private bool InVillage => _host && _host.Session != null &&
+            _host.Session.CurrentRegionId == Ashbound.Application.GameSession.StartRegionId;
+        private bool GuideBlocked => (_dialogueView && _dialogueView.Locked) ||
+            (_inventory && _inventory.BlocksGameplay);
+
+        private void UpdateVillageGuide()
+        {
+            if (!InVillage)
+            {
+                if (_river) _river.volume = 0;
+                _nearRiver = false;
+                return;
+            }
+            var world = _host.Session.World;
+            if (_guideSession != _host.Session)
+            {
+                _guideSession = _host.Session;
+                _lastRoute = world.Route;
+                _lastApplied = world.Applied;
+                _followGuide = false;
+                _nearRiver = false;
+            }
+            if (!GuideBlocked && Keyboard.current?.jKey.wasPressedThisFrame == true)
+            {
+                _showGuide = true;
+                _followGuide = !_followGuide;
+            }
+            if (!GuideBlocked && (_lastRoute != world.Route || _lastApplied != world.Applied))
+            {
+                if (_effects && _bellClip) _effects.PlayOneShot(_bellClip, .35f);
+                _lastRoute = world.Route;
+                _lastApplied = world.Applied;
+            }
+            var dock = Post("dock");
+            if (!_river || !dock || !_player) return;
+            float distance = Vector2.Distance(_player.position, dock.position) / Mathf.Max(.01f, transform.lossyScale.x);
+            _river.volume = Mathf.MoveTowards(_river.volume, .22f * Mathf.Clamp01(1f - distance / 13f), Time.unscaledDeltaTime * .3f);
+            if (!_nearRiver && distance < 6f && !GuideBlocked)
+            {
+                _nearRiver = true;
+                if (_effects && _bellClip) _effects.PlayOneShot(_bellClip, .22f);
+            }
+            if (distance > 9f) _nearRiver = false;
+        }
+
+        // 임시 합성 음향: 외부 저작물 없이 반복 재생되는 강물과 짧은 금속 종, 조사 피드백.
+        private static AudioClip MakeSound(string name, int kind, float seconds)
+        {
+            const int rate = 22050;
+            int size = Mathf.RoundToInt(rate * seconds);
+            var samples = new float[size];
+            var random = new System.Random(617 + kind);
+            float smooth = 0;
+            for (int i = 0; i < size; i++)
+            {
+                float t = i / (float)rate;
+                float noise = (float)(random.NextDouble() * 2 - 1);
+                smooth = .94f * smooth + .06f * noise;
+                if (kind == 0)
+                {
+                    float wave = .55f + .25f * Mathf.Sin(2 * Mathf.PI * t / 2.1f);
+                    float edge = Mathf.Clamp01(Mathf.Min(t, seconds - t) * 8f);
+                    samples[i] = (smooth * .7f + noise * .025f) * wave * edge;
+                }
+                else if (kind == 1)
+                    samples[i] = (.36f * Mathf.Sin(2 * Mathf.PI * 196f * t) +
+                        .14f * Mathf.Sin(2 * Mathf.PI * 493f * t)) * Mathf.Exp(-3.6f * t) * Mathf.Clamp01(t * 100);
+                else
+                    samples[i] = .22f * Mathf.Sin(2 * Mathf.PI * (430f * t - 350f * t * t)) *
+                        Mathf.Exp(-18f * t) * Mathf.Clamp01(t * 120);
+            }
+            var clip = AudioClip.Create(name, size, 1, rate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
+
+        private void InitializeSound()
+        {
+            _riverClip = MakeSound("나루 강물 임시 환경음", 0, 6f);
+            _bellClip = MakeSound("나루 종 임시 효과음", 1, 1.8f);
+            _inspectClip = MakeSound("조사 임시 효과음", 2, .22f);
+            _river = gameObject.AddComponent<AudioSource>();
+            _river.playOnAwake = false;
+            _river.spatialBlend = 0;
+            _river.clip = _riverClip;
+            _river.loop = true;
+            _river.volume = 0;
+            _river.Play();
+            _effects = gameObject.AddComponent<AudioSource>();
+            _effects.playOnAwake = false;
+            _effects.spatialBlend = 0;
+        }
+
+        private string GuideText(WorldState w, out string target)
+        {
+            if (w.Route == GrainRoute.Open)
+            {
+                target = Post("npc.baker") ? "npc.baker" : "market";
+                string deadline = $"{w.Rules.Deadline / 60:00}:00";
+                return $"나루의 배급 문제 · {deadline} 마감\n시장의 제빵사에게 사정을 듣거나 창고의 봉인을 조사한다. 부두의 뱃사공에게는 운송을 물을 수 있다.";
+            }
+            if (!w.Applied)
+            {
+                target = "home";
+                return "배급 결정이 끝났다. 다음 새벽 시장에서 결과를 확인할 수 있다. 귀가하거나 자유롭게 여행해도 된다.";
+            }
+            if (w.GateBlocked)
+            {
+                target = Post("npc.baker") ? "npc.baker" : "market";
+                return "성문이 닫혔다. 제빵사에게 탄원서를 부탁하거나 나루의 다른 길을 살펴보자.";
+            }
+            if (w.Shipment)
+            {
+                target = Post("npc.boatman") ? "npc.boatman" : "dock";
+                return "운송 뒤의 나루 · 뱃사공에게 다음 일감을 묻거나 성문 너머로 떠날 수 있다.";
+            }
+            target = Post("npc.baker") ? "npc.baker" : "dock";
+            return "배급을 놓쳤다. 부두의 제빵사에게 사정을 듣거나 다른 길을 선택할 수 있다.";
+        }
+
+        private void DrawMarker(string id, string glyph, bool tracked)
+        {
+            var post = Post(id);
+            var camera = Camera.main;
+            if (!post || !post.gameObject.activeInHierarchy || !camera || !_player) return;
+            float scale = Mathf.Max(.01f, transform.lossyScale.x);
+            if (!tracked && Vector2.Distance(_player.position, post.position) > 8f * scale) return;
+            var p = camera.WorldToScreenPoint(post.position + Vector3.up * (1.65f * scale));
+            if (p.z < 0) return;
+            float x = p.x, y = Screen.height - p.y;
+            bool offscreen = x < 26 || x > Screen.width - 26 || y < 26 || y > Screen.height - 95;
+            if (offscreen && !tracked) return;
+            if (offscreen)
+            {
+                // 가장자리 표식은 알려진 목표의 상대 방향만 가리킨다.
+                glyph = x < 26 ? "‹" : x > Screen.width - 26 ? "›" : y < 26 ? "↑" : "↓";
+                x = Mathf.Clamp(x, 26, Screen.width - 26);
+                y = Mathf.Clamp(y, 26, Screen.height - 95);
+            }
+            var rect = new Rect(x - 13, y - 13, 26, 26);
+            Color old = GUI.color;
+            GUI.color = new Color32(26, 23, 27, 230);
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = old;
+            _markerStyle.normal.textColor = tracked ? new Color32(255, 219, 135, 255) : new Color32(226, 163, 72, 255);
+            GUI.Label(rect, glyph, _markerStyle);
+        }
+
+        private void DrawVillageGuide()
+        {
+            if (!InVillage || GuideBlocked || !_showGuide || Event.current.type != EventType.Repaint) return;
+            if (_guideStyle == null)
+            {
+                _guideStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, wordWrap = true, padding = new RectOffset(9, 9, 5, 5) };
+                _markerStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+                if (_font) { _guideStyle.font = _font; _markerStyle.font = _font; }
+            }
+            var w = _host.Session.World;
+            string body = GuideText(w, out string target);
+            float width = Mathf.Min(330, Screen.width * .45f);
+            var panel = new Rect(Screen.width - width - 10, 10, width, 138);
+            Color old = GUI.color;
+            GUI.color = new Color32(27, 25, 31, 230);
+            GUI.DrawTexture(panel, Texture2D.whiteTexture);
+            GUI.color = old;
+            _guideStyle.normal.textColor = new Color32(245, 207, 142, 255);
+            GUI.Label(new Rect(panel.x, panel.y, width, 30), "나루 · 여행자의 단서", _guideStyle);
+            _guideStyle.normal.textColor = new Color32(232, 223, 205, 255);
+            GUI.Label(new Rect(panel.x, panel.y + 28, width, 82), body, _guideStyle);
+            GUI.Label(new Rect(panel.x, panel.y + 107, width, 30),
+                _followGuide ? "J  길 안내 끄기" : "J  길 안내 켜기 · E 길게 조사", _guideStyle);
+            if (w.Route == GrainRoute.Open)
+            {
+                if (!_followGuide || target != "npc.baker") DrawMarker("npc.baker", "!", false);
+                if (!_followGuide || target != "npc.boatman") DrawMarker("npc.boatman", "!", false);
+                if (!_followGuide || target != "warehouse") DrawMarker("warehouse", "!", false);
+            }
+            var salt = w.Events.Find(WorldEventLedger.SaltWagon);
+            if (salt != null && salt.PlayerStatus == PlayerEventStatus.Undiscovered)
+                DrawMarker("town_wharf", "?", false);
+            if (_followGuide) DrawMarker(target, "◆", true);
+        }
+
         private void OnGUI()
         {
+            if (_font == null)
+                _font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR" }, 16);
+            DrawVillageGuide();
             var selected = Post(_selected);
             bool showNotice = _notice != null && Time.unscaledTime < _until;
             if (!selected && !(_ambient && showNotice)) return;
             if (_style == null)
             {
-                _font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR" }, 16);
                 _style = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, wordWrap = true, fontSize = 16 };
                 if (_font) _style.font = _font;
             }
@@ -218,6 +426,11 @@ namespace Ashbound.Unity
 
         private void OnDestroy()
         {
+            if (_river) Destroy(_river);
+            if (_effects) Destroy(_effects);
+            if (_riverClip) Destroy(_riverClip);
+            if (_bellClip) Destroy(_bellClip);
+            if (_inspectClip) Destroy(_inspectClip);
             if (_font) Destroy(_font);
         }
     }
