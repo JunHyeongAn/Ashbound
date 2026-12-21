@@ -390,6 +390,8 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   _world: {fileID: 11400000, guid: 116538677ec649d080c892f60bde6f4b, type: 2}
+  _travelSettings: {fileID: 11400000, guid: 694c8009cfa74cfaa8216c71a84e3f61, type: 2}
+  _villageSettings: {fileID: 11400000, guid: 6166af70be584c2393989c758f332209, type: 2}
 --- !u!114 &719394803
 MonoBehaviour:
   m_ObjectHideFlags: 0

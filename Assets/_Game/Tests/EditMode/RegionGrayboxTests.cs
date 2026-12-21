@@ -28,6 +28,43 @@ namespace Ashbound.Tests.EditMode
         }
 
         [Test]
+        public void ConnectionOverrideKeepsIdsAndAppliesOnlyApprovedSettings()
+        {
+            var basis = RegionGraph.CreateCh01();
+            var route = new RegionConnectionEdit("dock_crossroads", 27, RegionCondition.Ford);
+            var graph = RegionConnectionEdit.Apply(basis, new[] { route });
+            Assert.That(graph.TryResolve("dock_village", "dock_crossroads_a", default, out _), Is.False);
+            Assert.That(graph.TryResolve("dock_village", "dock_crossroads_a",
+                new RegionTravelAccess(fordPassable: true), out var arrival), Is.True);
+            Assert.That(arrival.EntranceId, Is.EqualTo("dock_crossroads_b"));
+            Assert.That(arrival.Minutes, Is.EqualTo(27));
+            Assert.That(basis.TryResolve("dock_village", "dock_crossroads_a", default, out var original), Is.True);
+            Assert.That(original.Minutes, Is.EqualTo(10));
+            var session = new Ashbound.Application.GameSession(regions: graph);
+            var save = Ashbound.Application.SaveData.Capture(session, 0, 0);
+            Assert.That(save.Restore(graph).Regions, Is.SameAs(graph));
+        }
+
+        [Test]
+        public void RejectsBadConnectionsAndBlockedVillageMarkers()
+        {
+            var basis = RegionGraph.CreateCh01();
+            var valid = new RegionConnectionEdit("dock_crossroads", 20, RegionCondition.Always);
+            Assert.Throws<System.ArgumentException>(() => RegionConnectionEdit.Apply(basis, new[] { valid, valid }));
+            foreach (var invalid in new[] {
+                new RegionConnectionEdit("missing", 1, RegionCondition.Always),
+                new RegionConnectionEdit("dock_crossroads", -1, RegionCondition.Always),
+                new RegionConnectionEdit("village_forest", 1, RegionCondition.Always),
+                new RegionConnectionEdit("dock_crossroads", 1, RegionCondition.Opened),
+            })
+                Assert.Throws<System.ArgumentException>(() => RegionConnectionEdit.Apply(basis, new[] { invalid }));
+            var village = new (float, float)[] { (-6, -2), (5, 2), (6, -3), (0, 3), (-2, -3) };
+            Assert.That(VillageRoutes.Validate(village, (0, -3.5f)), Is.Empty);
+            Assert.That(VillageRoutes.Validate(village, (3, 0)), Is.Not.Empty);
+            Assert.That(VillageRoutes.Validate(village, (-2, -3)), Is.Not.Empty);
+        }
+
+        [Test]
         public void AllRoomExitsConnectWithPlayerClearance()
         {
             foreach (var area in RegionGraybox.Areas)

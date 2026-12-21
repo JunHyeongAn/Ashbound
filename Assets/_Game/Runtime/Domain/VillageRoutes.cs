@@ -28,7 +28,7 @@ namespace Ashbound.Domain
         }
 
         /// <summary>시장·창고·부두·성문·집 순서로 검사한다. 성공 시 빈 문자열을 반환한다.</summary>
-        public static string Validate((float x, float y)[] points)
+        public static string Validate((float x, float y)[] points, (float x, float y)? additionalEntrance = null)
         {
             if (points == null || points.Length != 5) return "필수 지점 5곳이 필요합니다.";
             var walls = new List<Box>
@@ -70,6 +70,15 @@ namespace Ashbound.Domain
                 seen[x+30,y+15] = true;
                 if (Free(x*.25f, y*.25f)) queue.Enqueue((x,y));
             }
+            if (additionalEntrance.HasValue)
+            {
+                var entry = additionalEntrance.Value;
+                if (!(Math.Abs(entry.x) <= 7.5f && Math.Abs(entry.y) <= 3.5f) || !Free(entry.x, entry.y))
+                    return "새 출입구가 마을 밖이거나 막혀 있습니다.";
+                foreach (var p in points)
+                    if (Math.Abs(entry.x - p.x) < .8f && Math.Abs(entry.y - p.y) < .8f)
+                        return "새 출입구와 기존 표지 사이를 넓히세요.";
+            }
             Visit(0,0);
             int reached = 0;
             while (queue.Count > 0)
@@ -79,12 +88,16 @@ namespace Ashbound.Domain
                     if (Math.Abs(points[i].x - cell.x*.25f) <= .18f &&
                         Math.Abs(points[i].y - cell.y*.25f) <= .18f)
                         reached |= 1 << i;
+                if (additionalEntrance.HasValue &&
+                    Math.Abs(additionalEntrance.Value.x - cell.x*.25f) <= .18f &&
+                    Math.Abs(additionalEntrance.Value.y - cell.y*.25f) <= .18f)
+                    reached |= 32;
                 Visit(cell.x+1,cell.y); Visit(cell.x-1,cell.y);
                 Visit(cell.x,cell.y+1); Visit(cell.x,cell.y-1);
             }
             foreach (var p in points)
                 if (!Free(p.x,p.y)) return "표지가 장애물과 겹칩니다.";
-            return reached == 31 ? "" : "중심에서 도달할 수 없는 입구가 있습니다.";
+            return reached == (additionalEntrance.HasValue ? 63 : 31) ? "" : "중심에서 도달할 수 없는 입구가 있습니다.";
         }
     }
 }

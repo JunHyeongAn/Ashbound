@@ -90,13 +90,13 @@ namespace Ashbound.Unity
                         Child(exit.Title, root, new Vector2(exit.X, exit.Y));
                         continue;
                     }
-                    AddEntrance(exit.Id, exit.Title, root, new Vector2(exit.X, exit.Y));
+                    AddEntrance(exit.Id, exit.Title, root, _host.EntrancePosition(exit.Id, exit.X, exit.Y));
                 }
                 root.gameObject.SetActive(false);
             }
 
             var dock = RegionGraybox.DockExit;
-            var villageExit = AddEntrance(dock.Id, dock.Title, transform, new Vector2(dock.X, dock.Y));
+            var villageExit = AddEntrance(dock.Id, dock.Title, transform, _host.EntrancePosition(dock.Id, dock.X, dock.Y));
             _village.Add(villageExit.gameObject);
         }
 
@@ -219,7 +219,7 @@ namespace Ashbound.Unity
             try
             {
                 // 임시 여울 다리는 열려 있다. 수위·화물 조건과 지도 단서는 후속 작업이 담당한다.
-                var access = new RegionTravelAccess(fordPassable: true);
+                var access = new RegionTravelAccess(fordPassable: _host.FordOpen);
                 if (!_host.Session.Travel(id, access, arrival =>
                     CheckArrival(arrival.RegionId, Entrance(arrival.EntranceId), out position)))
                     return false;

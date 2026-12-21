@@ -98,7 +98,7 @@ namespace Ashbound.Unity
             try
             {
                 var data = slot.Read(out bool backup);
-                var candidate = data.Restore();
+                var candidate = data.Restore(_host.Session.Regions);
                 bool blocked = GetComponent<ForestTravel>().RestorePosition(candidate, new Vector2(data.tileX, data.tileY));
                 _host.Replace(candidate);
                 Report(label + (backup ? " 백업 복원" : " 불러오기 완료") + (blocked ? " · 안전 위치로 이동" : ""));

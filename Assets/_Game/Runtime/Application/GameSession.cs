@@ -24,7 +24,7 @@ namespace Ashbound.Application
 
         public const string StartRegionId = "dock_village";
         public const string LegacyForestId = "forest";
-        public RegionGraph Regions { get; } = RegionGraph.CreateCh01();
+        public RegionGraph Regions { get; }
 
         /// <summary>지역은 회차에 귀속된다. 이동 중에도 같은 시계와 예약을 유지한다.</summary>
         public string CurrentRegionId { get; private set; } = StartRegionId;
@@ -86,8 +86,9 @@ namespace Ashbound.Application
             return true;
         }
 
-        public GameSession(WorldRules rules = null)
+        public GameSession(WorldRules rules = null, RegionGraph regions = null)
         {
+            Regions = regions ?? RegionGraph.CreateCh01();
             World = new WorldState(rules ?? new WorldRules(), WorldDefinitions.Village());
         }
     }

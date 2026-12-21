@@ -25,7 +25,7 @@ namespace Ashbound.Unity
         };
 
         /// <summary>편집기에서 보여 줄 배치 오류다. 빈 문자열은 모든 입구가 연결된 상태다.</summary>
-        public string ValidationError()
+        public string ValidationError(Vector2? additionalEntrance = null)
         {
             var points = new (float x, float y)[5];
             for (int i = 0; i < points.Length; i++)
@@ -33,7 +33,9 @@ namespace Ashbound.Unity
                 Vector2 p = Position(i);
                 points[i] = (p.x, p.y);
             }
-            return Domain.VillageRoutes.Validate(points);
+            return additionalEntrance.HasValue
+                ? Domain.VillageRoutes.Validate(points, (additionalEntrance.Value.x, additionalEntrance.Value.y))
+                : Domain.VillageRoutes.Validate(points);
         }
 
         /// <summary>장애물과 다섯 입구의 경로를 확인한다. 배치가 변경됐을 때만 호출한다.</summary>

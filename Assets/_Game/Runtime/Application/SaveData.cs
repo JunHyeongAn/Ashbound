@@ -56,7 +56,7 @@ namespace Ashbound.Application
         }
 
         /// <summary>별도의 회차에서 선택과 소비 기록을 한 번씩 재현한다. 실패해도 현재 회차는 유지된다.</summary>
-        public GameSession Restore()
+        public GameSession Restore(RegionGraph regions = null)
         {
             if (version > CurrentVersion) throw new NotSupportedException("더 새 버전의 저장 파일입니다.");
             Require(eventId == "event.grain");
@@ -77,7 +77,7 @@ namespace Ashbound.Application
             var r = new WorldRules(rules[0],rules[1],rules[2],rules[3],rules[4],rules[5],rules[6],
                 rules[7],rules[8],rules[9],rules[10],rules[11],rules[12]);
             Require(boughtBefore >= 0 && boughtBefore <= r.Stock && boughtAfter >= 0 && boughtAfter <= 99);
-            var candidate = new GameSession(r);
+            var candidate = new GameSession(r, regions);
             var w = candidate.World;
             for (int i=0; i<boughtBefore; i++) Require(w.BuyBread());
             var choice = (GrainRoute)route;

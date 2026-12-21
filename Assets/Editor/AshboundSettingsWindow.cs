@@ -24,6 +24,7 @@ namespace Ashbound.Editor
             DrawSaves();
             DrawWorld();
             DrawForest();
+            DrawRegions();
             DrawAttack();
             DrawEnemies();
             DrawEquipment();
@@ -33,6 +34,50 @@ namespace Ashbound.Editor
             DrawDaylight();
             DrawVillage();
             EditorGUILayout.EndScrollView();
+        }
+
+        private bool _regionsOpen, _regionIdsOpen;
+        private void DrawRegions()
+        {
+            _regionsOpen = EditorGUILayout.Foldout(_regionsOpen, "CH01 지역·출입구", true);
+            if (!_regionsOpen) return;
+            var settings = AssetDatabase.LoadAssetAtPath<RegionTravelSettings>(Folder + "RegionTravelSettings.asset");
+            var village = AssetDatabase.LoadAssetAtPath<VillageSettings>(Folder + "VillageSettings.asset");
+            if (!settings || !village)
+            {
+                EditorGUILayout.HelpBox("지역 또는 마을 설정 에셋을 확인하세요.", MessageType.Error);
+                return;
+            }
+
+            EditorGUILayout.HelpBox("다음 Play부터 반영됩니다. ID와 반대편 연결은 고정입니다. 추가 항목 없이 기본값을 사용합니다.", MessageType.Info);
+            using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
+            {
+                using var data = new SerializedObject(settings);
+                EditorGUILayout.PropertyField(data.FindProperty("_fordOpen"), new GUIContent("임시 여울 통행 가능"));
+                EditorGUILayout.PropertyField(data.FindProperty("_entrances"), new GUIContent("출입구 위치 덮어쓰기"), true);
+                EditorGUILayout.PropertyField(data.FindProperty("_routes"), new GUIContent("육로 소요 시간·조건 덮어쓰기"), true);
+                data.ApplyModifiedProperties();
+                try
+                {
+                    var graph = settings.Build(village, out _);
+                    if (GUILayout.Button("지역 설정 저장")) AssetDatabase.SaveAssetIfDirty(settings);
+                    _regionIdsOpen = EditorGUILayout.Foldout(_regionIdsOpen, "편집 가능한 연결과 출입구 ID", true);
+                    if (!_regionIdsOpen) return;
+                    foreach (var route in graph.Connections)
+                    {
+                        if (route.Condition != Ashbound.Domain.RegionCondition.Always &&
+                            route.Condition != Ashbound.Domain.RegionCondition.Ford) continue;
+                        EditorGUILayout.LabelField(route.Id, route.Minutes + "분 · " +
+                            (route.Condition == Ashbound.Domain.RegionCondition.Ford ? "여울 허용 시" : "항상"));
+                        EditorGUILayout.SelectableLabel(route.From.EntranceId + " ↔ " + route.To.EntranceId,
+                            EditorStyles.textField, GUILayout.Height(EditorGUIUtility.singleLineHeight));
+                    }
+                }
+                catch (System.ArgumentException error)
+                {
+                    EditorGUILayout.HelpBox(error.Message + " 잘못된 설정은 Play에서 기본값으로 대체됩니다.", MessageType.Error);
+                }
+            }
         }
 
         private bool _saveOpen;
