@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Ashbound.Domain;
+using Ashbound.Application;
 using UnityEngine;
 
 namespace Ashbound.Unity
@@ -16,7 +17,7 @@ namespace Ashbound.Unity
         { Id = id; Label = label; Transform = transform; }
     }
 
-    /// <summary>마을에 보일 때만 세계 시계를 일과표에 대입한다. 기존 F01 주민은 건드리지 않는다.</summary>
+    /// <summary>일과로 목적지를 선택하고, 화면에서는 주민이 자기 속도로 직접 걸어가며 잠시 멈춘다.</summary>
     public sealed class TownVillagers : MonoBehaviour
     {
         private const int Cell = 32;
@@ -29,6 +30,21 @@ namespace Ashbound.Unity
         private SessionHost _host;
         private Sprite[,] _atlas;
         private Texture2D _fallback;
+
+        private sealed class Walker
+        {
+            internal TownVisit Visit;
+            internal readonly Queue<Vector2> Path = new Queue<Vector2>();
+            internal int Leg;
+            internal float Pause, Stride;
+            internal TownFacing Facing;
+            internal bool Travelling;
+        }
+        private readonly List<Walker> _walkers = new List<Walker>();
+        private VillagePedestrianMap _map;
+        private VillageDialogue _dialogue;
+        private Transform _player;
+        private GameSession _lastSession;
 
         internal IReadOnlyList<TownVillagerMarker> Markers => _markers;
 
@@ -48,6 +64,9 @@ namespace Ashbound.Unity
         private void Initialize(SessionHost host)
         {
             _host = host;
+            _dialogue = host.GetComponent<VillageDialogue>();
+            var motor = host.GetComponentInChildren<PlayerMotor>();
+            _player = motor ? motor.transform : null;
             var texture = Resources.Load<Texture2D>("VillageExpansion/Townsfolk");
             _atlas = new Sprite[TownResidents.All.Count, 3];
             bool usable = texture && texture.width == TownResidents.All.Count * Cell && texture.height == 3 * Cell;
@@ -79,12 +98,13 @@ namespace Ashbound.Unity
                 view.sortingOrder = 2;
                 _markers.Add(new TownVillagerMarker(schedule.Id, schedule.Name + " (" + schedule.Job + ")", feet.transform));
                 _views.Add(view);
+                _walkers.Add(new Walker());
                 for (int row = 0; row < 3; row++)
                     _atlas[i, row] = usable
                         ? NewSprite(texture, new Rect(ArtColumns[i] * Cell, (2 - row) * Cell, Cell, Cell), new Vector2(.5f, .125f))
                         : fallback;
             }
-            UpdateViews();
+            PlaceForSession();
         }
 
         private Sprite NewSprite(Texture2D texture, Rect rect, Vector2 pivot)
@@ -94,29 +114,95 @@ namespace Ashbound.Unity
             return sprite;
         }
 
-        private void OnEnable() => UpdateViews();
-        private void Update() => UpdateViews();
-
-        private void UpdateViews()
+        private void PlaceForSession()
         {
             if (!_host || _host.Session == null) return;
-            double minute = _host.Session.Clock.MinuteOfDay;
-            for (int i = 0; i < _markers.Count; i++)
+            _lastSession = _host.Session;
+            double minute = _lastSession.Clock.MinuteOfDay;
+            for (int i = 0; i < _walkers.Count; i++)
             {
-                var sample = TownResidents.All[i].Sample(minute);
-                _markers[i].Transform.localPosition = new Vector3(Snap(sample.Position.X), Snap(sample.Position.Y), 0);
-                var view = _views[i];
-                int row = sample.Facing == TownFacing.South ? 0 : sample.Facing == TownFacing.North ? 2 : 1;
-                view.sprite = _atlas[i, row];
-                view.flipX = sample.Facing == TownFacing.West;
-                // 발 고정점은 움직이지 않는다. 정지 중이거나 타임라인이 멈추면 스프라이트도 더 움직이지 않는다.
-                float step = sample.Moving && ((int)(minute * 6 + i) & 1) == 1
-                    ? 1f / PixelsPerUnit : 0;
-                view.transform.localPosition = new Vector3(0, step, 0);
+                var schedule = TownResidents.All[i];
+                var sample = schedule.Sample(minute);
+                var person = _walkers[i];
+                person.Visit = schedule.Appointment(minute);
+                person.Path.Clear();
+                person.Leg = 0;
+                person.Travelling = false;
+                person.Pause = .35f + i * .12f;
+                person.Facing = sample.Facing;
+                _markers[i].Transform.localPosition = new Vector2(sample.Position.X, sample.Position.Y);
+                Render(i, person, false);
             }
         }
 
-        private static float Snap(float tile) => Mathf.Round(tile * PixelsPerUnit) / PixelsPerUnit;
+        private void Update()
+        {
+            if (!_host || _host.Session == null || _host.Session.CurrentRegionId != GameSession.StartRegionId) return;
+            if (_lastSession != _host.Session) { PlaceForSession(); return; }
+            if (_map == null) _map = new VillagePedestrianMap(_host.transform);
+            if (_dialogue && _dialogue.Locked) return;
+            float dt = Time.deltaTime;
+            if (dt <= 0) return;
+            double minute = _host.Session.Clock.MinuteOfDay;
+            Vector2 player = _player ? (Vector2)_host.transform.InverseTransformPoint(_player.position)
+                : Vector2.one * 200;
+            for (int i = 0; i < _walkers.Count; i++)
+            {
+                var person = _walkers[i];
+                var schedule = TownResidents.All[i];
+                var feet = _markers[i].Transform;
+                Vector2 before = feet.localPosition;
+                var appointment = schedule.Appointment(minute);
+                if (appointment != person.Visit)
+                {
+                    person.Visit = appointment;
+                    person.Leg = 0;
+                    person.Pause = .2f;
+                    _map.Route(person.Path, before, Coordinate(appointment.Position));
+                    person.Travelling = person.Path.Count != 0;
+                }
+                else if (person.Path.Count == 0 && appointment.Activity != TownActivity.Home &&
+                    (person.Pause -= dt) <= 0)
+                {
+                    person.Leg = (person.Leg + 1) & 3;
+                    _map.Route(person.Path, before, Coordinate(schedule.DutyWaypoint(appointment, person.Leg)));
+                    // 심부름마다 보행과 작업 시간을 섞고, 막힌 목적지는 시간이 지난 뒤 다른 작업으로 넘어간다.
+                    person.Pause = person.Leg == 0 ? 2.1f + .24f * i : .6f + .11f * i;
+                }
+
+                Vector2 next = before;
+                if (person.Path.Count != 0)
+                {
+                    Vector2 goal = person.Path.Peek();
+                    next = _map.Step(before, goal, (1.14f + i * .07f) * dt, player, i);
+                    if ((goal - next).sqrMagnitude <= .0025f) person.Path.Dequeue();
+                    if (person.Path.Count == 0) person.Travelling = false;
+                }
+                Vector2 movement = next - before;
+                bool walking = movement.sqrMagnitude > .0000001f;
+                if (walking)
+                {
+                    feet.localPosition = next;
+                    person.Stride += movement.magnitude;
+                    person.Facing = Mathf.Abs(movement.x) > Mathf.Abs(movement.y)
+                        ? (movement.x < 0 ? TownFacing.West : TownFacing.East)
+                        : (movement.y < 0 ? TownFacing.South : TownFacing.North);
+                }
+                Render(i, person, walking);
+            }
+        }
+
+        private static Vector2 Coordinate(TownPoint p) => new Vector2(p.X, p.Y);
+
+        private void Render(int i, Walker person, bool walking)
+        {
+            var view = _views[i];
+            int row = person.Facing == TownFacing.South ? 0 : person.Facing == TownFacing.North ? 2 : 1;
+            view.sprite = _atlas[i, row];
+            view.flipX = person.Facing == TownFacing.West;
+            float step = walking && ((int)(person.Stride * 8) & 1) == 1 ? 1f / PixelsPerUnit : 0;
+            view.transform.localPosition = new Vector3(0, step, 0);
+        }
 
         /// <summary>현재 보이는 주민의 시각대별 짧은 말만 돌려준다. 대화 선택이나 사건 상태는 변경하지 않는다.</summary>
         internal bool TryDescribe(string id, out string line)
@@ -126,7 +212,7 @@ namespace Ashbound.Unity
             for (int i = 0; i < _markers.Count; i++)
             {
                 if (!string.Equals(id, _markers[i].Id, StringComparison.Ordinal)) continue;
-                line = TownResidents.All[i].Sample(_host.Session.Clock.MinuteOfDay).Line;
+                line = TownResidents.All[i].Speech(_walkers[i].Visit, _walkers[i].Travelling);
                 return true;
             }
             return false;

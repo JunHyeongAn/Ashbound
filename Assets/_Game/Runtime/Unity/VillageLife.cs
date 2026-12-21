@@ -22,24 +22,23 @@ namespace Ashbound.Unity
         private readonly List<Sprite> _walkingSprites = new List<Sprite>();
         private readonly int[] _facing = new int[3];
         private readonly float[] _strides = new float[3];
-        private double _motionStamp = -1;
+        private readonly float[] _taskPause = { .35f, .65f, .95f };
+        private VillagePedestrianMap _map;
+        private Transform _player;
         private readonly Queue<Vector2>[] _paths = { new Queue<Vector2>(), new Queue<Vector2>(), new Queue<Vector2>() };
         private SpriteRenderer _barrier, _cargo, _notice, _bag, _seal;
         private SessionHost _host;
         private VillageSigns _signs;
         private VillageDialogue _dialogue;
-        private List<Bounds> _walls;
         private WorldState _previous;
         private int _minute = -1;
-        private static readonly Vector2Int[] Steps = {
-            Vector2Int.up, Vector2Int.left, Vector2Int.right, Vector2Int.down
-        };
-
         private void Start()
         {
             _host = GetComponent<SessionHost>();
             _signs = GetComponent<VillageSigns>();
             _dialogue = GetComponent<VillageDialogue>();
+            var motor = GetComponentInChildren<PlayerMotor>();
+            _player = motor ? motor.transform : null;
             if (_templates == null || _templates.Length != 3 || System.Array.Exists(_templates, t => !t)
                 || !_rules || !_residents || _residents.width != 144 || _residents.height != 24 || !_signs.enabled)
             {
@@ -90,19 +89,6 @@ namespace Ashbound.Unity
             return view;
         }
 
-        private bool Walkable(Vector2 p)
-        {
-            if (!VillageDistricts.CanStand(p.x, p.y, .32f) ||
-                !VillageDistricts.PassesNorthWall(p.x, p.y, .32f)) return false;
-            foreach (var wall in _walls)
-            {
-                Vector2 d = p - (Vector2)wall.center;
-                if (Mathf.Abs(d.x) < wall.extents.x + .25f &&
-                    Mathf.Abs(d.y) < wall.extents.y + .25f) return false;
-            }
-            return true;
-        }
-
         private Vector2 Target(int i, string location, int routine)
         {
             // 여관 건물이 들어오기 전까지 중앙 공터를 저녁 모임 장소로 쓴다.
@@ -112,62 +98,27 @@ namespace Ashbound.Unity
                 "home" => At(4), _ => Vector2.zero
             };
             Vector2 offset = _actors[i].Offset(location);
-            Vector2 home = Walkable(anchor + offset) ? anchor + offset : anchor;
+            Vector2 home = _map.Free(anchor + offset) ? anchor + offset : anchor;
             var move = VillageDistricts.WorkOffset(location, routine);
             Vector2 destination = home + new Vector2(move.x, move.y);
-            return Walkable(destination) ? destination : home;
+            return _map.Free(destination) ? destination : home;
         }
 
-        // 일정·근무 지점이 바뀔 때만 길을 찾는다. 도달하지 못하면 순간이동하지 않고 원래 위치를 유지한다.
         private void Route(int i, Vector2 goal, bool warp)
         {
-            var path = _paths[i];
-            path.Clear();
             var actor = _people[i].transform;
-            if (warp) { actor.localPosition = goal; return; }
-            var start = Vector2Int.RoundToInt((Vector2)actor.localPosition * 2);
-            var queue = new Queue<Vector2Int>();
-            var previous = new Dictionary<Vector2Int,Vector2Int> { [start] = start };
-            queue.Enqueue(start);
-            while (queue.Count > 0)
+            if (warp)
             {
-                var cell = queue.Dequeue();
-                if (((Vector2)cell*.5f - goal).sqrMagnitude <= .16f &&
-                    Walkable(((Vector2)cell * .5f + goal) * .5f))
-                {
-                    var stack = new Stack<Vector2>();
-                    for (var at = cell; at != start; at = previous[at]) stack.Push((Vector2)at*.5f);
-                    while (stack.Count != 0) path.Enqueue(stack.Pop());
-                    path.Enqueue(goal);
-                    return;
-                }
-                foreach (var step in Steps)
-                {
-                    var next = cell + step;
-                    if (previous.ContainsKey(next) || !Walkable((Vector2)next*.5f)) continue;
-                    previous[next] = cell;
-                    queue.Enqueue(next);
-                }
+                _paths[i].Clear();
+                actor.localPosition = goal;
             }
+            else _map.Route(_paths[i], actor.localPosition, goal);
         }
 
         private void LateUpdate()
         {
             if (_host.Session.CurrentRegionId != GameSession.StartRegionId) return;
-            if (_walls == null)
-            {
-                Physics2D.SyncTransforms();
-                _walls = new List<Bounds>();
-                foreach (var wall in GetComponentsInChildren<BoxCollider2D>())
-                {
-                    if (!wall.enabled || wall.isTrigger) continue;
-                    Bounds world = wall.bounds;
-                    var local = transform.InverseTransformPoint(world.center);
-                    var walkSize = new Vector3(world.size.x / transform.lossyScale.x,
-                        world.size.y / transform.lossyScale.y, 0);
-                    _walls.Add(new Bounds(local, walkSize));
-                }
-            }
+            if (_map == null) _map = new VillagePedestrianMap(transform);
             Refresh();
         }
 
@@ -175,55 +126,50 @@ namespace Ashbound.Unity
         {
             var w = _host.Session.World;
             int now = w.Clock.AbsoluteMinute;
-            double time = now + w.Clock.MinuteOfDay % 1;
-            float elapsed = (float)System.Math.Max(0, time - _motionStamp);
             bool warp = _previous != w || now - _minute > 30;
-            _motionStamp = time;
-            if (warp || now != _minute)
-            {
-                for (int i = 0; i < 3; i++)
-                {
-                    string location = w.Location(i == 0 ? w.Baker : i == 1 ? w.Guard : w.Boatman);
-                    bool changed = location != _destinations[i];
-                    int routine = VillageDistricts.WorkLeg(now, i, location == "home");
-                    bool nearAssignment = Vector2.Distance(_people[i].transform.localPosition, Target(i, location, 0)) < 4;
-                    if (warp || changed || (nearAssignment && routine != _routines[i]))
-                    {
-                        int next = (warp || changed) ? 0 : routine;
-                        Route(i, Target(i, location, next), warp);
-                        _routines[i] = next;
-                    }
-                    _destinations[i] = location;
-                }
-                _previous = w;
-                _minute = now;
-            }
+            float dt = _dialogue.Locked || warp ? 0 : Time.deltaTime;
+            Vector2 player = _player ? (Vector2)transform.InverseTransformPoint(_player.position) : Vector2.one * 200;
             for (int i = 0; i < 3; i++)
             {
                 var actor = _people[i].transform;
                 actor.localScale = Vector3.one * (_rules.ResidentScale * _actors[i].Size);
-                float budget = _dialogue.Locked || warp ? 0 : elapsed * _rules.WalkSpeed * _actors[i].Speed;
-                while (budget > 0 && _paths[i].Count > 0)
+                string location = w.Location(i == 0 ? w.Baker : i == 1 ? w.Guard : w.Boatman);
+                if (warp || location != _destinations[i])
+                {
+                    _routines[i] = 0;
+                    _taskPause[i] = .35f + .27f * i;
+                    _destinations[i] = location;
+                    Route(i, Target(i, location, 0), warp);
+                }
+                else if (location != "home" && _paths[i].Count == 0 && (_taskPause[i] -= dt) <= 0)
+                {
+                    _routines[i] = (_routines[i] + 1) & 3;
+                    Route(i, Target(i, location, _routines[i]), false);
+                    _taskPause[i] = _routines[i] == 0 ? 1.7f + .2f * i : .7f + .12f * i;
+                }
+
+                bool walking = false;
+                if (dt > 0 && _paths[i].Count > 0)
                 {
                     Vector2 current = actor.localPosition;
-                    Vector2 next = _paths[i].Peek();
-                    Vector2 moved = Vector2.MoveTowards(current, next, budget);
+                    Vector2 goal = _paths[i].Peek();
+                    Vector2 moved = _map.Step(current, goal, dt * _rules.WalkSpeed * _actors[i].Speed, player, i);
                     Vector2 direction = moved - current;
-                    float distance = direction.magnitude;
-                    if (distance > 0)
+                    walking = direction.sqrMagnitude > .0000001f;
+                    if (walking)
                     {
                         _facing[i] = Mathf.Abs(direction.x) >= Mathf.Abs(direction.y) ? 1 : direction.y > 0 ? 2 : 0;
                         _people[i].flipX = _facing[i] == 1 && direction.x < 0;
-                        _strides[i] += distance;
+                        _strides[i] += direction.magnitude;
+                        actor.localPosition = moved;
                     }
-                    actor.localPosition = moved;
-                    budget -= distance;
-                    if (moved == next) _paths[i].Dequeue();
-                    else break;
+                    if ((goal - moved).sqrMagnitude <= .0025f) _paths[i].Dequeue();
                 }
-                int step = _paths[i].Count != 0 && ((int)(_strides[i] * 4) & 1) != 0 ? 1 : 0;
+                int step = walking && ((int)(_strides[i] * 7) & 1) != 0 ? 1 : 0;
                 _people[i].sprite = _portraits[i, _facing[i] * 2 + step];
             }
+            _previous = w;
+            _minute = now;
             for (int i = 0; i < _loaves.Length; i++) _loaves[i].enabled = i < w.Stock;
             _notice.enabled = w.Route == GrainRoute.Open;
             _barrier.enabled = w.GateBlocked;

@@ -145,7 +145,7 @@ namespace Ashbound.Editor
                 Number("_work", "주민 출근 (시)");
                 Number("_inn", "여관 방문 (시)");
                 Number("_home", "귀가 (시)");
-                Number("_walkSpeed", "주민 보행 속도");
+                Number("_walkSpeed", "기존 주민 보행 속도 (칸/초)");
                 Number("_residentScale", "주민 크기");
                 Number("_trust", "신뢰 증가량");
                 data.ApplyModifiedProperties();

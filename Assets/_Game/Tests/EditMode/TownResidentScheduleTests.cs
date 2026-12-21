@@ -7,6 +7,22 @@ namespace Ashbound.Tests.EditMode
     public sealed class TownResidentScheduleTests
     {
         [Test]
+        public void ClockChoosesAppointmentsWithoutDictatingWalkCoordinates()
+        {
+            var courier = TownResidents.All[2];
+            var visit = courier.Appointment(480);
+            Assert.That(visit.Activity, Is.EqualTo(TownActivity.Work));
+            Assert.That(courier.Appointment(480.75), Is.SameAs(visit));
+            var first = courier.DutyWaypoint(visit, 1);
+            var second = courier.DutyWaypoint(visit, 2);
+            Assert.That(first.X, Is.Not.EqualTo(visit.Position.X));
+            Assert.That(second.Y, Is.Not.EqualTo(first.Y));
+            var home = courier.Appointment(1370);
+            Assert.That(home.Activity, Is.EqualTo(TownActivity.Home));
+            Assert.That(courier.DutyWaypoint(home, 2), Is.EqualTo(home.Position));
+        }
+
+        [Test]
         public void EachNewVillagerHasUniqueNameJobAndNoF01Id()
         {
             var people = TownResidents.All.ToArray();

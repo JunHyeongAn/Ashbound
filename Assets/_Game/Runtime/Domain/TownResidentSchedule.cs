@@ -93,6 +93,31 @@ namespace Ashbound.Domain
             Visits = Array.AsReadOnly(_visits);
         }
 
+        /// <summary>세계 시계는 다음 볼일을 고를 뿐이다. 실제 좌표와 걷는 속도는 화면 보행기가 관리한다.</summary>
+        public TownVisit Appointment(double minuteOfDay)
+        {
+            double minute = ((minuteOfDay % 1440d) + 1440d) % 1440d;
+            for (int i = _visits.Length - 1; i >= 0; i--)
+                if (minute >= _visits[i].Depart) return _visits[i];
+            return _visits[0];
+        }
+
+        /// <summary>도착 후 실제 보행기로 순서대로 찾아갈 작업 지점이다.</summary>
+        public TownPoint DutyWaypoint(TownVisit visit, int leg)
+        {
+            var anchor = visit.Position;
+            if (visit.Activity == TownActivity.Home) return anchor;
+            switch (leg & 3)
+            {
+                case 1: return new TownPoint(anchor.X + _round.X, anchor.Y);
+                case 2: return new TownPoint(anchor.X + _round.X, anchor.Y + _round.Y);
+                case 3: return new TownPoint(anchor.X, anchor.Y + _round.Y);
+                default: return anchor;
+            }
+        }
+
+        public string Speech(TownVisit visit, bool travelling) => travelling ? _walking : visit.Line;
+
         private static bool AlongLane(TownPoint a, TownPoint b) => a.X == b.X || a.Y == b.Y;
 
         /// <summary>시간 건너뛰기·재진입 후에도 같은 시각에 같은 위치를 복구한다.</summary>

@@ -29,14 +29,7 @@ namespace Ashbound.Domain
             x >= -HalfWidth + clearance && x <= Bank - clearance &&
             y >= -HalfHeight + clearance && y <= HalfHeight - clearance;
 
-        /// <summary>같은 근무지에서도 일·순찰·준비 지점을 반복한다. 첫 시각에는 기준 위치에 선다.</summary>
-        public static int WorkLeg(int absoluteMinute, int actor, bool idleAtHome)
-        {
-            if (idleAtHome || absoluteMinute < WorldTime.StartMinute) return 0;
-            int phase = (absoluteMinute - WorldTime.StartMinute + actor * 8) % 24;
-            return phase < 1 ? 0 : phase < 6 ? 1 : phase < 12 ? 2 : phase < 18 ? 3 : 0;
-        }
-
+        /// <summary>근무지 안에서 보행기가 실시간으로 번갈아 찾아갈 지점이다.</summary>
         public static (float x, float y) WorkOffset(string place, int leg) => leg <= 0 ? (0, 0) : place switch
         {
             "gate" => leg == 1 ? (-2.25f, -.9f) : leg == 2 ? (2.7f, -.75f) : (.4f, -1.65f),

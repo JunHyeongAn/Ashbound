@@ -27,12 +27,12 @@ namespace Ashbound.Tests.EditMode
         {
             foreach (string place in new[] { "market", "gate", "dock", "inn" })
             {
-                var first = VillageDistricts.WorkOffset(place, VillageDistricts.WorkLeg(481, 0, false));
-                var second = VillageDistricts.WorkOffset(place, VillageDistricts.WorkLeg(487, 0, false));
+                var first = VillageDistricts.WorkOffset(place, 1);
+                var second = VillageDistricts.WorkOffset(place, 2);
                 Assert.That(first, Is.Not.EqualTo((0f, 0f)));
                 Assert.That(first, Is.Not.EqualTo(second));
             }
-            Assert.That(VillageDistricts.WorkLeg(487, 0, true), Is.Zero);
+            Assert.That(VillageDistricts.WorkOffset("home", 3), Is.EqualTo((0f, 0f)));
             var gatePatrol = VillageDistricts.WorkOffset("gate", 2);
             Assert.That(gatePatrol.y, Is.LessThan(0));
         }

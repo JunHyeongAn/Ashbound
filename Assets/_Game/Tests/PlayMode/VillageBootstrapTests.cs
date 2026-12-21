@@ -408,8 +408,9 @@ namespace Ashbound.Tests.PlayMode
             Assert.That(actors.Length, Is.EqualTo(3));
             var before = new Vector3[3];
             for (int i = 0; i < actors.Length; i++) before[i] = actors[i].transform.localPosition;
-            host.Session.Clock.Advance(1);
-            yield return null;
+            int minute = host.Session.AbsoluteMinute;
+            yield return new WaitForSecondsRealtime(1.5f);
+            Assert.That(host.Session.AbsoluteMinute, Is.EqualTo(minute));
             for (int i = 0; i < actors.Length; i++)
                 Assert.That(Vector3.Distance(before[i], actors[i].transform.localPosition), Is.GreaterThan(.05f), actors[i].name);
             Assert.That(host.Session.World.Choose("warehouse", Ashbound.Domain.GrainRoute.Share), Is.True);
@@ -417,6 +418,29 @@ namespace Ashbound.Tests.PlayMode
             yield return null;
             Assert.That(door.enabled, Is.True);
             Assert.That(host.GetComponent<ForestTravel>().MoveTo(true), Is.False);
+        }
+
+        /// <summary>세계 분을 바꾸지 않은 채 여러 프레임을 렌더해 새 주민의 실제 좌표가 이동하는지 확인한다.</summary>
+        [UnityTest, Category("AB-014")]
+        public IEnumerator TownCourierWalksInRealTimeWithoutANewClockSample()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneUtility.GetBuildIndexByScenePath(Path));
+            yield return null;
+            var host = Object.FindFirstObjectByType<SessionHost>();
+            host.GetComponent<VillageSave>().enabled = false;
+            host.GetComponent<VillageDaylight>().PreviewMinute = 480;
+            var residents = host.GetComponent<ForestTravel>().Villagers;
+            TownVillagerMarker courier = null;
+            foreach (var resident in residents.Markers)
+                if (resident.Id == "npc.yeoul") courier = resident;
+            Assert.That(courier, Is.Not.Null);
+            Vector2 start = courier.Transform.localPosition;
+            int minute = host.Session.AbsoluteMinute;
+            yield return new WaitForSecondsRealtime(1.3f);
+            Vector2 after = courier.Transform.localPosition;
+            Assert.That(host.Session.AbsoluteMinute, Is.EqualTo(minute));
+            Assert.That(Vector2.Distance(start, after), Is.GreaterThan(.1f));
+            Assert.That(Vector2.Distance(start, after), Is.LessThan(2.4f));
         }
 
         /// <summary>두 번째 질문의 분기가 첫 질문의 대사를 바꾸지 않는지 확인한다.</summary>
