@@ -54,12 +54,11 @@ namespace Ashbound.Unity
         private Vector2 _lastFoot;
         private float _stride;
         private bool _followGuide;
-        private bool _nearRiver;
-        private GrainRoute _lastRoute;
+        private bool _heardHarborBell;
         private GrainQuestIntent _lastIntent;
-        private bool _lastApplied;
         private Ashbound.Application.GameSession _guideSession;
-        private const string LetterClue = "불에 그슬린 봉투 · 사흘 전 발신. 수취인 윤슬은 십이 년 전 대화재의 사망자 명부에 올라 있다. 주소 한 줄과 말린 배꽃 한 송이가 남아 있다.";
+        internal bool TracksGrain => _followGuide;
+        internal void ToggleGrainTracking() => _followGuide = !_followGuide;
 
         /// <summary>유효한 Hold 완료 시 한 번 발생한다. 구독자는 비활성화 시 해제한다.</summary>
         public event Action<string> Inspected;
@@ -151,14 +150,8 @@ namespace Ashbound.Unity
             if (_travel && ((_travel.TownScenery && _travel.TownScenery.TryDescribe(id, out _notice)) ||
                 (_travel.Villagers && _travel.Villagers.TryDescribe(id, out _notice))))
             {
-                if (id == "town_wharf" && _host && _host.Session != null)
-                {
-                    // CH01의 첫 발견만 기록한다. 읽기만 해도 의뢰 수락이나 운송은 발생하지 않는다.
-                    _host.Session.World.Events.Discover(WorldEventLedger.SaltWagon, WorldEventLedger.Letter);
-                    _notice = LetterClue;
-                }
                 _ambient = true;
-                _until = Time.unscaledTime + Mathf.Max(id == "town_wharf" ? 10 : 4, _interaction.Seconds);
+                _until = Time.unscaledTime + Mathf.Max(id == "town_letter" ? 18 : id == "town_wharf" || id == "town_memorial" ? 10 : 5, _interaction.Seconds);
                 return;
             }
             int index = Array.IndexOf(Ids, id);
@@ -248,18 +241,15 @@ namespace Ashbound.Unity
                 if (_river) _river.volume = 0;
                 if (_footsteps && _footsteps.isPlaying) _footsteps.Stop();
                 _stride = 0;
-                _nearRiver = false;
                 return;
             }
             var world = _host.Session.World;
             if (_guideSession != _host.Session)
             {
                 _guideSession = _host.Session;
-                _lastRoute = world.Route;
-                _lastApplied = world.Applied;
                 _lastIntent = world.GrainQuest;
                 _followGuide = world.GrainErrandActive;
-                _nearRiver = false;
+                _heardHarborBell = false;
                 _stride = 0;
                 if (_player) _lastFoot = _player.position;
             }
@@ -268,27 +258,17 @@ namespace Ashbound.Unity
                 _lastIntent = world.GrainQuest;
                 _followGuide = world.GrainQuest == GrainQuestIntent.Accepted;
             }
-            if (!GuideBlocked && Keyboard.current?.jKey.wasPressedThisFrame == true)
-            {
-                _followGuide = !_followGuide;
-            }
-            if (!GuideBlocked && (_lastRoute != world.Route || _lastApplied != world.Applied))
-            {
-                if (_effects && _bellClip) _effects.PlayOneShot(_bellClip, .35f);
-                _lastRoute = world.Route;
-                _lastApplied = world.Applied;
-            }
+            // 결과 알림에 종을 쓰지 않는다. 종은 나루 세계 사건에서만 울린다.
             UpdateFootsteps();
             var dock = Post("dock");
             if (!_river || !dock || !_player) return;
             float distance = Vector2.Distance(_player.position, dock.position) / Mathf.Max(.01f, transform.lossyScale.x);
             _river.volume = Mathf.MoveTowards(_river.volume, .22f * Mathf.Clamp01(1f - distance / 13f), Time.unscaledDeltaTime * .3f);
-            if (!_nearRiver && distance < 6f && !GuideBlocked)
+            if (!_heardHarborBell && !GuideBlocked && HarborStory.BoatPresent(world.Clock.AbsoluteMinute) && distance < 11f)
             {
-                _nearRiver = true;
-                if (_effects && _bellClip) _effects.PlayOneShot(_bellClip, .22f);
+                _heardHarborBell = true;
+                if (_effects && _bellClip) _effects.PlayOneShot(_bellClip, .25f);
             }
-            if (distance > 9f) _nearRiver = false;
         }
 
         private void UpdateFootsteps()
@@ -467,29 +447,25 @@ namespace Ashbound.Unity
             }
             var w = _host.Session.World;
             string body = GuideText(w, out string target);
-            var salt = w.Events.Find(WorldEventLedger.SaltWagon);
-            bool letterKnown = salt != null && salt.FirstSource == WorldEventLedger.Letter;
             bool introduction = w.Route == GrainRoute.Open && (w.GrainQuest == GrainQuestIntent.Unknown || w.GrainQuest == GrainQuestIntent.Offered);
             bool showObjective = introduction || (w.GrainErrandActive && _followGuide);
-            if (showObjective || letterKnown)
+            if (showObjective)
             {
                 float width = Mathf.Min(340, Screen.width * .43f);
-                float height = showObjective ? (letterKnown ? 115 : 82) : 54;
+                float height = 82;
                 var panel = new Rect(Screen.width - width - 10, 10, width, height);
                 Color old = GUI.color;
                 GUI.color = new Color32(27, 25, 31, 215);
                 GUI.DrawTexture(panel, Texture2D.whiteTexture);
                 GUI.color = old;
                 _guideStyle.normal.textColor = new Color32(245, 207, 142, 255);
-                GUI.Label(new Rect(panel.x, panel.y, width, 26), introduction ? "검은 강 나루" : showObjective ? "마지막 곡물" : "발견한 단서", _guideStyle);
+                GUI.Label(new Rect(panel.x, panel.y, width, 26), introduction ? "검은 강 나루" : "마지막 곡물", _guideStyle);
                 _guideStyle.normal.textColor = new Color32(232, 223, 205, 255);
                 if (showObjective) GUI.Label(new Rect(panel.x, panel.y + 25, width, 56), body, _guideStyle);
-                if (letterKnown) GUI.Label(new Rect(panel.x, panel.y + (showObjective ? 81 : 25), width, 30), "그을린 편지 · 윤슬 / 말린 배꽃", _guideStyle);
             }
             if (introduction && target != null) DrawMarker(target, "!", true);
             else if (showObjective && target != null) DrawMarker(target, "◆", true);
-            if (!introduction && salt != null && salt.PlayerStatus == PlayerEventStatus.Undiscovered)
-                DrawMarker("town_wharf", "?", false);
+            // 미발견 편지와 빈 배에는 퀘스트 표식을 붙이지 않는다.
         }
 
         private void OnGUI()
@@ -512,8 +488,10 @@ namespace Ashbound.Unity
             string title = VillageLife.IsResident(_selected) ? VillageLife.ResidentName(_selected) : selected ? selected.name : "";
             string label = showNotice
                 ? _notice : $"[ {key} 길게 ]   {title} {(npc ? "말 걸기" : "살펴보기")}";
-            float w = Mathf.Min(470, Screen.width - 16);
-            GUI.Box(new Rect((Screen.width-w)/2, Screen.height-82, w, 64), label, _style);
+            float w = Mathf.Min(showNotice ? 660 : 470, Screen.width - 16);
+            float height = Mathf.Max(64,_style.CalcHeight(new GUIContent(label),w-16)+18);
+            height = Mathf.Min(height,Screen.height*.45f);
+            GUI.Box(new Rect((Screen.width-w)/2, Screen.height-height-18, w, height), label, _style);
         }
 
         private void OnDestroy()

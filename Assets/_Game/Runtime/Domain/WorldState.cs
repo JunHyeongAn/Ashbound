@@ -12,6 +12,35 @@ namespace Ashbound.Domain
     /// <summary>마을의 합법적인 곡물 반출 심부름. 배급 결정과 실제 포대 전달은 별개다.</summary>
     public enum GrainErrandStage { None, Manifest, Permit, Carrying, Delivered }
 
+    [Flags]
+    public enum HarborEvidence { None = 0, Letter = 1, Memorial = 2, Boatman = 4, Mooring = 8, EmptyBoat = 16, Road = 32 }
+
+    public enum HarborPhase { Before, Arrival, Moored, After }
+
+    /// <summary>나루의 기묘한 물때는 곡물 사건, 소금 수레, 플레이어 의뢰 상태와 무관하게 흐른다.</summary>
+    public static class HarborStory
+    {
+        public const int ArrivalMinute = 18 * 60;
+        public const int MooredMinute = 18 * 60 + 20;
+        public const int DepartureMinute = 19 * 60 + 30;
+        public const string LetterText = "백염항 소인. 사흘 전 발송. 수취인: 돌목의 윤슬. 봉투 안에는 말린 배꽃과 편지가 있다. “올봄엔 제가 키 잡아요. 이번엔 돌아오는 편도 시간표에 써 주세요. — 해원”";
+        public const string MemorialText = "대화재 때 돌아오지 못한 사람들의 이름. 그중 '윤슬 · 길잡이, 피난선'이라는 이름이 있다.";
+        public const string BoatmanText = "“어젯밤 종이 울렸어. 배는 들어왔는데 노 젓는 사람이 없더군. 해 진 뒤엔 잔교 끝에 가지 않는 게 좋아. 옛길 쪽에서 물살이 이상해.”";
+        public const string RoadText = "“남쪽 큰길로 나가면 갈림길이 있어. 고갯길은 옛 우편로로 이어진다고 들었네. 북쪽 숲에는 요즘 짐을 빼앗는 놈들이 있으니 조심하고.”";
+        public static HarborPhase PhaseAt(int absoluteMinute)
+        {
+            if (absoluteMinute < ArrivalMinute) return HarborPhase.Before;
+            if (absoluteMinute < MooredMinute) return HarborPhase.Arrival;
+            if (absoluteMinute < DepartureMinute) return HarborPhase.Moored;
+            return HarborPhase.After;
+        }
+        public static bool BoatPresent(int absoluteMinute)
+        {
+            var phase = PhaseAt(absoluteMinute);
+            return phase == HarborPhase.Arrival || phase == HarborPhase.Moored;
+        }
+    }
+
     /// <summary>시작 시 편집기 값에서 복사한 규칙이다. 모든 시간은 마을 현지 시각이다.</summary>
     public sealed class WorldRules
     {
@@ -111,6 +140,28 @@ namespace Ashbound.Domain
         public GrainRoute Route { get; private set; }
         public GrainQuestIntent GrainQuest { get; private set; }
         public GrainErrandStage GrainErrand { get; private set; }
+        public HarborEvidence HarborNotes { get; private set; }
+        public bool KnowsHarbor(HarborEvidence evidence) => (HarborNotes & evidence) == evidence;
+
+        public bool LearnHarbor(HarborEvidence evidence)
+        {
+            // 직접 얻은 단서 한 개만 기록한다. 실제 배 목격은 그날 해당 시간에만 가능하다.
+            if (evidence == HarborEvidence.None || !Enum.IsDefined(typeof(HarborEvidence), evidence)) return false;
+            if (evidence == HarborEvidence.EmptyBoat && !HarborStory.BoatPresent(Clock.AbsoluteMinute)) return false;
+            if (KnowsHarbor(evidence)) return false;
+            HarborNotes |= evidence;
+            return true;
+        }
+
+        public bool RestoreHarbor(int notes)
+        {
+            const int allowed = (int)(HarborEvidence.Letter | HarborEvidence.Memorial | HarborEvidence.Boatman |
+                HarborEvidence.Mooring | HarborEvidence.EmptyBoat | HarborEvidence.Road);
+            if (notes < 0 || (notes & ~allowed) != 0) return false;
+            if ((notes & (int)HarborEvidence.EmptyBoat) != 0 && Clock.AbsoluteMinute < HarborStory.ArrivalMinute) return false;
+            HarborNotes = (HarborEvidence)notes;
+            return true;
+        }
         public bool GrainErrandActive => GrainQuest == GrainQuestIntent.Accepted &&
             (Route == GrainRoute.Open || (Route == GrainRoute.Share && GrainErrand >= GrainErrandStage.Permit && GrainErrand < GrainErrandStage.Delivered));
 

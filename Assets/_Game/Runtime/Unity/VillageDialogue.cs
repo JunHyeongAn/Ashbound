@@ -106,9 +106,19 @@ namespace Ashbound.Unity
                 }
                 if (_place == "npc.boatman" || _place == "npc.guard")
                 {
-                    string reply = _place == "npc.boatman"
-                        ? "“물살이 세서 오늘은 강 아래쪽으로만 다니려고. 배를 탈 일 있으면 물때부터 확인하게.”"
-                        : "“북문 밖은 숲길이다. 길을 잃지 않게 이정표를 잘 보고 가게.”";
+                    string reply;
+                    if (_place == "npc.boatman")
+                    {
+                        World.LearnHarbor(HarborEvidence.Boatman);
+                        reply = HarborStory.BoatmanText;
+                        if (World.KnowsHarbor(HarborEvidence.Letter))
+                            reply += " “백염항 소인이라면 저 아래 강으로 내려가는 우편이겠군. 돌목은 고개 너머 옛 우편길에 있어.”";
+                    }
+                    else
+                    {
+                        World.LearnHarbor(HarborEvidence.Road);
+                        reply = HarborStory.RoadText;
+                    }
                     _pages = new List<string> { reply };
                     return;
                 }
@@ -303,8 +313,8 @@ namespace Ashbound.Unity
             if (index < _questions)
             {
                 if (_place == "npc.baker") return VillageStory.BakerQuestion(World, index);
-                if (_place == "npc.boatman") return "강 건너편 길은 어떤가요?";
-                if (_place == "npc.guard") return "북문 밖은 어떤 곳인가요?";
+                if (_place == "npc.boatman") return "요즘도 저녁 배가 들어오나요?";
+                if (_place == "npc.guard") return "마을 밖으로 가는 길은 어떤가요?";
                 return index == 0 ? _entry.first : _entry.second;
             }
             if (index == _questions && _command != VillageCommand.None)

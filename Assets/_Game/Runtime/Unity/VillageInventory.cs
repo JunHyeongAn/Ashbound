@@ -22,10 +22,10 @@ namespace Ashbound.Unity
         private int _closedFrame = -1;
         private Font _font;
         private Texture2D _icons;
-        private int _tab, _item, _node, _option;
+        private int _tab, _item, _node, _option, _journalItem;
         private float _volume, _scale;
         internal static bool ClockVisible { get; private set; } = true;
-        private static readonly string[] Tabs = { "소지품", "스킬 트리", "설정" };
+        private static readonly string[] Tabs = { "소지품", "스킬 트리", "설정", "여행 기록" };
         private static readonly string[] Nodes = { "호흡 조절", "집중 타격", "간격 읽기" };
         private static readonly string[] Effects = { "공격 시 스태미나 소모 10% 감소", "적중 시 피해 +1", "기본 공격 사거리 +0.35칸" };
         private static readonly Color32 Slate = new Color32(32,40,41,255);
@@ -55,16 +55,17 @@ namespace Ashbound.Unity
             var keyboard = Keyboard.current;
             var pad = Gamepad.current;
             bool toggle = keyboard?.iKey.wasPressedThisFrame == true || pad?.selectButton.wasPressedThisFrame == true;
+            bool journal = keyboard?.jKey.wasPressedThisFrame == true;
             if (!IsOpen)
             {
                 bool skills = keyboard?.kKey.wasPressedThisFrame == true;
                 bool settings = keyboard?.escapeKey.wasPressedThisFrame == true;
-                if ((toggle || skills || settings) && !_dialogue.Locked && _motor)
-                { _tab = skills ? 1 : settings ? 2 : 0; Open(); }
+                if ((toggle || skills || settings || journal) && !_dialogue.Locked && _motor)
+                { _tab = journal ? 3 : skills ? 1 : settings ? 2 : 0; Open(); }
                 return;
             }
 
-            if (toggle || keyboard?.escapeKey.wasPressedThisFrame == true || pad?.buttonEast.wasPressedThisFrame == true)
+            if (toggle || (journal && _tab == 3) || keyboard?.escapeKey.wasPressedThisFrame == true || pad?.buttonEast.wasPressedThisFrame == true)
             {
                 _closing = true;
                 return; // 닫는 입력을 다음 프레임의 공격/구르기와 분리한다.
@@ -76,12 +77,14 @@ namespace Ashbound.Unity
             if (_closing || !IsOpen) return;
             int tabStep = (keyboard?.tabKey.wasPressedThisFrame==true || pad?.rightShoulder.wasPressedThisFrame==true) ? 1 :
                 pad?.leftShoulder.wasPressedThisFrame==true ? -1 : 0;
-            _tab = (_tab+tabStep+3)%3;
+            if (journal) _tab = 3;
+            _tab = (_tab+tabStep+Tabs.Length)%Tabs.Length;
             int step = (keyboard?.downArrowKey.wasPressedThisFrame==true || pad?.dpad.down.wasPressedThisFrame==true) ? 1 :
                 (keyboard?.upArrowKey.wasPressedThisFrame==true || pad?.dpad.up.wasPressedThisFrame==true) ? -1 : 0;
             if (_tab==0) _item=(_item+step+4)%4;
             if (_tab==1) _node=(_node+step+3)%3;
             if (_tab==2) _option=(_option+step+3)%3;
+            if (_tab==3) { int count=JournalEntries().Count; _journalItem=count==0?0:(_journalItem+step+count)%count; }
             if (keyboard?.enterKey.wasPressedThisFrame==true || pad?.buttonSouth.wasPressedThisFrame==true) Activate();
             if (_tab==2)
             {
@@ -165,6 +168,7 @@ namespace Ashbound.Unity
                 session.Equipment.Equip(session.Equipment.Slot==_item+1 ? 0 : _item+1);
             if (_tab==1) session.Training.Learn(_node,session.ResolvedCount);
             if (_tab==2) Change(1);
+            if (_tab==3 && _journalItem==0 && session.World.GrainErrandActive) GetComponent<VillageInteraction>().ToggleGrainTracking();
         }
 
         private void Change(int dir)
@@ -267,6 +271,59 @@ namespace Ashbound.Unity
             }
         }
 
+        private List<(string title,string body)> JournalEntries()
+        {
+            var w = _host.Session.World;
+            var entries = new List<(string,string)>();
+            if (w.GrainQuest == Ashbound.Domain.GrainQuestIntent.Accepted)
+            {
+                string body = w.GrainErrand switch
+                {
+                    Ashbound.Domain.GrainErrandStage.Manifest => "나루 보관분 장부를 받았다. 북문 경비에게 보여 주면 된다.",
+                    Ashbound.Domain.GrainErrandStage.Permit => "경비가 반출을 허가했다. 창고 앞의 밀가루 포대를 빵집에 가져가자.",
+                    Ashbound.Domain.GrainErrandStage.Carrying => "허가받은 밀가루 포대를 들고 있다. 제빵사가 기다리고 있다.",
+                    Ashbound.Domain.GrainErrandStage.Delivered => "밀가루를 제빵사에게 가져다주었다.",
+                    _ => "제빵사가 부탁했다. 동쪽 부두의 뱃사공에게 장부를 받자."
+                };
+                if (!w.GrainErrandActive && w.GrainErrand != Ashbound.Domain.GrainErrandStage.Delivered)
+                    body = "오늘 장부의 마감이 지났다. 더 이상 맡은 심부름을 이어갈 수 없다.";
+                entries.Add(("마지막 곡물",body));
+            }
+            if (w.KnowsHarbor(Ashbound.Domain.HarborEvidence.Letter)) entries.Add(("그을린 편지",Ashbound.Domain.HarborStory.LetterText));
+            if (w.KnowsHarbor(Ashbound.Domain.HarborEvidence.Memorial)) entries.Add(("추모각의 이름",Ashbound.Domain.HarborStory.MemorialText));
+            if (w.KnowsHarbor(Ashbound.Domain.HarborEvidence.Boatman)) entries.Add(("뱃사공의 이야기",Ashbound.Domain.HarborStory.BoatmanText));
+            if (w.KnowsHarbor(Ashbound.Domain.HarborEvidence.Mooring)) entries.Add(("나루의 금기","마지막 배가 떠난 뒤 종이 울리면, 대답하지 말 것. 계류줄 아래 새겨진 문장이다."));
+            if (w.KnowsHarbor(Ashbound.Domain.HarborEvidence.EmptyBoat)) entries.Add(("주인 없는 배","해 진 뒤 나루에 들어온 배를 직접 보았다. 노도 선원도 없었는데 밧줄이 당겨졌다."));
+            if (w.KnowsHarbor(Ashbound.Domain.HarborEvidence.Road)) entries.Add(("마을 밖의 길",Ashbound.Domain.HarborStory.RoadText));
+            return entries;
+        }
+
+        private void Journal()
+        {
+            var entries = JournalEntries();
+            if (entries.Count==0)
+            {
+                Text(new Rect(32,125,550,50),"아직 기록한 이야기가 없다.",_muted);
+                return;
+            }
+            _journalItem=Mathf.Clamp(_journalItem,0,entries.Count-1);
+            float row=Mathf.Min(46,226f/entries.Count);
+            for(int i=0;i<entries.Count;i++)
+            {
+                var r=new Rect(24,113+i*row,230,row-3);
+                if(GUI.Button(r,GUIContent.none,GUIStyle.none)) _journalItem=i;
+                Paint(r,i==_journalItem?Active:Slate);
+                Text(new Rect(r.x+8,r.y,r.width-16,r.height),entries[i].title,_muted);
+            }
+            Text(new Rect(274,113,318,35),entries[_journalItem].title,_label);
+            var wrapped=new GUIStyle(_muted){wordWrap=true,alignment=TextAnchor.UpperLeft,fontSize=16};
+            GUI.Label(new Rect(274,157,318,150),entries[_journalItem].body,wrapped);
+            var interaction=GetComponent<VillageInteraction>();
+            if(_journalItem==0 && _host.Session.World.GrainErrandActive &&
+                Button(new Rect(274,308,318,32),interaction.TracksGrain?"길 안내 끄기":"길 안내 켜기"))
+                interaction.ToggleGrainTracking();
+        }
+
         private void OnGUI()
         {
             if (!IsOpen) return;
@@ -286,15 +343,15 @@ namespace Ashbound.Unity
             if (_tab == 0 && errand >= Ashbound.Domain.GrainErrandStage.Manifest && errand < Ashbound.Domain.GrainErrandStage.Delivered)
                 Text(new Rect(300,42,235,19),errand == Ashbound.Domain.GrainErrandStage.Manifest ? "장부 사본" : errand == Ashbound.Domain.GrainErrandStage.Permit ? "곡물 반출 허가" : "밀가루 포대 × 1",_muted);
             if(Button(new Rect(548,13,52,30),"닫기")) _closing=true;
-            for(int i=0;i<3;i++)
+            for(int i=0;i<Tabs.Length;i++)
             {
-                Rect r=new Rect(24+i*191,62,185,35);
+                Rect r=new Rect(24+i*143,62,137,35);
                 if(GUI.Button(r,GUIContent.none,GUIStyle.none)) _tab=i;
                 Paint(r,_tab==i ? Active : Slate);
                 Text(new Rect(r.x+12,r.y,r.width-14,r.height),Tabs[i],_tab==i ? _label : _muted);
                 Paint(new Rect(r.x,r.yMax-2,r.width,2),_tab==i ? Gold : Edge);
             }
-            if(_tab==0) Inventory(); else if(_tab==1) Skills(); else Settings();
+            if(_tab==0) Inventory(); else if(_tab==1) Skills(); else if(_tab==2) Settings(); else Journal();
             Paint(new Rect(24,353,572,1),Edge);
             Text(new Rect(24,356,580,29),_closing?"버튼을 놓으면 닫힙니다":"Tab / LB·RB   탭 이동     ↑↓   선택     Enter / A   실행     Esc / B   닫기",_muted);
             GUI.matrix=matrix;

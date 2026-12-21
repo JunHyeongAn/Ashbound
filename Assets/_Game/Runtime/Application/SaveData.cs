@@ -15,6 +15,7 @@ namespace Ashbound.Application
         /// <summary>선택적 v7 의뢰 의사 기록. 기존 파일의 누락값은 미발견으로 처리한다.</summary>
         public int grainQuest;
         public int grainErrand;
+        public int harborNotes;
         public int[] outcomes;
         public int equipped;
         public int[] condition;
@@ -53,7 +54,7 @@ namespace Ashbound.Application
             var salt = w.Events.Find(WorldEventLedger.SaltWagon);
             return new SaveData
             {
-                trainingMask = session.Training.Mask, grainQuest = (int)w.GrainQuest, grainErrand = (int)w.GrainErrand, version = CurrentVersion, eventId = "event.grain",
+                trainingMask = session.Training.Mask, grainQuest = (int)w.GrainQuest, grainErrand = (int)w.GrainErrand, harborNotes = (int)w.HarborNotes, version = CurrentVersion, eventId = "event.grain",
                 rules = new[] { r.Coins, r.Stock, r.Price, r.ShareStock, r.SharePrice, r.ShipStock,
                     r.ShipPrice, r.Deadline / 60, r.Dawn % 1440 / 60, r.WorkHour, r.InnHour, r.HomeHour, r.Trust },
                 minute = session.AbsoluteMinute, fraction = w.Clock.MinuteOfDay % 1,
@@ -147,6 +148,10 @@ namespace Ashbound.Application
                     saltWagon.source, saltWagon.tracked));
             }
             else Require(w.Events.Restore(WorldEventLedger.SaltWagon, phase, PlayerEventStatus.Undiscovered, null, false));
+            // 이전 버전의 임시 편지 발견은 보존하되 새 편지는 소금 수레 사건을 발견시키지 않는다.
+            int notes = version >= 7 ? harborNotes : 0;
+            if (saltWagon != null && saltWagon.source == WorldEventLedger.Letter) notes |= (int)HarborEvidence.Letter;
+            Require(w.RestoreHarbor(notes));
             Require(w.EventSchedule.RestoreApplied(boundaries));
             candidate.BindSaltTimeline(false);
             return candidate;

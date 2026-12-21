@@ -16,10 +16,40 @@ namespace Ashbound.Unity
         private SessionHost _host;
         private Transform _player;
         private VillageDaylight _daylight;
-        private Texture2D _props, _lampTexture;
+        private Texture2D _props, _lampTexture, _letterTexture, _boatTexture, _ropeTexture;
+        private SpriteRenderer _letter, _emptyBoat, _mooringRope;
         internal IEnumerable<string> Markers => _posts.Keys;
         internal Transform Find(string id) => _posts.TryGetValue(id, out var post) ? post : null;
-        internal bool TryDescribe(string id, out string line) => _stories.TryGetValue(id, out line);
+        internal bool TryDescribe(string id, out string line)
+        {
+            line = null;
+            if (!_host || _host.Session == null || !_stories.TryGetValue(id, out line)) return false;
+            var world = _host.Session.World;
+            if (id == "town_letter")
+            {
+                world.LearnHarbor(HarborEvidence.Letter);
+                line = HarborStory.LetterText + "  (J: 여행 기록)";
+                if (_letter) _letter.gameObject.SetActive(false);
+            }
+            else if (id == "town_memorial")
+            {
+                world.LearnHarbor(HarborEvidence.Memorial);
+                line = HarborStory.MemorialText;
+            }
+            else if (id == "town_wharf")
+            {
+                world.LearnHarbor(HarborEvidence.Mooring);
+                var phase = HarborStory.PhaseAt(world.Clock.AbsoluteMinute);
+                if (HarborStory.BoatPresent(world.Clock.AbsoluteMinute))
+                {
+                    world.LearnHarbor(HarborEvidence.EmptyBoat);
+                    line = "배가 물 위에 떠 있다. 노도, 선원도 보이지 않는다. 젖은 밧줄이 저절로 당겨진다.";
+                }
+                else if (phase == HarborPhase.After)
+                    line = "밧줄이 물에 젖어 있다. 마지막 배의 기록도, 사람의 발자국도 없다.";
+            }
+            return true;
+        }
 
         internal static VillageSetDressing Mount(Transform parent, SessionHost host, Transform player, Texture2D boards)
         {
@@ -31,6 +61,7 @@ namespace Ashbound.Unity
             view._lampTexture = Resources.Load<Texture2D>("VillageExpansion/LanternGlow");
             view.Build(boards);
             view.BuildGroundGrowth();
+            view.BuildHarborStory();
             return view;
         }
 
@@ -120,11 +151,102 @@ namespace Ashbound.Unity
                     -13.75f + i * 2f, .55f + i % 4 * .12f, Vector2.zero);
 
             Plaque("town_memorial", "재의 추모각", 9, 9.2f,
-                "이름을 모르는 마을 사람들은 돌에 빈 줄을 한 칸씩 새겨 뒀다. 등은 아침까지 끄지 않는다.", boards);
+                HarborStory.MemorialText, boards);
             Plaque("town_wharf", "검은 강 나루", 17.3f, -6.1f,
                 "‘마지막 배가 떠난 뒤 종이 울리면, 대답하지 말 것.’ 젖은 밧줄 아래 같은 문장이 다시 새겨져 있다.", boards);
             Plaque("town_lane", "서쪽 고샅", -12.35f, -7.8f,
                 "처마마다 남은 장작을 말린다. 맞은편 두 집은 문 하나를 벽돌로 막고, 나란히 옆문을 냈다.", boards);
+        }
+
+        private static Texture2D PixelArt(string name, int width, int height, System.Action<Color32[],int> draw)
+        {
+            var pixels = new Color32[width*height];
+            draw(pixels,width);
+            var image = new Texture2D(width,height,TextureFormat.RGBA32,false)
+                { name = name, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            image.SetPixels32(pixels); image.Apply(false,true);
+            return image;
+        }
+
+        private void BuildHarborStory()
+        {
+            // 우편 자루에서 흘러나온 봉투는 실제 물건이다. 원화와 조사 지점을 같은 자식에 둔다.
+            _letterTexture = PixelArt("반송되지 않은 편지",16,12,(pixels,w) =>
+            {
+                for(int y=2;y<10;y++) for(int x=2;x<14;x++)
+                    pixels[y*w+x] = x==2||x==13||y==2||y==9 ? new Color32(70,53,42,255) : new Color32(191,166,114,255);
+                for(int x=3;x<13;x++) pixels[(x<8?9-(x-2):2+(x-7))*w+x] = new Color32(109,79,56,255);
+                for(int y=4;y<7;y++) for(int x=7;x<10;x++) pixels[y*w+x]=new Color32(116,54,46,255);
+                pixels[6*w+8]=new Color32(164,86,62,255);
+            });
+            var letter = At("그을린 봉투",16.2f,-5.5f);
+            _letter = Draw(letter,_letterTexture,new Rect(0,0,16,12),new Vector2(.5f,.2f),1);
+            _posts.Add("town_letter",letter);
+            _stories.Add("town_letter",HarborStory.LetterText);
+
+            // 얕은 물 위에 별도 픽셀 배/등불을 그린다. 물가 충돌 경계는 건드리지 않는다.
+            _boatTexture = PixelArt("주인 없는 배",64,32,(pixels,w) =>
+            {
+                void P(int x,int y,Color32 c) { if(x>=0&&x<w&&y>=0&&y<32) pixels[y*w+x]=c; }
+                var edge=new Color32(74,105,110,255);
+                var wood=new Color32(48,68,73,255);
+                var trim=new Color32(132,163,155,255);
+                for(int x=3;x<61;x++)
+                {
+                    int taper=Mathf.Min(x-3,60-x);
+                    int half=Mathf.Min(7,taper/3+1);
+                    for(int y=15-half;y<=15+half;y++)
+                    {
+                        bool rim=y==15-half||y==15+half||x==3||x==60;
+                        P(x,y,rim?edge:wood);
+                        if(rim&&y>15)P(x,y,trim);
+                        if(!rim&&x%8==0)P(x,y,new Color32(64,90,89,255));
+                    }
+                }
+                for(int x=12;x<54;x++) if(x%3==0) P(x,15,new Color32(104,132,127,255));
+                for(int y=17;y<=26;y++) P(48,y,edge);
+                for(int y=23;y<=27;y++) for(int x=46;x<=50;x++)
+                    P(x,y,new Color32(114,175,167,(byte)(x==48?255:180)));
+                for(int x=8;x<57;x++) if(x%4!=0) P(x,5,new Color32(94,148,145,80));
+            });
+            _emptyBoat = Draw(At("안개 속 빈 배",21.1f,-1.2f),_boatTexture,new Rect(0,0,64,32),new Vector2(.5f,.5f),1);
+            _emptyBoat.enabled = false;
+            _ropeTexture = PixelArt("젖은 밧줄",32,12,(pixels,w) =>
+            {
+                for(int x=1;x<31;x++)
+                {
+                    int y=3+Mathf.RoundToInt(3*Mathf.Sin(x*Mathf.PI/31));
+                    pixels[y*w+x]=new Color32(129,122,99,255);
+                    pixels[(y+1)*w+x]=new Color32(79,83,70,255);
+                }
+            });
+            _mooringRope = Draw(At("팽팽한 계류줄",19.1f,-4.5f),_ropeTexture,new Rect(0,0,32,12),new Vector2(.5f,.5f),0);
+            _mooringRope.enabled = false;
+        }
+
+        private void UpdateHarborStory()
+        {
+            if (!_host || _host.Session == null) return;
+            var world = _host.Session.World;
+            int minute = world.Clock.AbsoluteMinute;
+            if (_letter) _letter.gameObject.SetActive(!world.KnowsHarbor(HarborEvidence.Letter));
+            bool present = HarborStory.BoatPresent(minute);
+            if (_emptyBoat)
+            {
+                _emptyBoat.enabled = present;
+                if (present)
+                {
+                    float t = Mathf.InverseLerp(HarborStory.ArrivalMinute,HarborStory.MooredMinute,minute);
+                    _emptyBoat.transform.localPosition = new Vector3(21.05f+3f*(1-t),
+                        Mathf.Lerp(5f,-4.45f,t)+.05f*Mathf.Sin(Time.unscaledTime*2.1f),0);
+                    _emptyBoat.color = new Color(.67f,.87f,.84f,.65f+.16f*Mathf.Sin(Time.unscaledTime*1.4f));
+                }
+            }
+            if (_mooringRope)
+            {
+                _mooringRope.enabled = HarborStory.PhaseAt(minute) == HarborPhase.Moored;
+                _mooringRope.color = new Color(.75f,.8f,.76f,.84f);
+            }
         }
 
         private void BuildGroundGrowth()
@@ -174,6 +296,7 @@ namespace Ashbound.Unity
 
         private void LateUpdate()
         {
+            UpdateHarborStory();
             foreach (var item in _solids)
             {
                 bool inFront = item.transform.position.y < _player.position.y;
@@ -199,6 +322,7 @@ namespace Ashbound.Unity
         private void OnDestroy()
         {
             foreach (var sprite in _sprites) if (sprite) Destroy(sprite);
+            foreach (var image in new[] { _letterTexture, _boatTexture, _ropeTexture }) if (image) Destroy(image);
         }
     }
 }

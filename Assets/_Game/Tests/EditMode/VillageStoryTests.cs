@@ -114,6 +114,27 @@ namespace Ashbound.Tests.EditMode
             Assert.That(restored.ChooseGrainQuest(false), Is.False);
         }
 
+        [Test]
+        public void Harbor_EvidenceIsIndependentAndOnlyWitnessedDuringArrival()
+        {
+            var session = new GameSession();
+            var w = session.World;
+            Assert.That(w.LearnHarbor(HarborEvidence.EmptyBoat),Is.False);
+            Assert.That(w.LearnHarbor(HarborEvidence.Letter),Is.True);
+            Assert.That(w.LearnHarbor(HarborEvidence.Letter),Is.False);
+            Assert.That(w.GrainQuest,Is.EqualTo(GrainQuestIntent.Unknown));
+            Assert.That(w.Events.Find(WorldEventLedger.SaltWagon).PlayerStatus,Is.EqualTo(PlayerEventStatus.Undiscovered));
+            w.Clock.Advance(HarborStory.ArrivalMinute-w.Clock.AbsoluteMinute);
+            Assert.That(HarborStory.PhaseAt(w.Clock.AbsoluteMinute),Is.EqualTo(HarborPhase.Arrival));
+            Assert.That(w.LearnHarbor(HarborEvidence.EmptyBoat),Is.True);
+            w.Clock.Advance(HarborStory.DepartureMinute-w.Clock.AbsoluteMinute);
+            Assert.That(HarborStory.BoatPresent(w.Clock.AbsoluteMinute),Is.False);
+            var restored=SaveData.Capture(session,0,0).Restore().World;
+            Assert.That(restored.KnowsHarbor(HarborEvidence.Letter|HarborEvidence.EmptyBoat),Is.True);
+            Assert.That(restored.KnowsHarbor(HarborEvidence.Memorial),Is.False);
+            Assert.That(restored.RestoreHarbor(128),Is.False);
+        }
+
         [TestCase(0f,0f,VillageSurface.Stone)]
         [TestCase(-14.5f,0f,VillageSurface.Dirt)]
         [TestCase(-19f,6f,VillageSurface.Grass)]
