@@ -145,7 +145,7 @@ namespace Ashbound.Unity
             { PlaceForSession(); return; }
             _lastMinute = _host.Session.AbsoluteMinute;
             if (_map == null) _map = new VillagePedestrianMap(_host.transform);
-            if (_dialogue && _dialogue.Locked) return;
+            if (_dialogue && _dialogue.Locked && !_dialogue.OpeningActive) return;
             float dt = Time.deltaTime;
             if (dt <= 0) return;
             double minute = _host.Session.Clock.MinuteOfDay;
