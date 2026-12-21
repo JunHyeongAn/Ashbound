@@ -51,6 +51,8 @@ namespace Ashbound.Unity
             foreach (var view in _views)
                 if (view.sortingOrder > 0)
                     _shadows.Add(new ProjectedShadow(view, _material));
+            // 475번 전투 입력 초기화까지 끝난 뒤 기존 입력 상태를 보존하고 도착 연출을 시작한다.
+            VillageOpening.Mount(_dialogue);
         }
 
         private void Update()
