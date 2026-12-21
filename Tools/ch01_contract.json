@@ -6,6 +6,10 @@
       "legacy": false
     },
     {
+      "id": "blackriver_inn",
+      "legacy": false
+    },
+    {
       "id": "crossroads",
       "legacy": false
     },
@@ -39,6 +43,20 @@
     "forest": "forest"
   },
   "connections": [
+    {
+      "id": "village_inn",
+      "from": {
+        "region": "dock_village",
+        "entrance": "village_inn_a"
+      },
+      "to": {
+        "region": "blackriver_inn",
+        "entrance": "village_inn_b"
+      },
+      "minutes": 0,
+      "condition": "always",
+      "bidirectional": true
+    },
     {
       "id": "dock_crossroads",
       "from": {

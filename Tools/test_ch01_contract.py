@@ -15,7 +15,7 @@ class Ch01ContractTests(unittest.TestCase):
         regions = self.contract["regions"]
         ids = [r["id"] for r in regions]
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertEqual(len([r for r in regions if not r["legacy"]]), 7)
+        self.assertEqual(len([r for r in regions if not r["legacy"]]), 8)
         self.assertEqual(self.contract["legacyArea"], {"village": "dock_village", "forest": "forest"})
         self.assertTrue(all(re.fullmatch(r"[a-z][a-z0-9_]*", name) for name in ids))
 
@@ -45,7 +45,7 @@ class Ch01ContractTests(unittest.TestCase):
                 a, b = c["from"]["region"], c["to"]["region"]
                 if a in reached or b in reached:
                     reached.update((a, b))
-        self.assertTrue({"crossroads", "river_ford", "mountain_path", "pass_inn", "lower_market"} <= reached)
+        self.assertTrue({"crossroads", "river_ford", "mountain_path", "pass_inn", "lower_market", "blackriver_inn"} <= reached)
         self.assertNotIn("old_aqueduct", reached)
         self.assertNotIn("forest", reached)
         by_id = {c["id"]: c for c in links}

@@ -65,19 +65,20 @@ namespace Ashbound.Tests.EditMode
         public void AllOpenLandEndpointsHaveUniquePhysicalMarkers()
         {
             var graph = RegionGraph.CreateCh01();
-            var placed = new Dictionary<string, string> { { RegionGraybox.DockExit.Id, "dock_village" } };
+            var placed = new Dictionary<string, string> { { RegionGraybox.DockExit.Id, "dock_village" },
+                { RegionGraybox.InnDoor.Id, "dock_village" }, { RegionGraybox.InnExit.Id, RegionGraybox.InnId } };
             foreach (var area in RegionGraybox.Areas)
                 foreach (var exit in area.Exits.Where(exit => !exit.Reserved))
                     placed.Add(exit.Id, area.Id);
             var connections = graph.Connections.Where(edge =>
                 edge.Condition == RegionCondition.Always || edge.Condition == RegionCondition.Ford).ToArray();
-            Assert.That(connections.Length, Is.EqualTo(6));
+            Assert.That(connections.Length, Is.EqualTo(7));
             foreach (var endpoint in connections.SelectMany(edge => new[] { edge.From, edge.To }))
             {
                 Assert.That(placed.TryGetValue(endpoint.EntranceId, out var region), Is.True, endpoint.EntranceId);
                 Assert.That(endpoint.RegionId, Is.EqualTo(region));
             }
-            Assert.That(placed.Count, Is.EqualTo(12));
+            Assert.That(placed.Count, Is.EqualTo(14));
             Assert.That(RegionGraybox.Areas.SelectMany(area => area.Exits).Count(exit => exit.Reserved), Is.EqualTo(2));
         }
 
