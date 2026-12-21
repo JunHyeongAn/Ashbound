@@ -282,6 +282,9 @@ namespace Ashbound.Unity
             Paint(new Rect(2,2,616,386),new Color32(23,29,31,255));
             Text(new Rect(24,6,290,50),Tabs[_tab],_title);
             Text(new Rect(322,12,210,33),$"{Contents.coins} 닢",_amount);
+            var errand = _host.Session.World.GrainErrand;
+            if (_tab == 0 && errand >= Ashbound.Domain.GrainErrandStage.Manifest && errand < Ashbound.Domain.GrainErrandStage.Delivered)
+                Text(new Rect(300,42,235,19),errand == Ashbound.Domain.GrainErrandStage.Manifest ? "장부 사본" : errand == Ashbound.Domain.GrainErrandStage.Permit ? "곡물 반출 허가" : "밀가루 포대 × 1",_muted);
             if(Button(new Rect(548,13,52,30),"닫기")) _closing=true;
             for(int i=0;i<3;i++)
             {

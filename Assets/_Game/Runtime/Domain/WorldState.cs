@@ -9,6 +9,9 @@ namespace Ashbound.Domain
     /// <summary>마지막 곡물에 대한 여행자의 명시적 의사. 세계의 배급 결과와 독립적이다.</summary>
     public enum GrainQuestIntent { Unknown, Offered, Accepted, Declined }
 
+    /// <summary>마을의 합법적인 곡물 반출 심부름. 배급 결정과 실제 포대 전달은 별개다.</summary>
+    public enum GrainErrandStage { None, Manifest, Permit, Carrying, Delivered }
+
     /// <summary>시작 시 편집기 값에서 복사한 규칙이다. 모든 시간은 마을 현지 시각이다.</summary>
     public sealed class WorldRules
     {
@@ -107,6 +110,54 @@ namespace Ashbound.Domain
         public Resident Boatman { get; }
         public GrainRoute Route { get; private set; }
         public GrainQuestIntent GrainQuest { get; private set; }
+        public GrainErrandStage GrainErrand { get; private set; }
+        public bool GrainErrandActive => GrainQuest == GrainQuestIntent.Accepted &&
+            (Route == GrainRoute.Open || (Route == GrainRoute.Share && GrainErrand >= GrainErrandStage.Permit && GrainErrand < GrainErrandStage.Delivered));
+
+        public bool ReceiveGrainManifest()
+        {
+            if (!GrainErrandActive || Route != GrainRoute.Open || GrainErrand != GrainErrandStage.None ||
+                Location(Boatman) != "dock") return false;
+            GrainErrand = GrainErrandStage.Manifest;
+            return true;
+        }
+
+        public bool GrantLocalGrainPermit()
+        {
+            if (!GrainErrandActive || Route != GrainRoute.Open || GrainErrand != GrainErrandStage.Manifest ||
+                Location(Guard) != "gate" || Clock.AbsoluteMinute >= Rules.Deadline) return false;
+            // 경비가 장부를 확인해 보관분 반출을 결정한다. 봉인 훼손 및 플레이어 처벌은 없다.
+            GrainErrand = GrainErrandStage.Permit;
+            if (Lock(GrainRoute.Share)) return true;
+            GrainErrand = GrainErrandStage.Manifest;
+            return false;
+        }
+
+        public bool CollectGrainSack()
+        {
+            if (!GrainErrandActive || GrainErrand != GrainErrandStage.Permit || Route != GrainRoute.Share) return false;
+            GrainErrand = GrainErrandStage.Carrying;
+            return true;
+        }
+
+        public bool DeliverGrainSack()
+        {
+            if (!GrainErrandActive || GrainErrand != GrainErrandStage.Carrying || Location(Baker) == "home") return false;
+            GrainErrand = GrainErrandStage.Delivered;
+            return true;
+        }
+
+        // 저장 복원에서 기존 분기 예약을 재현하기 전에 호출한다.
+        public bool RestoreGrainErrand(int value, GrainRoute route)
+        {
+            if (!Enum.IsDefined(typeof(GrainErrandStage), value)) return false;
+            var stage = (GrainErrandStage)value;
+            if (stage >= GrainErrandStage.Permit && (route != GrainRoute.Share || GrainQuest != GrainQuestIntent.Accepted)) return false;
+            if (stage == GrainErrandStage.Manifest && (route == GrainRoute.Share || route == GrainRoute.Ship)) return false;
+            if (stage == GrainErrandStage.Manifest && GrainQuest != GrainQuestIntent.Accepted && GrainQuest != GrainQuestIntent.Declined) return false;
+            GrainErrand = stage;
+            return true;
+        }
 
         /// <summary>제빵사의 설명을 실제로 들었을 때만 제안을 기록한다.</summary>
         public bool OfferGrainQuest()
@@ -179,7 +230,7 @@ namespace Ashbound.Domain
             DecisionMinute = Clock.AbsoluteMinute;
             if (route == GrainRoute.Share)
             {
-                Guard.Remember(DecisionMinute, true, 0);
+                Guard.Remember(DecisionMinute, GrainErrand < GrainErrandStage.Permit, 0);
                 Baker.Remember(DecisionMinute, false, Rules.Trust);
             }
             if (route == GrainRoute.Ship) Boatman.Remember(DecisionMinute, true, Rules.Trust);

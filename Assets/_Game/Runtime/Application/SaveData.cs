@@ -14,6 +14,7 @@ namespace Ashbound.Application
         public int trainingMask;
         /// <summary>선택적 v7 의뢰 의사 기록. 기존 파일의 누락값은 미발견으로 처리한다.</summary>
         public int grainQuest;
+        public int grainErrand;
         public int[] outcomes;
         public int equipped;
         public int[] condition;
@@ -52,7 +53,7 @@ namespace Ashbound.Application
             var salt = w.Events.Find(WorldEventLedger.SaltWagon);
             return new SaveData
             {
-                trainingMask = session.Training.Mask, grainQuest = (int)w.GrainQuest, version = CurrentVersion, eventId = "event.grain",
+                trainingMask = session.Training.Mask, grainQuest = (int)w.GrainQuest, grainErrand = (int)w.GrainErrand, version = CurrentVersion, eventId = "event.grain",
                 rules = new[] { r.Coins, r.Stock, r.Price, r.ShareStock, r.SharePrice, r.ShipStock,
                     r.ShipPrice, r.Deadline / 60, r.Dawn % 1440 / 60, r.WorkHour, r.InnHour, r.HomeHour, r.Trust },
                 minute = session.AbsoluteMinute, fraction = w.Clock.MinuteOfDay % 1,
@@ -101,6 +102,8 @@ namespace Ashbound.Application
             var w = candidate.World;
             for (int i=0; i<boughtBefore; i++) Require(w.BuyBread());
             var choice = (GrainRoute)route;
+            Require(w.RestoreGrainQuest(version >= 7 ? grainQuest : 0));
+            Require(w.RestoreGrainErrand(version >= 7 ? grainErrand : 0, choice));
             if (choice == GrainRoute.Share || choice == GrainRoute.Ship)
             {
                 Require(decision >= WorldTime.StartMinute && decision <= minute && decision < r.Deadline);
@@ -111,7 +114,6 @@ namespace Ashbound.Application
             w.Clock.Advance(minute - candidate.AbsoluteMinute);
             w.Clock.Advance(fraction);
             Require(w.Route == choice && w.DecisionMinute == decision);
-            Require(w.RestoreGrainQuest(version >= 7 ? grainQuest : 0));
             Require(w.Applied || boughtAfter == 0);
             for (int i=0; i<boughtAfter; i++) Require(w.BuyBread());
             Require(coins == w.Coins && stock == w.Stock);

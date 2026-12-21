@@ -115,6 +115,33 @@ namespace Ashbound.Tests.EditMode
         }
 
         [Test]
+        public void LocalGrain_ManifestPermitPhysicalDelivery_RestoresWithoutIllegalPenalty()
+        {
+            var session = new GameSession();
+            var w = session.World;
+            Assert.That(VillageStory.PlayAction(w, "warehouse"), Is.EqualTo(VillageCommand.None));
+            Assert.That(VillageStory.PlayAction(w, "npc.boatman"), Is.EqualTo(VillageCommand.None));
+            w.OfferGrainQuest();
+            w.ChooseGrainQuest(true);
+            Assert.That(w.GrantLocalGrainPermit(), Is.False);
+            Assert.That(w.ReceiveGrainManifest(), Is.True);
+            Assert.That(w.ReceiveGrainManifest(), Is.False);
+            Assert.That(w.CollectGrainSack(), Is.False);
+            Assert.That(w.GrantLocalGrainPermit(), Is.True);
+            Assert.That(w.Route, Is.EqualTo(GrainRoute.Share));
+            Assert.That(w.GrainErrand, Is.EqualTo(GrainErrandStage.Permit));
+            Assert.That(w.DeliverGrainSack(), Is.False);
+            Assert.That(w.CollectGrainSack(), Is.True);
+            var restored = SaveData.Capture(session, 0, 0).Restore().World;
+            Assert.That(restored.GrainErrand, Is.EqualTo(GrainErrandStage.Carrying));
+            Assert.That(restored.DeliverGrainSack(), Is.True);
+            Assert.That(restored.DeliverGrainSack(), Is.False);
+            restored.Sleep();
+            Assert.That(restored.GateBlocked, Is.False);
+            Assert.That(restored.Stock, Is.EqualTo(restored.Rules.ShareStock));
+        }
+
+        [Test]
         public void GrainQuest_DeclinedOrUnanswered_StillExpiresAtDeadline()
         {
             var w = new GameSession().World;

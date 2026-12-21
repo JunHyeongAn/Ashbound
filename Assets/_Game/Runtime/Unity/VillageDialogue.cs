@@ -21,8 +21,8 @@ namespace Ashbound.Unity
         private InputAction _navigate, _submit, _cancel, _click, _point, _attack, _inspect;
         private DialogueSettings.Entry _entry;
         private List<string> _pages;
-        private int _page;
-        private bool HasPage => _result == null && !_confirm && _flow.Selected < 2 && _pages != null && _page < _pages.Count;
+        private int _page, _questions;
+        private bool HasPage => _result == null && !_confirm && _flow.Selected < _questions && _pages != null && _page < _pages.Count;
         private bool HasNext => HasPage && _page + 1 < _pages.Count;
         private string _opening, _place, _result;
         private SessionHost _host;
@@ -30,13 +30,18 @@ namespace Ashbound.Unity
         private bool Speaking => VillageLife.IsResident(_place);
         internal string CurrentSpeaker => Locked && Speaking ? _place : null;
 
-        private VillageCommand ActionAt(string target)
+        private VillageCommand ActionAt(string target) => VillageStory.PlayAction(World, target);
+
+        private int QuestionCount(string target)
         {
-            var command = VillageLife.IsResident(target)
-                ? VillageStory.ResidentAction(World, target) : VillageStory.ActionAt(World, target);
-            // 실제 후속 목표와 보상이 없는 대사 전용 명령을 의뢰처럼 제공하지 않는다.
-            return command == VillageCommand.Escort || command == VillageCommand.Persuade
-                ? VillageCommand.None : command;
+            if (target == "npc.baker")
+            {
+                if (World.GrainErrand == GrainErrandStage.Carrying) return 0;
+                return World.Route == GrainRoute.Open ? 2 : 1;
+            }
+            if (target == "npc.boatman" || target == "npc.guard")
+                return VillageStory.IsErrandAction(ActionAt(target)) ? 0 : 1;
+            return 2;
         }
         private bool _confirm;
         private int _confirmIndex;
@@ -100,14 +105,15 @@ namespace Ashbound.Unity
                 }
                 if (_place == "npc.boatman" || _place == "npc.guard")
                 {
-                    string reply;
-                    if (question == 0) reply = VillageStory.ResidentOpening(World, _place);
-                    else if (World.Route == GrainRoute.Open)
-                        reply = _place == "npc.boatman"
-                            ? "“마을에 남기려면 창고의 붉은 봉인을 직접 끊어야 해. 하지만 경비가 너를 기록할 거야. 정식으로 보내려면 여기서 운송장에 서명해. 둘 중 하나만 가능해.”"
-                            : "“동쪽 부두에 뱃사공이 있어. 공식 운송에 서명하면 북문을 이용할 수 있지. 다른 선택을 하고 싶다면 창고의 붉은 봉인을 확인해.”";
-                    else reply = "“오늘 곡물 문제는 끝났어. 남쪽 큰길 끝의 갈림길 이정표를 조사하면 다음 지역으로 갈 수 있어. 북문은 통행이 허용될 때만 이용해.”";
+                    string reply = _place == "npc.boatman"
+                        ? "“물살이 세서 오늘은 강 아래쪽으로만 다니려고. 배를 탈 일 있으면 물때부터 확인하게.”"
+                        : "“북문 밖은 숲길이다. 길을 잃지 않게 이정표를 잘 보고 가게.”";
                     _pages = new List<string> { reply };
+                    return;
+                }
+                if (_place == "warehouse")
+                {
+                    _pages = new List<string> { question == 0 ? "붉은 밀랍에 경비대 문장이 찍혀 있다." : "포대의 짚끈에는 선적분과 보관분을 구분하는 표시가 묶여 있다." };
                     return;
                 }
                 _pages = _entry.Pages(World, _place, question, _opening);
@@ -147,7 +153,8 @@ namespace Ashbound.Unity
             if (!_dialogue || !_motor || Locked || id == "market" || id == "dock") return;
             _entry = VillageLife.IsResident(id) ? _dialogue.FindResident(id) : _dialogue.Find(id);
             _command = ActionAt(id);
-            if (_entry == null || !_flow.Open(_command != VillageCommand.None)) return;
+            _questions = QuestionCount(id);
+            if (_entry == null || !_flow.Open(_command != VillageCommand.None, _questions)) return;
             _place = id;
             if (id == "npc.baker") World.OfferGrainQuest();
             _result = null;
@@ -250,8 +257,7 @@ namespace Ashbound.Unity
                     else _result = "지금은 숲길을 이용할 수 없다.";
                     return;
                 }
-                _result = Speaking ? VillageStory.ExecuteResident(World, _place, _command) :
-                    VillageStory.Execute(World, _place, _command);
+                _result = VillageStory.ExecutePlayAction(World, _place, _command);
                 return;
             }
 
@@ -264,19 +270,25 @@ namespace Ashbound.Unity
                 {
                     _result = null;
                     _command = ActionAt(_place);
+                    _questions = QuestionCount(_place);
                     _flow = new DialogueFlow();
-                    _flow.Open(_command != VillageCommand.None);
+                    _flow.Open(_command != VillageCommand.None, _questions);
                 }
                 return;
             }
 
             _result = null;
-            if (index == 2 && _command != VillageCommand.None)
+            if (index == _questions && _command != VillageCommand.None)
             {
-                _confirm = true;
-                _confirmIndex = 1; // 의도하지 않은 연속 확인은 취소로 처리한다.
+                if (VillageStory.IsErrandAction(_command))
+                    _result = VillageStory.ExecutePlayAction(World, _place, _command);
+                else
+                {
+                    _confirm = true;
+                    _confirmIndex = 1;
+                }
             }
-            if (index < 2 && _result == null) EvaluateReplies(index);
+            if (index < _questions && _result == null) EvaluateReplies(index);
             _page = 0;
             _flow.Submit(index);
         }
@@ -285,15 +297,17 @@ namespace Ashbound.Unity
         {
             if (_confirm) return index == 0 ? "실행한다" : "결정하지 않고 돌아간다";
             if (Stage == DialogueFlow.Stage.Answer) return HasNext ? "계속 읽기" : "질문으로 돌아가기";
-            if (index < 2 && _place == "npc.baker") return VillageStory.BakerQuestion(World, index);
-            if (index < 2 && (_place == "npc.boatman" || _place == "npc.guard"))
-                return index == 0 ? "지금 무슨 일이 벌어지고 있죠?" :
-                    World.Route == GrainRoute.Open ? "다른 방법은 없나요?" : "이제 어느 길로 갈 수 있나요?";
-            if (index == 0) return _entry.first;
-            if (index == 1) return _entry.second;
-            return index == 2 && _command != VillageCommand.None
-                ? (_command == VillageCommand.Buy ? "빵을 산다 (선택적 거래)" : _dialogue.Caption(_command))
-                : Speaking ? "대화를 끝낸다" : "그만 살펴본다";
+            if (index < _questions)
+            {
+                if (_place == "npc.baker") return VillageStory.BakerQuestion(World, index);
+                if (_place == "npc.boatman") return "강 건너편 길은 어떤가요?";
+                if (_place == "npc.guard") return "북문 밖은 어떤 곳인가요?";
+                return index == 0 ? _entry.first : _entry.second;
+            }
+            if (index == _questions && _command != VillageCommand.None)
+                return VillageStory.IsErrandAction(_command) ? VillageStory.Caption(_command) :
+                    _command == VillageCommand.Buy ? $"빵 한 개를 산다 ({World.Price}닢)" : _dialogue.Caption(_command);
+            return Speaking ? "대화를 끝낸다" : "그만 살펴본다";
         }
 
         private string Body()

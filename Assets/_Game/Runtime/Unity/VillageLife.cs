@@ -33,7 +33,7 @@ namespace Ashbound.Unity
         private VillagePedestrianMap _map;
         private Transform _player;
         private readonly Queue<Vector2>[] _paths = { new Queue<Vector2>(), new Queue<Vector2>(), new Queue<Vector2>() };
-        private SpriteRenderer _barrier, _cargo, _notice, _bag, _seal;
+        private SpriteRenderer _barrier, _cargo, _notice, _bag, _seal, _waitingSack, _carriedSack, _deliveredSack;
         private SessionHost _host;
         private VillageSigns _signs;
         private VillageDialogue _dialogue;
@@ -81,6 +81,17 @@ namespace Ashbound.Unity
             _notice = Make(_sprites[6], "배급 공고", At(3) + new Vector2(-1,.6f), 2);
             _bag = Make(_sprites[7], "제빵사의 짐", At(2) + new Vector2(-1,.22f), 2);
             _seal = Make(_sprites[8], "창고 봉인", At(1) + Vector2.up*.95f, 2, .65f);
+            _waitingSack = Make(_sprites[7], "허가된 밀가루 포대", At(1) + new Vector2(.55f,.12f), 3, .8f);
+            _deliveredSack = Make(_sprites[7], "빵집에 도착한 밀가루", At(0) + new Vector2(.92f,.15f), 3, .8f);
+            if (_player)
+            {
+                _carriedSack = Make(_sprites[7], "들고 있는 밀가루", Vector2.zero, 5, .65f);
+                _carriedSack.transform.SetParent(_player, false);
+                _carriedSack.transform.localPosition = new Vector3(.38f,.45f,0);
+                _carriedSack.enabled = false;
+            }
+            _waitingSack.enabled = false;
+            _deliveredSack.enabled = false;
             // 다른 마을 구성 요소의 Start가 끝난 뒤 새 지형의 충돌체를 수집한다.
         }
 
@@ -207,6 +218,7 @@ namespace Ashbound.Unity
 
         private void LateUpdate()
         {
+            if (_carriedSack) _carriedSack.enabled = _host.Session.World.GrainErrand == GrainErrandStage.Carrying;
             if (_host.Session.CurrentRegionId != GameSession.StartRegionId) return;
             if (_map == null) _map = new VillagePedestrianMap(transform);
             Refresh();
@@ -268,7 +280,10 @@ namespace Ashbound.Unity
             _signs.SetGateBlocked(w.GateBlocked);
             _cargo.enabled = w.Shipment;
             _bag.enabled = w.Applied && w.Route == GrainRoute.Missed;
-            _seal.enabled = w.Route != GrainRoute.Share;
+            _seal.enabled = w.Route != GrainRoute.Share || w.GrainErrand >= GrainErrandStage.Permit;
+            _waitingSack.enabled = w.GrainErrand == GrainErrandStage.Permit;
+            _deliveredSack.enabled = w.GrainErrand == GrainErrandStage.Delivered && !w.Applied;
+            if (_carriedSack) _carriedSack.enabled = w.GrainErrand == GrainErrandStage.Carrying;
         }
 
         private void OnDestroy()

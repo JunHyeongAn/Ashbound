@@ -17,10 +17,10 @@ namespace Ashbound.Domain
         public int ExitIndex { get; private set; } = 2;
 
         /// <summary>두 기본 질문 다음에 선택 행동을 하나까지 추가한다.</summary>
-        public bool Open(bool extra = false)
+        public bool Open(bool extra = false, int questions = 2)
         {
-            if (Locked) return false;
-            ExitIndex = extra ? 3 : 2;
+            if (Locked || questions < 0 || questions > 2) return false;
+            ExitIndex = questions + (extra ? 1 : 0);
             Selected = 0;
             State = Stage.Questions;
             return true;
