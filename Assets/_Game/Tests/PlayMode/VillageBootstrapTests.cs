@@ -254,6 +254,32 @@ namespace Ashbound.Tests.PlayMode
             }
         }
 
+        [UnityTest, Category("V01")]
+        public IEnumerator Inn_EntranceLodgingAndExitUseTheSameSession()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneUtility.GetBuildIndexByScenePath(Path));
+            yield return null;
+            var host=Object.FindFirstObjectByType<SessionHost>();
+            host.GetComponent<VillageSave>().enabled=false;
+            host.GetComponent<VillageDaylight>().PreviewMinute=480;
+            var travel=host.GetComponent<ForestTravel>();
+            var session=host.Session;
+            var body=host.GetComponentInChildren<PlayerMotor>().GetComponent<Rigidbody2D>();
+            Assert.That(travel.MoveThrough(Domain.RegionGraybox.InnDoor.Id),Is.True);
+            Assert.That(session.CurrentRegionId,Is.EqualTo(Domain.RegionGraybox.InnId));
+            Assert.That(travel.Innkeeper,Is.Not.Null);
+            Assert.That(travel.Entrance(Domain.RegionGraybox.InnExit.Id).gameObject.activeInHierarchy,Is.True);
+            Assert.That(travel.Entrance(ForestTravel.ToCrossroads).gameObject.activeInHierarchy,Is.False);
+            Assert.That(session.Combat.Restore(40,50,0,0),Is.True);
+            Assert.That(session.LodgeAtInn(),Is.True);
+            travel.WakeAtInn();
+            Assert.That(Vector2.Distance(body.position,host.transform.TransformPoint(new Vector2(-5.15f,1.85f))),Is.LessThan(.05f));
+            Assert.That(travel.MoveThrough(Domain.RegionGraybox.InnExit.Id),Is.True);
+            Assert.That(host.Session,Is.SameAs(session));
+            Assert.That(session.CurrentRegionId,Is.EqualTo(Application.GameSession.StartRegionId));
+            Assert.That(travel.Innkeeper,Is.Null);
+        }
+
         /// <summary>기존 마을에서 새 육로 두 방향을 모두 돌아도 같은 세션이 유지된다.</summary>
         [UnityTest, Category("AB-049")]
         public IEnumerator Graybox_LandCircuitKeepsSessionAndClosesReservedAqueduct()

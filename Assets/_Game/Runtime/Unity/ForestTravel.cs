@@ -269,6 +269,14 @@ namespace Ashbound.Unity
             return true;
         }
 
+        /// <summary>숙박 후 실제 침상 옆의 통로에 배치한다. 지형이 바뀌어 막혔다면 현재 안전 위치를 유지한다.</summary>
+        internal void WakeAtInn()
+        {
+            if (_visible != RegionGraybox.InnId) return;
+            Vector2 position = transform.TransformPoint(new Vector2(-5.15f,1.85f));
+            if (IsOpen(position)) Place(position);
+        }
+
         private void Place(Vector2 position)
         {
             _player.linearVelocity = Vector2.zero;

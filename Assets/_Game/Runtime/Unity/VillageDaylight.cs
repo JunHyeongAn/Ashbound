@@ -66,14 +66,15 @@ namespace Ashbound.Unity
         {
             double minute = _preview >= 0 ? _preview : _clock.MinuteOfDay;
             var sun = new SunPath(minute, _daylight.Sunrise, _daylight.Sunset);
-            Color tint = _daylight.Tint(sun);
+            bool indoors = _host.Session.CurrentRegionId == RegionGraybox.InnId;
+            Color tint = indoors ? new Color32(255,224,183,255) : _daylight.Tint(sun);
             foreach (var view in _views)
                 if (view) view.color = tint;
             if (_buildings) _buildings.ApplyOcclusion(_player);
             _material.SetFloat("_Opacity", (float)sun.Direct * _daylight.Opacity);
             var offset = new Vector2((float)sun.X, (float)sun.Y) * _daylight.Length;
             foreach (var shadow in _shadows)
-                shadow.Project(offset, sun.Direct > 0 && _daylight.Opacity > 0);
+                shadow.Project(offset, !indoors && sun.Direct > 0 && _daylight.Opacity > 0);
 
             int stamp = _preview >= 0 ? -2 - _preview : _clock.AbsoluteMinute;
             if (stamp == _lastMinute) return;

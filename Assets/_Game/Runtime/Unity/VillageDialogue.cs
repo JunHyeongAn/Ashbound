@@ -40,13 +40,13 @@ namespace Ashbound.Unity
             if (target == "npc.baker")
             {
                 if (World.GrainErrand == GrainErrandStage.Carrying) return 0;
-                return World.Route == GrainRoute.Open ? 2 : 1;
+                return 2;
             }
             if (target == "npc.boatman") return 2;
-            if (target == "npc.guard") return 1;
+            if (target == "npc.guard") return 2;
             return 2;
         }
-        private bool _confirm;
+        private bool _confirm, _lodged;
         private int _confirmIndex;
         private WorldState World => _host.Session.World;
 
@@ -109,7 +109,9 @@ namespace Ashbound.Unity
                 if (_place == "npc.boatman" || _place == "npc.guard")
                 {
                     string reply;
-                    if (_place == "npc.boatman" && question == 1)
+                    if (_place == "npc.guard" && question == 1)
+                        reply = "“열여섯에 성문을 지키기 시작했지. 불이 났던 해엔 피난민을 들여보낼 수 없다는 명령을 받았어. 다시 그런 명령을 받고 싶진 않군.”";
+                    else if (_place == "npc.boatman" && question == 1)
                     {
                         World.LearnHarbor(HarborEvidence.Boatman);
                         reply = HarborStory.BoatmanText;
@@ -176,6 +178,7 @@ namespace Ashbound.Unity
             if (id == "npc.baker") World.OfferGrainQuest();
             _result = null;
             _confirm = false;
+            _lodged = false;
             _opening = _interaction.LastNote;
             _pages = null;
             _page = 0;
@@ -276,9 +279,17 @@ namespace Ashbound.Unity
                     else _result = "지금은 숲길을 이용할 수 없다.";
                     return;
                 }
-                _result = _command == VillageCommand.Lodge
-                    ? (_host.Session.LodgeAtInn() ? "이불에서 장작 냄새가 난다. 푹 자고 일어나니 새벽이다. 체력이 회복되었다." : "“미안해요. 숙박비는 여덟 닢이에요. 돈이 부족하면 방을 내드릴 수 없어요.”")
-                    : VillageStory.ExecutePlayAction(World, _place, _command);
+                if (_command == VillageCommand.Lodge)
+                {
+                    if (_host.Session.LodgeAtInn())
+                    {
+                        GetComponent<ForestTravel>().WakeAtInn();
+                        _result = "이불에서 장작 냄새가 난다. 푹 자고 일어나니 새벽이다. 체력이 회복되었다.";
+                        _lodged = true;
+                    }
+                    else _result = "“미안해요. 숙박비는 여덟 닢이에요. 돈이 부족하면 방을 내드릴 수 없어요.”";
+                }
+                else _result = VillageStory.ExecutePlayAction(World, _place, _command);
                 return;
             }
 
@@ -286,6 +297,7 @@ namespace Ashbound.Unity
             {
                 if (HasNext) { _page++; return; }
                 _flow.Submit(0);
+                if (_lodged) { _lodged = false; _flow.Cancel(); return; }
                 // 거래로 재고가 소진되거나 선택이 잠기면 목록을 다시 만든다.
                 if (_result != null)
                 {
@@ -324,7 +336,7 @@ namespace Ashbound.Unity
                 if (_place == "npc.boatman") return index == 0
                     ? (World.KnowsHarbor(HarborEvidence.Letter) ? "이 편지에 적힌 돌목으로 어떻게 가나요?" : "돌목으로 가는 길을 아시나요?")
                     : "요즘도 저녁 배가 들어오나요?";
-                if (_place == "npc.guard") return "돌목으로 가려면 어느 길로 가야 하나요?";
+                if (_place == "npc.guard") return index == 0 ? "돌목으로 가려면 어느 길로 가야 하나요?" : "오래 이곳에서 근무하셨나요?";
                 return index == 0 ? _entry.first : _entry.second;
             }
             if (index == _questions && _command != VillageCommand.None)

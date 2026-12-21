@@ -144,7 +144,7 @@ namespace Ashbound.Domain
                 if (w.GrainErrandActive && w.GrainErrand == GrainErrandStage.None) return "“빵집에서 보냈다고? 마침 장부 숫자가 이상하더군. 나루에 남길 포대까지 선적분에 적혀 있어. 원본 사본을 가져가겠나?”";
                 if (w.GrainErrand >= GrainErrandStage.Permit) return "“경비가 장부를 고쳤다더군. 나루 몫은 빼 두고 나머지 짐만 실을 거야. 이제야 일이 풀리네.”";
                 if (w.GrainErrand == GrainErrandStage.Manifest) return "“경비에게 그 장부를 보여 줘. 도장이 없으면 창고지기가 짐을 내주지 않을 거야.”";
-                return "“오늘은 장부 맞추느라 정신이 없군. 강물이 더 불기 전에 일을 끝내야지.”";
+                return "“오늘은 장부 맞추느라 정신이 없군. 예전엔 고개 너머까지 우편을 날랐는데, 불이 나고부터는 이 강을 벗어난 적이 없어.”";
             }
             return "";
         }
