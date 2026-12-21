@@ -45,7 +45,7 @@ namespace Ashbound.Tests.EditMode
             Assert.AreEqual(version >= 3 ? 99 : 100, restored.Equipment.Condition(2));
             Assert.AreEqual(version >= 4 ? 1 : 0, restored.Outcome(1));
             var migrated = SaveData.Capture(restored, dto.tileX, dto.tileY);
-            Assert.AreEqual(5, migrated.version);
+            Assert.AreEqual(SaveData.CurrentVersion, migrated.version);
             Assert.AreEqual(restored.CurrentRegionId, migrated.regionId);
             Assert.AreEqual(1, migrated.tileX);
             Assert.AreEqual(-2, migrated.tileY);

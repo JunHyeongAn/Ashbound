@@ -81,6 +81,8 @@ namespace Ashbound.Unity
         {
             if (_session != _host.Session) { _session = _host.Session; _encounter.Bind(_session); ResetMove(); _swing.Cancel(); _count = 0; _duel = null; }
             if (!_travel.Outside) _duel = null;
+            if (!_dialogue.Locked && _duel == null)
+                _session.Combat.Advance(Time.deltaTime, _settings.fieldRegen, !_swing.Busy);
             if (!_travel.Outside || _dialogue.Locked) { ResetMove(); _swing.Cancel(); _view.Pose(-1,_aim); return; }
             var keyboard = Keyboard.current;
             var pad = Gamepad.current;
@@ -139,9 +141,17 @@ namespace Ashbound.Unity
                 var skill = special && job ? job.skill : null;
                 var weapon = _gear.At(_session.Equipment.Slot);
                 float speed = skill ? skill.timeMultiplier : 1;
-                if ((skill || _attack.WasPressedThisFrame()) && (_duel == null || _duel.Attack((skill ? skill.costMultiplier : 1) * (weapon?.cost ?? 1)))
-                    && _swing.Begin(_settings.windup*speed,_settings.active*speed,_settings.recovery*speed))
+                if ((skill || _attack.WasPressedThisFrame()) &&
+                    _swing.Begin(_settings.windup*speed,_settings.active*speed,_settings.recovery*speed))
                 {
+                    // 유효한 모션이 시작되고 나서 비용을 검사한다. 실패한 시작은 타격을 생성하지 않는다.
+                    float costMultiplier = (skill ? skill.costMultiplier : 1) * (weapon?.cost ?? 1);
+                    float fieldCost = (skill ? _settings.fieldSkillCost : _settings.fieldAttackCost) * (weapon?.cost ?? 1);
+                    float totalSeconds = (_settings.windup + _settings.active + _settings.recovery) * speed;
+                    bool paid = _duel == null
+                        ? _session.Combat.TrySpend(fieldCost, Mathf.Min(CombatResources.MaximumTimerSeconds, totalSeconds + _settings.fieldRestDelay))
+                        : _duel.Attack(costMultiplier);
+                    if (!paid) { _swing.Cancel(); _view.Pose(-1, _aim); return; }
                     _locked = _aim;
                     _weaponAtStart = _session.Equipment.Slot;
                     _damage = (skill ? skill.damage : 1) + (weapon?.bonus ?? 0);
@@ -173,7 +183,7 @@ namespace Ashbound.Unity
             Vector2 dir = _swing.Busy ? _locked : _aim;
             Vector3 tip = _camera.WorldToScreenPoint(_player.position + (Vector3)dir * transform.lossyScale.x * (_swing.Busy ? _reach : _settings.reach * (_gear.At(_host.Session.Equipment.Slot)?.reach ?? 1)));
             GUI.Label(new Rect(tip.x-5,Screen.height-tip.y-10,24,24), _swing.Winding ? "!" : "+");
-            string status = _duel == null ? $"HITS {_count}    T / START : DUEL" :
+            string status = _duel == null ? $"HP {_host.Session.Combat.Health}    STA {(int)_host.Session.Combat.Stamina}    HITS {_count}    T / START : DUEL" :
                 $"HP {_duel.Health}    STA {(int)_duel.Energy}    TARGET {_duel.Target}    " +
                 (_duel.Playing && _duel.Countdown <= .55f ? "COUNTER!" : _duel.Notice);
             int slot = _host.Session.Equipment.Slot;

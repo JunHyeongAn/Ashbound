@@ -11,7 +11,7 @@
 | 저장소 | [JunHyeongAn/Ashbound](https://github.com/JunHyeongAn/Ashbound) · 기본 브랜치 `master` |
 | 확인 기준 | 기획 재검토 시점의 구현 기준은 `ed3c734`. §2는 기능별 사용법, §3은 첫 시연 설계다. |
 | 현재 구현 | 마을 사건·거래·일정, 숲 왕복, 전투·장비·스킬, 적 처분과 저장. Unity 통합 검증은 §6 참고 |
-| 다음 | AB-043·045 완료, AB-044 Unity 미확보로 차단. AB-046·047 자동 검사 통과(Unity E 대기). AB-048 나루↔갈림길 왕복 자동 검사 통과(Unity P 대기). AB-049 주요 6개 지역 임시 연결(Unity P/M 대기). 다음은 AB-050과 Windows Unity 검증. CH01 2/50 완료, 4개 검토. |
+| 다음 | AB-043·045 완료, AB-044 Unity 미확보로 차단. AB-046·047 자동 검사 통과(Unity E 대기). AB-048 나루↔갈림길 왕복 자동 검사 통과(Unity P 대기). AB-049 주요 6개 지역 임시 연결(Unity P/M 대기). 다음은 AB-050과 Windows Unity 검증. CH01 2/50 완료, 5개 검토. |
 | 검증 대기 | 초기 Windows Play와 AB-003 초기화 로그 확인. 이후 Unity Test Runner 전체 결과 및 편집기 수동 확인 필요 |
 | 첫 시연 목표 | 같은 아침 저장에서 세 경로를 플레이하고 다음 날 시장, 경비, 주민의 차이를 확인한 뒤 재접속해도 유지 |
 | 문서 읽는 순서 | §1.5~1.6 CH01 기획·명세 → §5.1 실행 WBS → §2 실행 → §3 기존 시연 → §4 구조 → §5 기존 작업 → §6 테스트 → §7 커밋과 인계 |
@@ -778,6 +778,12 @@ Village에서 표지에 접근해 하단 안내가 나타나면 **E를 길게 �
 
 같은 카메라와 플레이어를 공유하는 작은 임시 구역이다. 화면당 타일 크기와 원화는 최종 지형이 아니다. 도착점의 바닥·벽 충돌 검사와 저장 복원은 §2.20을 따른다.
 
+### 2.22 회차 전투 자원과 저장 v6 · AB-052
+
+숲 필드에서 기본 공격·강타에 스태미나를 사용하고, 공격 후 쉬면 회복한다. 연습전은 별도 HP·스태미나를 쓰므로 연습이 필드 자원을 변경하지 않는다. 공격 비용과 회복은 `AttackSettings.asset`의 필드 항목에서 조정할 수 있다. 실제 필드 적 공격·방어·HP HUD는 후속 작업이다.
+
+새 저장은 `ashbound-v6`이며 HP·스태미나·회복 지연·경직을 담는다. v1~5는 기존 상태를 보존하고 HP/ST는 각 100으로 복원한다. 새 저장을 쓰기 전 구버전 도구에서도 열어야 하는 원본은 별도로 복사한다.
+
 ## 3. 첫 플레이 경험
 
 작은 강변 마을에서 시작한다. 아침에는 생선 상자가 길에 쌓이고 저녁에는 나룻배가 묶인다. 기근이 심해지면 시장의 빈 천막과 멈춘 화덕으로 변화가 보인다. 직접 제작한 도트, 실루엣, 팔레트와 효과음을 쓴다. 해가 뜨면 배급소 앞에 늘어선 빈 그릇과 지난밤에 걸어 잠근 빗장이 보인다. 사건을 겪은 뒤에는 어떤 집이 다시 화덕에 불을 지피는지 살필 수 있다.
@@ -904,9 +910,9 @@ E 입력 → InteractionPresenter → ChooseOutcome(eventId, optionId)
 
 GameSession.CurrentRegionId, LastEntranceId를 실제 회차 상태로 사용한다. RegionGraph.CreateCh01 정의에 대한 Travel(entranceId, access)는 조건과 출입구 참조를 먼저 검사하고 성공 시 WorldClock에 연결 분을 한 번 부과한 뒤 도착 지역·입구를 기록한다. 기존 Travel(bool, minutes)는 마을/숲만 허용하고 ForestSettings의 이동 분을 유지한다. InForest는 읽기 호환 속성이다. 실제 F01 성문 금지는 호출자가 전달한 조건보다 우선하며 숲에서 돌아오는 길은 유지한다.
 
-SaveData.CurrentVersion=5, endMarker=ashbound-v5. 기존 필드에 regionId, entranceId를 추가하고 area는 기존 village/forest 호환 값(신규 지역은 지역 ID)을 유지한다. v1은 마을, v2~4의 village는 dock_village, forest는 forest로 변환한다. 이전 저장에 없는 출입구는 null로 유지하고 신규 지역에는 정확한 입구를 요구한다. v1~2 장비, v1~3 적 처분은 이전 계약에 따라 기본값을 부여한다. 위치는 기존 마을/숲 경계를 유지하며 신규 지역은 수치 유효성 검사만 먼저 하고 실제 맵 경계·충돌 검사는 AB-048에 남긴다. 새 세션 복원 중 시간·입구 비용을 재부과하지 않는다.
+AB-047에서 도입한 v5 필드는 v6에서도 유지한다. 새 저장의 버전과 마커는 AB-052를 참고한다. 기존 필드에 regionId, entranceId를 추가하고 area는 기존 village/forest 호환 값(신규 지역은 지역 ID)을 유지한다. v1은 마을, v2~4의 village는 dock_village, forest는 forest로 변환한다. 이전 저장에 없는 출입구는 null로 유지하고 신규 지역에는 정확한 입구를 요구한다. v1~2 장비, v1~3 적 처분은 이전 계약에 따라 기본값을 부여한다. 위치는 기존 마을/숲 경계를 유지하며 신규 지역은 수치 유효성 검사만 먼저 하고 실제 맵 경계·충돌 검사는 AB-048에 남긴다. 새 세션 복원 중 시간·입구 비용을 재부과하지 않는다.
 
-사용법: 현재 Village의 F5/F9/F8은 그대로 사용하며 v1~4 기록을 불러온 뒤 저장하면 v5로 기록된다. AB-048 이전에 화면 연결 없는 신규 지역 기록은 VillageSave에서 명시적으로 거절하고 기존 회차를 유지한다. 실제 새 지역 이동은 아직 화면에 연결하지 않았다. [RegionSaveTests.cs](Assets/_Game/Tests/EditMode/RegionSaveTests.cs)에서 v1~4 이관, 시간, 재로드, 출입구 오류 및 성문 규칙을 검사한다.
+사용법: Village의 F5/F9/F8은 그대로 사용한다. AB-048·049에서 연결한 지역은 동일한 방식으로 저장·복원한다. 화면 연결 없는 지역 기록은 거절하고 현재 회차를 유지한다. [RegionSaveTests.cs](Assets/_Game/Tests/EditMode/RegionSaveTests.cs)에서 v1~4 이관, 시간, 재로드, 출입구 오류 및 성문 규칙을 검사한다.
 
 ## 5. 단위 작업 목록
 
@@ -1012,7 +1018,7 @@ SaveData.CurrentVersion=5, endMarker=ashbound-v5. 기존 필드에 regionId, ent
 
 | ID | 상태 | 작업 | 선행 | 공수(h) | 역할 | 변경 대상/산출물 | 완료 기준 | 검증 |
 |---|---|---|---|---:|---|---|---|---|
-| AB-052 | 대기 | 회차 전투 자원 및 공용 판정 | AB-045, AB-047 | 7 | 전투 | PracticeDuel, AttackSwing, GameSession, SaveData | HP/ST·회복·경직 상태 분리; 연습전과 필드가 공용 규칙 사용, 자원 하한 및 저장 이관 | D/E |
+| AB-052 | 검토 | 회차 전투 자원 및 공용 판정 | AB-045, AB-047 | 7 | 전투 | PracticeDuel, AttackSwing, GameSession, SaveData | HP/ST·회복·경직 상태 분리; 연습전과 필드가 공용 규칙 사용, 자원 하한 및 저장 이관 | D/E |
 | AB-053 | 대기 | 적 공격 상태와 예고 | AB-052 | 6 | 전투 | ForestOpponent, EnemySettings, EnemyBrain(후보) | 준비/판정/회복, 방향 고정, 긴 프레임 적중 한 번, 항복/사망 시 공격 중단 | D/E |
 | AB-054 | 대기 | 방어·패링·회피 필드 연동 | AB-052, AB-053 | 7 | 전투 | ForestPractice, PlayerMotor, CombatResolver(후보) | 회피→패링→방어→피격 순서; 경계·스태미나 부족·이중 비용 금지; 벽 통과 없음 | D/P |
 | AB-055 | 대기 | 실제 공격 후보·장애물·피격 | AB-053, AB-054, AB-051 | 6 | 전투 | ForestEncounter, Collider2D, AttackSwing | 사거리/각도/벽 검사, 대상당 1회 피해, 넉백·경직; 연습전 외에서도 HP 감소 | D/P |
@@ -1270,6 +1276,7 @@ done
 | AB-047 | 2026-12-21 · `1b5f20b` · GitHub Actions Ubuntu · .NET 8.0.428/Python 3.12.16 | 설정 6/6, Python 24/24, .NET 81/81(지역·저장 회귀 10건 추가), 실패·건너뜀 0(.NET), [실행 50725264277](https://github.com/JunHyeongAn/Ashbound/actions/runs/50725264277) | Unity 컴파일/E/P 및 실제 v5 파일 불러오기 미실행, 검토 유지 |
 | AB-048 | 2026-12-21 · Linux · .NET 8.0.428 | 설정 6/6, Python 24/24, .NET 82/82(도착 거절과 시간·예약 보존 1건 추가), 실패·건너뜀 0 | Unity 미실행. PlayMode에 충돌 거절·10회 왕복 및 갈림길 실제 파일 저장·복원 2건 추가 |
 | AB-049 | 2026-12-21 · Linux · .NET 8.0.428 | 설정 6/6, Python 24/24, .NET 84/84(육로 출입구 참조·반경 경로 2건 추가) | Unity P/M 미실행. 두 경로를 묶은 육로 순환 PlayMode 1건 추가 |
+| AB-052 | 2026-12-21 · Linux · .NET 8.0.428 | 설정 6/6, Python 24/24, .NET 89/89(전투 자원/저장 5건 추가) | Unity E/P 미실행. 필드 적 공격·피격은 AB-053~055 |
 
 새 행에는 작업 ID, 날짜, 검증한 코드 리비전, OS·Unity 버전, E/P별 실행·실패·건너뜀 수, 수동 결과, 증거 위치, 미실행 사유를 적는다.
 
@@ -1349,5 +1356,7 @@ ChoiceResult ChooseOutcome(string optionId);
 | AB-048 · 지역 이동 | 나루↔갈림길 화면과 출입구를 같은 세션·카메라에 연결하고 도착 좌표를 사전 검사 | ForestTravel, VillageInteraction, VillageSave, GameSession 및 회귀 테스트 · 설정/Python/.NET 통과 | Windows Unity에서 AB-048 PlayMode 2건과 기존 AB-030·023 회귀를 실행. AB-049는 나머지 지역 임시 배치 |
 
 | AB-049 · 임시 지형 | 6개 지역을 여울과 산길 우회로로 연결하고 폐수로 입구 좌표를 예약 | RegionGraybox, ForestTravel, VillageInteraction 및 출입구·반경 검증 | Unity에서 화면 가독성, 실제 길 통과, 순환 PlayMode 확인 후 AB-051에서 통합 검증 |
+
+| AB-052 · 전투 자원 | 필드 비용·회복 및 연습전 공용 판정을 연결하고 v1~5를 v6로 이관 | CombatResources, PracticeDuel, ForestPractice, SaveData · .NET/Python/설정 통과 | Unity에서 연습전 반격 및 필드 재입장·저장 검증; 필드 방어·피격은 후속 |
 
 새 기록에는 담당, 작업 ID, 기준 커밋, 결정과 근거, 변경 경로, 마지막 성공 단계, 실패 재현법, 다음에 열 파일을 포함한다. 설계가 바뀌면 해당 본문도 갱신해 현재 규칙을 한 곳에서 찾을 수 있게 한다.

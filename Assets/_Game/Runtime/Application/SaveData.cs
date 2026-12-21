@@ -4,11 +4,11 @@ using Ashbound.Domain;
 
 namespace Ashbound.Application
 {
-    /// <summary>버전 5 지역 식별자 저장. 이전 F01 필드 이름과 규칙 배열 순서는 유지한다.</summary>
+    /// <summary>버전 6 전투 자원 저장. 이전 F01 필드 이름과 규칙 배열 순서는 유지한다.</summary>
     [Serializable]
     public sealed class SaveData
     {
-        public const int CurrentVersion = 5;
+        public const int CurrentVersion = 6;
         public int version;
         public int[] outcomes;
         public int equipped;
@@ -17,6 +17,8 @@ namespace Ashbound.Application
         public string area;
         public string regionId;
         public string entranceId;
+        /// <summary>v6 필수 전투 값: HP, 스태미나, 회복 지연 초, 경직 초. 이전 저장에는 없다.</summary>
+        public float[] combat;
         public string eventId;
         public int[] rules;
         public int minute;
@@ -42,7 +44,9 @@ namespace Ashbound.Application
                 boughtBefore = w.BoughtBeforeDawn, boughtAfter = w.Bread - w.BoughtBeforeDawn,
                 coins = w.Coins, stock = w.Stock, tileX = x, tileY = y, area = AreaName(session.CurrentRegionId),
                 regionId = session.CurrentRegionId, entranceId = session.LastEntranceId,
-                outcomes = session.Outcomes(), equipped = session.Equipment.Slot, condition = session.Equipment.Snapshot(), endMarker = "ashbound-v5"
+                outcomes = session.Outcomes(), equipped = session.Equipment.Slot, condition = session.Equipment.Snapshot(),
+                combat = new[] { session.Combat.Health, session.Combat.Stamina, session.Combat.RecoveryDelay, session.Combat.StaggerRemaining },
+                endMarker = "ashbound-v" + CurrentVersion
             };
         }
 
@@ -59,7 +63,7 @@ namespace Ashbound.Application
             if (version == 1) Require(endMarker == "ashbound-v1" && string.IsNullOrEmpty(area));
             else if (version >= 2 && version <= 4)
                 Require(endMarker == "ashbound-v" + version && (area == "forest" || area == "village"));
-            else Require(version == 5 && endMarker == "ashbound-v5" &&
+            else Require((version == 5 || version == 6) && endMarker == "ashbound-v" + version &&
                 !string.IsNullOrEmpty(regionId) && area == AreaName(regionId));
             string targetRegion = version < 5
                 ? (area == "forest" ? GameSession.LegacyForestId : GameSession.StartRegionId)
@@ -101,6 +105,13 @@ namespace Ashbound.Application
             }
             if (version >= 3) Require(candidate.Equipment.Restore(equipped,condition));
             Require(candidate.RestoreRegion(targetRegion, version < 5 ? null : entranceId));
+            if (version >= 6)
+            {
+                Require(combat != null && combat.Length == 4 &&
+                    combat[0] >= 0 && combat[0] <= CombatResources.FieldMaximumHealth &&
+                    combat[0] == Math.Floor(combat[0]));
+                Require(candidate.Combat.Restore((int)combat[0], combat[1], combat[2], combat[3]));
+            }
             return candidate;
         }
     }

@@ -15,6 +15,8 @@ namespace Ashbound.Application
             if (_outcomes[index]==0) _outcomes[index]=spare ? 1 : 2;
         }
 
+        /// <summary>필드 HP 및 스태미나. 연습전은 회차 상태에 이 값을 쓰지 않는다.</summary>
+        public CombatResources Combat { get; } = new CombatResources();
         public Equipment Equipment { get; } = new Equipment();
         public WorldState World { get; }
         public WorldClock Clock => World.Clock;

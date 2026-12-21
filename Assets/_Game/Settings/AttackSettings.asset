@@ -29,4 +29,8 @@ MonoBehaviour:
   sprintSpeed: 1.6
   sprintDrain: 30
   dodgeCost: 24
+  fieldAttackCost: 12
+  fieldSkillCost: 30
+  fieldRestDelay: 0.4
+  fieldRegen: 20
   playerClass: {fileID: 11400000, guid: 23588150f14941c79d32a93c333bfd3f, type: 2}

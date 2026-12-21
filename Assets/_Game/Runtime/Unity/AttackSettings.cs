@@ -10,6 +10,10 @@ namespace Ashbound.Unity
         [Range(1,3)] public float sprintSpeed = 1.6f;
         [Range(1,100)] public float sprintDrain = 30;
         [Range(1,100)] public float dodgeCost = 24;
+        [Range(1,100), Tooltip("필드 기본 공격 스태미나 비용")] public float fieldAttackCost = 12;
+        [Range(1,100), Tooltip("필드 강타 스태미나 비용")] public float fieldSkillCost = 30;
+        [Range(0,5), Tooltip("필드 공격을 마친 뒤 회복까지의 초")] public float fieldRestDelay = .4f;
+        [Range(1,60), Tooltip("필드 휴식 중 초당 스태미나 회복")] public float fieldRegen = 20;
         public ClassDefinition playerClass;
         [Range(1,10)] public int health = 3;
         [Range(1,20)] public int targetHealth = 5;
