@@ -71,7 +71,7 @@ namespace Ashbound.Domain
             }
         }
 
-        public static readonly Exit DockExit = new Exit("dock_crossroads_a", "갈림길로 나가기", 0, -3.5f);
+        public static readonly Exit DockExit = new Exit("dock_crossroads_a", "갈림길로 나가기", 0, VillageDistricts.SouthExitY);
 
         public static readonly IReadOnlyList<Area> Areas = Array.AsReadOnly(new[]
         {

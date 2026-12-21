@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Ashbound.Unity
 {
-    /// <summary>마을·숲과 CH01 지역 화면을 준비한다. 고정 카메라, 플레이어와 외곽 벽은 공유한다.</summary>
+    /// <summary>마을·숲과 CH01 지역 화면을 관리한다. 지역마다 보행 경계와 카메라 동작을 적용한다.</summary>
     [DefaultExecutionOrder(450)]
     public sealed class ForestTravel : MonoBehaviour
     {
@@ -26,6 +26,9 @@ namespace Ashbound.Unity
         private string _visible = GameSession.StartRegionId;
         private Rigidbody2D _player;
         private SessionHost _host;
+        private MovementYard _yard;
+        internal VillageSetDressing TownScenery { get; private set; }
+        internal TownVillagers Villagers { get; private set; }
 
         internal bool Outside => _woods && _woods.activeSelf;
         internal Transform Post(int index) => _posts[index];
@@ -40,11 +43,12 @@ namespace Ashbound.Unity
                 return;
             }
             _host = GetComponent<SessionHost>();
+            _yard = GetComponent<MovementYard>();
             _player = GetComponentInChildren<PlayerMotor>().GetComponent<Rigidbody2D>();
             foreach (Transform child in transform)
             {
                 if (child == _player.transform || !child.gameObject.activeSelf) continue;
-                if (child.name == "North" || child.name == "South" || child.name == "West" || child.name == "East") continue;
+                if (_yard.OwnsBoundary(child.gameObject)) continue;
                 if (child.GetComponent<SpriteRenderer>() || child.GetComponent<BoxCollider2D>() ||
                     child.GetComponentInChildren<SpriteRenderer>()) _village.Add(child.gameObject);
             }
@@ -63,6 +67,10 @@ namespace Ashbound.Unity
             }
             _woods.SetActive(false);
             BuildGrayboxes();
+            Transform districts = Child("나루 마을 바깥 구역", transform, Vector2.zero);
+            TownScenery = VillageSetDressing.Mount(districts, _host, _player.transform, _forestposts);
+            Villagers = TownVillagers.Mount(districts, _host);
+            _village.Add(districts.gameObject);
         }
 
         private void BuildGrayboxes()
@@ -154,6 +162,7 @@ namespace Ashbound.Unity
             foreach (var obj in _village) if (obj) obj.SetActive(village);
             _woods.SetActive(region == GameSession.LegacyForestId);
             foreach (var area in _areas) area.Value.SetActive(area.Key == region);
+            _yard.SetVillageMode(village);
             _visible = region;
             Physics2D.SyncTransforms();
         }
@@ -164,7 +173,11 @@ namespace Ashbound.Unity
             float radius = feet.bounds.extents.x * .98f;
             Vector2 local = transform.InverseTransformPoint(position);
             // 외곽 벽 바깥은 겹치는 충돌체가 없어도 정상 위치가 아니다.
-            if (local.x < RegionGraybox.MinX || local.x > RegionGraybox.MaxX ||
+            if (_visible == GameSession.StartRegionId)
+            {
+                if (!VillageDistricts.CanStand(local.x, local.y, radius / transform.lossyScale.x)) return false;
+            }
+            else if (local.x < RegionGraybox.MinX || local.x > RegionGraybox.MaxX ||
                 local.y < RegionGraybox.MinY || local.y > RegionGraybox.MaxY) return false;
             foreach (var hit in Physics2D.OverlapCircleAll(position, radius))
                 if (!hit.isTrigger && hit.attachedRigidbody != _player) return false;
@@ -176,9 +189,10 @@ namespace Ashbound.Unity
             _player.linearVelocity = Vector2.zero;
             _player.position = position;
             Physics2D.SyncTransforms();
+            _yard.SnapCamera();
         }
 
-        // 양쪽 화면은 같은 원점과 카메라를 사용한다. 도착 화면의 충돌체로 발 위치를 먼저 검사한다.
+        // 도착 화면의 충돌체로 발 위치를 먼저 검사한다. 카메라는 성공 시에만 갱신한다.
         // 거절하면 오브젝트 표시만 원복하고, 플레이어와 시계에는 손대지 않는다.
         private bool CheckArrival(string region, Transform marker, out Vector2 position)
         {

@@ -66,7 +66,8 @@ namespace Ashbound.Unity
         private static bool Fits(string id, Vector2 p, VillageSettings village)
         {
             if (id == RegionGraybox.DockExit.Id)
-                return village && village.ValidationError(p).Length == 0;
+                return village && VillageDistricts.CanStand(p.x, p.y, .45f) &&
+                    (Mathf.Abs(p.x) > 8 || Mathf.Abs(p.y) > 4.25f || village.ValidationError(p).Length == 0);
             foreach (var area in RegionGraybox.Areas)
                 foreach (var exit in area.Exits)
                     if (exit.Id == id && !exit.Reserved)

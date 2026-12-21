@@ -8,6 +8,30 @@ namespace Ashbound.Tests.EditMode
     public sealed class RegionGrayboxTests
     {
         [Test]
+        public void ExpandedVillageSaveKeepsCoordinatesAndOldSavesCannotEscapeOriginalMap()
+        {
+            var session = new Ashbound.Application.GameSession();
+            var expanded = Ashbound.Application.SaveData.Capture(session, -18, 10);
+            Assert.That(expanded.Restore().CurrentRegionId, Is.EqualTo(session.CurrentRegionId));
+            expanded.version = 5;
+            expanded.endMarker = "ashbound-v5";
+            Assert.Throws<System.IO.InvalidDataException>(() => expanded.Restore());
+            var river = Ashbound.Application.SaveData.Capture(session, 20, -7);
+            Assert.Throws<System.IO.InvalidDataException>(() => river.Restore());
+            var outside = Ashbound.Application.SaveData.Capture(session, float.NaN, 0);
+            Assert.Throws<System.IO.InvalidDataException>(() => outside.Restore());
+        }
+
+        [Test]
+        public void CameraCentersOnPlayerUntilViewportReachesAnEdge()
+        {
+            Assert.That(VillageDistricts.ViewCenter(4, 24, 12), Is.EqualTo(4));
+            Assert.That(VillageDistricts.ViewCenter(-22, 24, 12), Is.EqualTo(-12));
+            Assert.That(VillageDistricts.ViewCenter(23, 24, 12), Is.EqualTo(12));
+            Assert.That(VillageDistricts.ViewCenter(23, 24, 25), Is.Zero);
+        }
+
+        [Test]
         public void AllOpenLandEndpointsHaveUniquePhysicalMarkers()
         {
             var graph = RegionGraph.CreateCh01();

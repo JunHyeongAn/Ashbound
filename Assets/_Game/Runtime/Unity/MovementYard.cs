@@ -1,3 +1,4 @@
+using Ashbound.Domain;
 using UnityEngine;
 
 namespace Ashbound.Unity
@@ -41,11 +42,46 @@ namespace Ashbound.Unity
         private Sprite _ground;
 
         private Camera _camera;
+        private Rigidbody2D _walker;
+        private bool _wide = true;
+        private readonly GameObject[] _smallWalls = new GameObject[4];
+        private readonly GameObject[] _townWalls = new GameObject[4];
+
+        internal void SetVillageMode(bool village)
+        {
+            _wide = village;
+            foreach (var wall in _smallWalls) if (wall) wall.SetActive(!village);
+            foreach (var wall in _townWalls) if (wall) wall.SetActive(village);
+        }
+
+        // 성공한 지역 이동/복원에서 카메라를 즉시 대상에 맞춰 이전 구역이 한 프레임 비치지 않게 한다.
+        internal void SnapCamera() => FollowCamera(true);
+
+        private void FollowCamera(bool snap)
+        {
+            if (!_camera || !_walker || _camera.aspect <= 0) return;
+            var current = _camera.transform.position;
+            var target = (Vector2)transform.position;
+            if (_wide)
+            {
+                Vector2 local = transform.InverseTransformPoint(_walker.position);
+                float halfY = _camera.orthographicSize / transform.lossyScale.y;
+                float halfX = _camera.orthographicSize * _camera.aspect / transform.lossyScale.x;
+                target = transform.TransformPoint(new Vector2(
+                    VillageDistricts.ViewCenter(local.x, VillageDistricts.HalfWidth, halfX),
+                    VillageDistricts.ViewCenter(local.y, VillageDistricts.HalfHeight, halfY)));
+            }
+            float blend = snap || !_wide ? 1 : 1 - Mathf.Exp(-12 * Time.unscaledDeltaTime);
+            Vector2 center = Vector2.Lerp(current, target, blend);
+            _camera.transform.position = new Vector3(center.x, center.y, current.z);
+        }
+
         // Play 중 설정 창에서 바꾼 시야를 다음 렌더 프레임에 적용한다.
         private void LateUpdate()
         {
             if (_cameraSettings && _camera != null && _camera.aspect > 0f)
                 _camera.orthographicSize = _cameraSettings.SizeFor(_camera.aspect);
+            FollowCamera(false);
         }
 
         private void Start()
@@ -62,24 +98,33 @@ namespace Ashbound.Unity
             {
                 _camera.backgroundColor = new Color32(33, 32, 43, 255);
             }
-            _ground = Sprite.Create(_yard, new Rect(0, 0, _yard.width, _yard.height), Vector2.one * .5f,
-                16, 0, SpriteMeshType.FullRect);
+            var districts = Resources.Load<Texture2D>("VillageExpansion/DistrictGround");
+            var groundTexture = districts ? districts : _yard;
+            _ground = Sprite.Create(groundTexture, new Rect(0, 0, groundTexture.width, groundTexture.height),
+                Vector2.one * .5f, 16, 0, SpriteMeshType.FullRect);
             var floor = Child("Yard").AddComponent<SpriteRenderer>();
             floor.sprite = _ground;
             floor.sortingOrder = -2;
             _crate = Sprite.Create(_crateTexture, new Rect(0, 0, 16, 16), new Vector2(.5f, 0),
                 16, 0, SpriteMeshType.FullRect);
             // 중앙 320×180 영역의 좌상단 픽셀 좌표. 위쪽 돌담에는 캐릭터 머리가 잘리지 않을 여백을 둔다.
-            Block("North", 0, 0, 320, 27);
-            Block("South", 0, 158, 320, 22);
-            Block("West", 0, 0, 32, 180);
-            Block("East", 288, 0, 32, 180);
+            _smallWalls[0] = Block("North", 0, 0, 320, 27);
+            _smallWalls[1] = Block("South", 0, 158, 320, 22);
+            _smallWalls[2] = Block("West", 0, 0, 32, 180);
+            _smallWalls[3] = Block("East", 288, 0, 32, 180);
+            float x = VillageDistricts.HalfWidth, y = VillageDistricts.HalfHeight;
+            _townWalls[0] = Wall("Town North", new Vector2(0, y + .5f), new Vector2(x * 2 + 2, 1));
+            _townWalls[1] = Wall("Town South", new Vector2(0, -y - .5f), new Vector2(x * 2 + 2, 1));
+            _townWalls[2] = Wall("Town West", new Vector2(-x - .5f, 0), new Vector2(1, y * 2 + 2));
+            _townWalls[3] = Wall("Black River Bank", new Vector2(VillageDistricts.Bank + .5f, 0), new Vector2(1, y * 2 + 2));
+            SetVillageMode(true);
             Block("East crates", 192, 82, 32, 16);
             Block("West crates", 80, 46, 32, 16);
             Block("West crate", 80, 62, 16, 16);
 
             var player = Child("Player");
             var body = player.AddComponent<Rigidbody2D>();
+            _walker = body;
             var feet = player.AddComponent<CircleCollider2D>();
             // 루트 스케일은 그대로 두어 속도와 표지까지의 거리가 바뀌지 않게 한다.
             PlayerScale = _movementSettings.PlayerScale;
@@ -95,7 +140,22 @@ namespace Ashbound.Unity
             return child;
         }
 
-        private void Block(string label, int x, int y, int width, int height)
+        private GameObject Wall(string label, Vector2 point, Vector2 size)
+        {
+            var wall = Child(label).AddComponent<BoxCollider2D>();
+            wall.transform.localPosition = point;
+            wall.size = size;
+            return wall.gameObject;
+        }
+
+        internal bool OwnsBoundary(GameObject candidate)
+        {
+            foreach (var wall in _smallWalls) if (wall == candidate) return true;
+            foreach (var wall in _townWalls) if (wall == candidate) return true;
+            return false;
+        }
+
+        private GameObject Block(string label, int x, int y, int width, int height)
         {
             var box = Child(label).AddComponent<BoxCollider2D>();
             // 상자 묶음에 속한 개별 원화를 같은 충돌 영역 기준으로 배치한다.
@@ -111,6 +171,7 @@ namespace Ashbound.Unity
             }
             box.size = new Vector2(width, height) / 16f;
             box.offset = new Vector2(x + width * .5f - 160, 90 - y - height * .5f) / 16f;
+            return box.gameObject;
         }
 
         private void OnDestroy()

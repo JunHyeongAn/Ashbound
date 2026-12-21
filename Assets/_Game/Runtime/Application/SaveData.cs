@@ -85,10 +85,12 @@ namespace Ashbound.Application
                 : regionId;
             Require(rules != null && rules.Length == 13 && minute >= WorldTime.StartMinute &&
                 minute < int.MaxValue - 2880 && fraction >= 0 && fraction < 1);
-            bool legacyMap = targetRegion == GameSession.StartRegionId || targetRegion == GameSession.LegacyForestId;
-            // 신규 맵의 실제 경계/충돌 검사는 AB-048에서 담당한다. 여기서는 비정상 수치만 차단한다.
-            Require(Math.Abs(tileX) <= (legacyMap ? 8 : 128) &&
-                Math.Abs(tileY) <= (legacyMap ? 4.25f : 128));
+            bool forest = targetRegion == GameSession.LegacyForestId;
+            bool village = targetRegion == GameSession.StartRegionId;
+            bool legacyMap = forest || (village && version <= 5);
+            // 구버전 및 숲 좌표 제한은 보존한다. v6 마을 좌표는 확장 지도 경계를 적용한다.
+            Require(village && !legacyMap ? VillageDistricts.CanStand(tileX, tileY) :
+                Math.Abs(tileX) <= (legacyMap ? 8 : 128) && Math.Abs(tileY) <= (legacyMap ? 4.25f : 128));
             var r = new WorldRules(rules[0],rules[1],rules[2],rules[3],rules[4],rules[5],rules[6],
                 rules[7],rules[8],rules[9],rules[10],rules[11],rules[12]);
             Require(boughtBefore >= 0 && boughtBefore <= r.Stock && boughtAfter >= 0 && boughtAfter <= 99);

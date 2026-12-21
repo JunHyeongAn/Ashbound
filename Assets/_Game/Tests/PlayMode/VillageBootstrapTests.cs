@@ -178,6 +178,7 @@ namespace Ashbound.Tests.PlayMode
             Assert.That(body.position, Is.EqualTo(originalPosition));
             Assert.That(from.gameObject.activeInHierarchy, Is.True);
             Assert.That(to.gameObject.activeInHierarchy, Is.False);
+            Assert.That(camera.transform.position, Is.EqualTo(originalCamera));
             obstacle.SetActive(false);
             Object.Destroy(obstacle);
 
@@ -196,7 +197,7 @@ namespace Ashbound.Tests.PlayMode
             Assert.That(session.AbsoluteMinute, Is.EqualTo(start + 200));
             Assert.That(host.Session, Is.SameAs(session));
             Assert.That(Camera.main, Is.SameAs(camera));
-            Assert.That(camera.transform.position, Is.EqualTo(originalCamera));
+            Assert.That(camera.WorldToViewportPoint(body.position).y, Is.InRange(0f, 1f));
             Assert.That(Object.FindObjectsByType<PlayerMotor>(FindObjectsSortMode.None).Length, Is.EqualTo(1));
         }
 
@@ -303,6 +304,78 @@ namespace Ashbound.Tests.PlayMode
                 yield return new WaitForSecondsRealtime(hold);
                 Assert.That(session.CurrentRegionId, Is.EqualTo(Ashbound.Application.GameSession.StartRegionId));
                 Assert.That(session.AbsoluteMinute, Is.EqualTo(start + 20));
+            }
+            finally { InputSystem.RemoveDevice(keyboard); }
+        }
+
+        /// <summary>한 화면 밖 민가를 발견할 수 있고, 지역을 떠날 때 주민과 넓은 경계는 남는다.</summary>
+        [UnityTest, Category("AB-006")]
+        public IEnumerator WiderVillage_FollowsPlayerHidesTownInForestAndKeepsNpcSchedules()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneUtility.GetBuildIndexByScenePath(Path));
+            yield return null;
+            var host = Object.FindFirstObjectByType<SessionHost>();
+            host.GetComponent<VillageSave>().enabled = false;
+            var travel = host.GetComponent<ForestTravel>();
+            var yard = host.GetComponent<MovementYard>();
+            var body = host.GetComponentInChildren<PlayerMotor>().GetComponent<Rigidbody2D>();
+            var camera = Camera.main;
+            var session = host.Session;
+            camera.aspect = 16f / 9f;
+            yield return null;
+            float size = camera.orthographicSize;
+            var west = host.transform.TransformPoint(new Vector3(-20, -6.5f));
+            Assert.That(camera.WorldToViewportPoint(west).x, Is.LessThan(0));
+            Assert.That(travel.Villagers.Markers.Count, Is.EqualTo(6));
+            Assert.That(travel.Villagers.Markers[0].Transform.gameObject.activeInHierarchy, Is.True);
+
+            body.position = west;
+            Physics2D.SyncTransforms();
+            yard.SnapCamera();
+            Assert.That(camera.orthographicSize, Is.EqualTo(size));
+            Assert.That(camera.WorldToViewportPoint(body.position).x, Is.InRange(0f, 1f));
+            Assert.That(host.transform.Find("West").gameObject.activeSelf, Is.False);
+            Assert.That(host.transform.Find("Town West").gameObject.activeSelf, Is.True);
+
+            var resident = travel.Villagers.Markers[0];
+            Assert.That(travel.Villagers.TryDescribe(resident.Id, out string earlier), Is.True);
+            Assert.That(travel.MoveTo(true), Is.True);
+            Assert.That(camera.transform.position.x, Is.EqualTo(host.transform.position.x).Within(.01f));
+            Assert.That(resident.Transform.gameObject.activeInHierarchy, Is.False);
+            Assert.That(host.transform.Find("Town West").gameObject.activeSelf, Is.False);
+            Assert.That(host.transform.Find("West").gameObject.activeSelf, Is.True);
+            session.Clock.Advance(10 * 60);
+            Assert.That(travel.MoveTo(false), Is.True);
+            Assert.That(resident.Transform.gameObject.activeInHierarchy, Is.True);
+            Assert.That(travel.Villagers.TryDescribe(resident.Id, out string later), Is.True);
+            Assert.That(later, Is.Not.EqualTo(earlier));
+            Assert.That(host.Session, Is.SameAs(session));
+        }
+
+        /// <summary>걷는 주민과 떨어져 있어도 접근한 곳에서 E로 생활 이야기를 들을 수 있다.</summary>
+        [UnityTest, Category("AB-014")]
+        public IEnumerator WiderVillage_AmbientResidentIsAnActualInteractionTarget()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneUtility.GetBuildIndexByScenePath(Path));
+            yield return null;
+            var host = Object.FindFirstObjectByType<SessionHost>();
+            host.GetComponent<VillageSave>().enabled = false;
+            var traveler = host.GetComponent<ForestTravel>();
+            var interaction = host.GetComponent<VillageInteraction>();
+            var resident = traveler.Villagers.Markers[0];
+            var body = host.GetComponentInChildren<PlayerMotor>().GetComponent<Rigidbody2D>();
+            body.position = resident.Transform.position;
+            Physics2D.SyncTransforms();
+            yield return null;
+            Assert.That(interaction.CurrentId, Is.EqualTo(resident.Id));
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                Assert.That(traveler.Villagers.TryDescribe(resident.Id, out var line), Is.True);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
+                yield return new WaitForSecondsRealtime(InputSystem.settings.defaultHoldTime + .25f);
+                Assert.That(interaction.LastNote, Is.EqualTo(line));
+                Assert.That(host.GetComponent<VillageDialogue>().Locked, Is.False);
             }
             finally { InputSystem.RemoveDevice(keyboard); }
         }

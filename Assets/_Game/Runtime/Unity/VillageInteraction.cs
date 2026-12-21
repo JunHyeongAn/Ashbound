@@ -17,8 +17,17 @@ namespace Ashbound.Unity
         {
             if (id == null) return null;
             int i = Array.IndexOf(Ids, id);
-            return i >= 0 && i < 5 ? _signs.Post(i) :
-                !_travel ? null : i >= 5 ? _travel.Post(i - 5) : _travel.Entrance(id);
+            if (i >= 0 && i < 5) return _signs.Post(i);
+            if (!_travel) return null;
+            if (i >= 5) return _travel.Post(i - 5);
+            var link = _travel.Entrance(id);
+            if (link) return link;
+            var scenery = _travel.TownScenery ? _travel.TownScenery.Find(id) : null;
+            if (scenery) return scenery;
+            if (_travel.Villagers)
+                foreach (var npc in _travel.Villagers.Markers)
+                    if (npc.Id == id) return npc.Transform;
+            return null;
         }
         private readonly InteractionFocus _focus = new InteractionFocus();
         private readonly RaycastHit2D[] _hits = new RaycastHit2D[8];
@@ -26,6 +35,7 @@ namespace Ashbound.Unity
         private Rigidbody2D _player;
         private InputAction _action;
         private string _notice;
+        private bool _ambient;
         private float _until;
         private string _selected;
         private GUIStyle _style;
@@ -84,6 +94,7 @@ namespace Ashbound.Unity
         {
             Scan();
             _focus.Press();
+            _ambient = false;
             _notice = null;
         }
 
@@ -111,8 +122,17 @@ namespace Ashbound.Unity
                 }
                 return;
             }
+            if (_travel && ((_travel.TownScenery && _travel.TownScenery.TryDescribe(id, out _notice)) ||
+                (_travel.Villagers && _travel.Villagers.TryDescribe(id, out _notice))))
+            {
+                _ambient = true;
+                _until = Time.unscaledTime + Mathf.Max(4, _interaction.Seconds);
+                return;
+            }
             int index = Array.IndexOf(Ids, id);
-            _notice = index >= 0 && index < 5 ? _interaction.Note(index) : Post(id).name;
+            var post = Post(id);
+            if (!post) return;
+            _notice = index >= 0 && index < 5 ? _interaction.Note(index) : post.name;
             _until = Time.unscaledTime + _interaction.Seconds;
             Inspected?.Invoke(id);
         }
@@ -136,10 +156,15 @@ namespace Ashbound.Unity
                 if (i >= 5 || !string.IsNullOrWhiteSpace(_interaction.Note(i)))
                     Consider(Ids[i], range);
             if (_travel)
-                foreach (string id in _travel.TravelEntrances)
-                    Consider(id, range);
+            {
+                foreach (string id in _travel.TravelEntrances) Consider(id, range);
+                if (_travel.TownScenery)
+                    foreach (string id in _travel.TownScenery.Markers) Consider(id, range);
+                if (_travel.Villagers)
+                    foreach (var npc in _travel.Villagers.Markers) Consider(npc.Id, range);
+            }
             _focus.EndScan();
-            if (_selected != _focus.Current) _notice = null;
+            if (_selected != _focus.Current && !_ambient) _notice = null;
             _selected = _focus.Current;
         }
 
@@ -166,7 +191,8 @@ namespace Ashbound.Unity
         private void OnGUI()
         {
             var selected = Post(_selected);
-            if (!selected) return;
+            bool showNotice = _notice != null && Time.unscaledTime < _until;
+            if (!selected && !(_ambient && showNotice)) return;
             if (_style == null)
             {
                 _font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR" }, 16);
@@ -174,8 +200,8 @@ namespace Ashbound.Unity
                 if (_font) _style.font = _font;
             }
             string key = _action.activeControl?.device is Gamepad ? "Y / △" : "E";
-            string label = _notice != null && Time.unscaledTime < _until
-                ? _notice : $"[ {key} 길게 ]   {selected.name} 조사";
+            string label = showNotice
+                ? _notice : $"[ {key} 길게 ]   {selected.name} 살펴보기";
             float w = Mathf.Min(470, Screen.width - 16);
             GUI.Box(new Rect((Screen.width-w)/2, Screen.height-82, w, 64), label, _style);
         }
