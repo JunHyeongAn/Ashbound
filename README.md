@@ -11,7 +11,7 @@
 | 저장소 | [JunHyeongAn/Ashbound](https://github.com/JunHyeongAn/Ashbound) · 기본 브랜치 `master` |
 | 확인 기준 | 기획 재검토 시점의 구현 기준은 `ed3c734`. §2는 기능별 사용법, §3은 첫 시연 설계다. |
 | 현재 구현 | 마을 사건·거래·일정, 숲 왕복, 전투·장비·스킬, 적 처분과 저장. Unity 통합 검증은 §6 참고 |
-| 다음 | AB-043·045 완료, AB-044 Unity 미확보로 차단. AB-046·047 자동 검사 통과(Unity E 대기). AB-048 나루↔갈림길 왕복 자동 검사 통과(Unity P 대기). AB-049 주요 6개 지역 임시 연결(Unity P/M 대기). 다음은 AB-050과 Windows Unity 검증. CH01 2/50 완료, 5개 검토. |
+| 다음 | AB-043·045 완료, AB-044 Unity 미확보로 차단. AB-046·047 자동 검사 통과(Unity E 대기). AB-048 나루↔갈림길 왕복 자동 검사 통과(Unity P 대기). AB-049 주요 6개 지역 임시 연결(Unity P/M 대기). 다음은 AB-050과 Windows Unity 검증. CH01 2/50 완료, 6개 검토. |
 | 검증 대기 | 초기 Windows Play와 AB-003 초기화 로그 확인. 이후 Unity Test Runner 전체 결과 및 편집기 수동 확인 필요 |
 | 첫 시연 목표 | 같은 아침 저장에서 세 경로를 플레이하고 다음 날 시장, 경비, 주민의 차이를 확인한 뒤 재접속해도 유지 |
 | 문서 읽는 순서 | §1.5~1.6 CH01 기획·명세 → §5.1 실행 WBS → §2 실행 → §3 기존 시연 → §4 구조 → §5 기존 작업 → §6 테스트 → §7 커밋과 인계 |
@@ -1032,7 +1032,7 @@ AB-047에서 도입한 v5 필드는 v6에서도 유지한다. 새 저장의 버�
 
 | ID | 상태 | 작업 | 선행 | 공수(h) | 역할 | 변경 대상/산출물 | 완료 기준 | 검증 |
 |---|---|---|---|---:|---|---|---|---|
-| AB-061 | 대기 | 범용 사건 정의·플레이어 기록 | AB-045, AB-047 | 6 | 사건 | WorldState, VillageStory, DialogueGraph, WorldEventState(후보) | 세계 상태와 발견/수락/거절/중단/완료/추적 분리; 동일 사건 중복 생성 방지 | D/E |
+| AB-061 | 검토 | 범용 사건 정의·플레이어 기록 | AB-045, AB-047 | 6 | 사건 | WorldState, VillageStory, DialogueGraph, WorldEventState(후보) | 세계 상태와 발견/수락/거절/중단/완료/추적 분리; 동일 사건 중복 생성 방지 | D/E |
 | AB-062 | 대기 | 예약 이벤트·부재 진행 | AB-061 | 6 | 세계 | WorldClock, EventScheduler(후보), SaveData | 08/12/14/18시 및 도착 예약, 같은 시각 우선순위와 수면 건너뛰기, 적용 한 번 | D/E |
 | AB-063 | 대기 | 지역 간 NPC 일정과 이동 | AB-062, AB-051 | 7 | NPC | VillageLife, ResidentView, NpcSchedule(후보) | 마렌의 출발/도착/업무 우선·경유지, 화면 밖 진행과 재진입 위치 일치, NPC 복제 없음 | D/P |
 | AB-064 | 대기 | 사건 발견 진입점·편지·소문 | AB-061, AB-049 | 6 | 콘텐츠 | VillageInteraction, DialogueSettings, CH01 대본 | 편지 선택 가능, 직접 대화/소문/수레 흔적/여울/장터 진입점에서 동일 사건 ID 기록; 거절 후 강제 수락 없음 | D/P/M |
@@ -1277,6 +1277,7 @@ done
 | AB-048 | 2026-12-21 · Linux · .NET 8.0.428 | 설정 6/6, Python 24/24, .NET 82/82(도착 거절과 시간·예약 보존 1건 추가), 실패·건너뜀 0 | Unity 미실행. PlayMode에 충돌 거절·10회 왕복 및 갈림길 실제 파일 저장·복원 2건 추가 |
 | AB-049 | 2026-12-21 · Linux · .NET 8.0.428 | 설정 6/6, Python 24/24, .NET 84/84(육로 출입구 참조·반경 경로 2건 추가) | Unity P/M 미실행. 두 경로를 묶은 육로 순환 PlayMode 1건 추가 |
 | AB-052 | 2026-12-21 · Linux · .NET 8.0.428 | 설정 6/6, Python 24/24, .NET 89/89(전투 자원/저장 5건 추가) | Unity E/P 미실행. 필드 적 공격·피격은 AB-053~055 |
+| AB-061 | 2026-12-21 · Linux · .NET 8.0.428 | 설정 6/6, Python 24/24, .NET 96/96(발견·선택·추적 회귀 7건 추가) | Unity E 미실행. 실제 발견 UI, 예약/저장, 여행 일지는 각각 후속 범위 |
 
 새 행에는 작업 ID, 날짜, 검증한 코드 리비전, OS·Unity 버전, E/P별 실행·실패·건너뜀 수, 수동 결과, 증거 위치, 미실행 사유를 적는다.
 
@@ -1358,5 +1359,7 @@ ChoiceResult ChooseOutcome(string optionId);
 | AB-049 · 임시 지형 | 6개 지역을 여울과 산길 우회로로 연결하고 폐수로 입구 좌표를 예약 | RegionGraybox, ForestTravel, VillageInteraction 및 출입구·반경 검증 | Unity에서 화면 가독성, 실제 길 통과, 순환 PlayMode 확인 후 AB-051에서 통합 검증 |
 
 | AB-052 · 전투 자원 | 필드 비용·회복 및 연습전 공용 판정을 연결하고 v1~5를 v6로 이관 | CombatResources, PracticeDuel, ForestPractice, SaveData · .NET/Python/설정 통과 | Unity에서 연습전 반격 및 필드 재입장·저장 검증; 필드 방어·피격은 후속 |
+
+| AB-061 · 사건 기록 | 소금 수레 사건의 세계 단계·플레이어 선택·추적을 분리하고 발견 출처 6개를 하나의 인스턴스에 연결 | WorldEventLedger, WorldEventState · .NET/Python/설정 통과, F01 회귀 유지 | AB-062 예약, AB-064 게임 내 발견 입력, AB-067 여행 일지 |
 
 새 기록에는 담당, 작업 ID, 기준 커밋, 결정과 근거, 변경 경로, 마지막 성공 단계, 실패 재현법, 다음에 열 파일을 포함한다. 설계가 바뀌면 해당 본문도 갱신해 현재 규칙을 한 곳에서 찾을 수 있게 한다.

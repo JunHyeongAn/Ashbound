@@ -95,6 +95,8 @@ namespace Ashbound.Domain
     {
         public WorldRules Rules { get; }
         public WorldClock Clock { get; } = new WorldClock();
+        /// <summary>신규 사건의 세계 진행과 플레이어 기록이다. 기존 F01 규칙과 독립적이다.</summary>
+        public WorldEventLedger Events { get; } = WorldEventLedger.CreateCh01();
         public Resident Baker { get; }
         public Resident Guard { get; }
         public Resident Boatman { get; }
