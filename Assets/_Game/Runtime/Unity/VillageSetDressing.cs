@@ -43,10 +43,10 @@ namespace Ashbound.Unity
                 if (HarborStory.BoatPresent(world.Clock.AbsoluteMinute))
                 {
                     world.LearnHarbor(HarborEvidence.EmptyBoat);
-                    line = "배가 물 위에 떠 있다. 노도, 선원도 보이지 않는다. 젖은 밧줄이 저절로 당겨진다.";
+                    line = phase == HarborPhase.Arrival ? "배가 잔교 쪽으로 천천히 들어온다. 노 젓는 사람도, 돛도 보이지 않는다." : "배가 물 위에 떠 있다. 노도, 선원도 보이지 않는다. 젖은 밧줄이 팽팽하다.";
                 }
                 else if (phase == HarborPhase.After)
-                    line = "밧줄이 물에 젖어 있다. 마지막 배의 기록도, 사람의 발자국도 없다.";
+                    line = "밧줄이 물에 젖은 채 느슨하게 늘어져 있다. 잔교에는 배도, 사람도 없다.";
             }
             return true;
         }
@@ -240,11 +240,22 @@ namespace Ashbound.Unity
                     _emptyBoat.transform.localPosition = new Vector3(21.05f+3f*(1-t),
                         Mathf.Lerp(5f,-4.45f,t)+.05f*Mathf.Sin(Time.unscaledTime*2.1f),0);
                     _emptyBoat.color = new Color(.67f,.87f,.84f,.65f+.16f*Mathf.Sin(Time.unscaledTime*1.4f));
+                    // 화면에 배가 있고 강가에 실제로 서 있는 경우에만 관찰 사실을 남긴다.
+                    var cam = Camera.main;
+                    if (_player && cam && Vector2.Distance(_player.position,_emptyBoat.transform.position) < 7f * transform.lossyScale.x)
+                    {
+                        var point = cam.WorldToViewportPoint(_emptyBoat.transform.position);
+                        if (point.z > 0 && point.x > .05f && point.x < .95f && point.y > .08f && point.y < .92f)
+                            world.LearnHarbor(HarborEvidence.EmptyBoat);
+                    }
                 }
             }
             if (_mooringRope)
             {
-                _mooringRope.enabled = HarborStory.PhaseAt(minute) == HarborPhase.Moored;
+                var phase=HarborStory.PhaseAt(minute);
+                _mooringRope.enabled = phase == HarborPhase.Moored || phase == HarborPhase.After;
+                _mooringRope.transform.localScale = phase == HarborPhase.After ? new Vector3(.6f,1.1f,1) : Vector3.one;
+                _mooringRope.transform.localPosition = phase == HarborPhase.After ? new Vector3(18.1f,-4.5f,0) : new Vector3(19.1f,-4.5f,0);
                 _mooringRope.color = new Color(.75f,.8f,.76f,.84f);
             }
         }

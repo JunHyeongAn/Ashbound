@@ -113,6 +113,8 @@ namespace Ashbound.Unity
                         reply = HarborStory.BoatmanText;
                         if (World.KnowsHarbor(HarborEvidence.Letter))
                             reply += " “백염항 소인이라면 저 아래 강으로 내려가는 우편이겠군. 돌목은 고개 너머 옛 우편길에 있어.”";
+                        else
+                            reply += " “아, 잔교 남쪽에서 반송 우편물이 떨어졌더군. 바람이 불기 전에 주워 둬야겠어.”";
                     }
                     else
                     {

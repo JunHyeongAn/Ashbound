@@ -293,7 +293,7 @@ namespace Ashbound.Unity
             if (w.KnowsHarbor(Ashbound.Domain.HarborEvidence.Memorial)) entries.Add(("추모각의 이름",Ashbound.Domain.HarborStory.MemorialText));
             if (w.KnowsHarbor(Ashbound.Domain.HarborEvidence.Boatman)) entries.Add(("뱃사공의 이야기",Ashbound.Domain.HarborStory.BoatmanText));
             if (w.KnowsHarbor(Ashbound.Domain.HarborEvidence.Mooring)) entries.Add(("나루의 금기","마지막 배가 떠난 뒤 종이 울리면, 대답하지 말 것. 계류줄 아래 새겨진 문장이다."));
-            if (w.KnowsHarbor(Ashbound.Domain.HarborEvidence.EmptyBoat)) entries.Add(("주인 없는 배","해 진 뒤 나루에 들어온 배를 직접 보았다. 노도 선원도 없었는데 밧줄이 당겨졌다."));
+            if (w.KnowsHarbor(Ashbound.Domain.HarborEvidence.EmptyBoat)) entries.Add(("주인 없는 배","해 진 뒤 나루에 들어온 배를 직접 보았다. 노도, 돛도, 선원도 보이지 않았다."));
             if (w.KnowsHarbor(Ashbound.Domain.HarborEvidence.Road)) entries.Add(("마을 밖의 길",Ashbound.Domain.HarborStory.RoadText));
             return entries;
         }
