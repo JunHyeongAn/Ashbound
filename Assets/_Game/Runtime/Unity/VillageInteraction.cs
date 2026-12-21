@@ -11,9 +11,11 @@ namespace Ashbound.Unity
     public sealed class VillageInteraction : MonoBehaviour
     {
         [SerializeField, Tooltip("조사 거리와 지점별 문구")] private InteractionSettings _interaction;
-        private static readonly string[] Ids = { "market", "warehouse", "dock", "gate", "home", "ranger", "herbalist", "return" };
+        private static readonly string[] Ids = { "market", "warehouse", "dock", "gate", "home", "ranger", "herbalist", "return",
+            ForestTravel.ToCrossroads, ForestTravel.ToVillage };
         private ForestTravel _travel;
-        private Transform Post(int i) => i < 5 ? _signs.Post(i) : _travel.Post(i - 5);
+        private Transform Post(int i) => i < 5 ? _signs.Post(i) :
+            !_travel ? null : i < 8 ? _travel.Post(i - 5) : _travel.Entrance(Ids[i]);
         private readonly InteractionFocus _focus = new InteractionFocus();
         private readonly RaycastHit2D[] _hits = new RaycastHit2D[8];
         private VillageSigns _signs;
@@ -95,6 +97,16 @@ namespace Ashbound.Unity
                 _selected = -1;
                 return;
             }
+            if (id == ForestTravel.ToCrossroads || id == ForestTravel.ToVillage)
+            {
+                if (_travel.MoveThrough(id)) _selected = -1;
+                else
+                {
+                    _notice = "지금은 이 출입구를 이용할 수 없다.";
+                    _until = Time.unscaledTime + _interaction.Seconds;
+                }
+                return;
+            }
             _notice = _selected < 5 ? _interaction.Note(_selected) : Post(_selected).name;
             _until = Time.unscaledTime + _interaction.Seconds;
             Inspected?.Invoke(id);
@@ -115,8 +127,7 @@ namespace Ashbound.Unity
         {
             float range = _interaction.Range;
             _focus.BeginScan(range);
-            bool outside = _travel && _travel.Outside;
-            for (int i = outside ? 5 : 0; i < (outside ? Ids.Length : 5); i++)
+            for (int i = 0; i < Ids.Length; i++)
             {
                 Transform post = Post(i);
                 if (!post || !post.gameObject.activeInHierarchy || (i < 5 && string.IsNullOrWhiteSpace(_interaction.Note(i))))

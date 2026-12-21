@@ -51,6 +51,37 @@ namespace Ashbound.Tests.EditMode
             Assert.AreEqual(-2, migrated.tileY);
         }
 
+        /// <summary>실제 출입구를 사용할 수 없는 이동은 시계와 예약도 변경하지 않는다.</summary>
+        [Test]
+        public void ArrivalRejectionDoesNotChargeTimeOrRunScheduledEffects()
+        {
+            var session = new GameSession();
+            int before = session.AbsoluteMinute;
+            int calls = 0;
+            int effects = 0;
+            Assert.That(session.Clock.Schedule(before + 5, "test.arrival", () => effects++), Is.True);
+
+            Assert.That(session.Travel("dock_crossroads_a", default, arrival =>
+            {
+                calls++;
+                Assert.That(arrival.RegionId, Is.EqualTo("crossroads"));
+                Assert.That(arrival.EntranceId, Is.EqualTo("dock_crossroads_b"));
+                Assert.That(arrival.Minutes, Is.EqualTo(10));
+                return false;
+            }), Is.False);
+            Assert.That(calls, Is.EqualTo(1));
+            Assert.That(effects, Is.Zero);
+            Assert.That(session.AbsoluteMinute, Is.EqualTo(before));
+            Assert.That(session.CurrentRegionId, Is.EqualTo(GameSession.StartRegionId));
+            Assert.That(session.LastEntranceId, Is.Null);
+
+            Assert.That(session.Travel("dock_crossroads_a", default, _ => true), Is.True);
+            Assert.That(session.AbsoluteMinute, Is.EqualTo(before + 10));
+            Assert.That(effects, Is.EqualTo(1));
+            Assert.That(session.Travel("dock_crossroads_a", default, _ => { calls++; return true; }), Is.False);
+            Assert.That(calls, Is.EqualTo(1));
+        }
+
         [Test]
         public void NewRegionRoundTripDoesNotChargeTravelAgain()
         {

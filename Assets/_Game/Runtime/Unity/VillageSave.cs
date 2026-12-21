@@ -99,27 +99,14 @@ namespace Ashbound.Unity
             {
                 var data = slot.Read(out bool backup);
                 var candidate = data.Restore();
-                // AB-048 전에는 신규 맵을 표시할 수 없다. 잘못된 마을 위치로 복원하지 않는다.
-                if (candidate.CurrentRegionId != GameSession.StartRegionId && !candidate.InForest)
-                    throw new NotSupportedException("이 지역의 화면 연결은 아직 지원되지 않습니다.");
-                // 먼저 대상 지역 충돌체를 켜야 마을 건물이 숲의 저장 위치를 밀어내지 않는다.
-                GetComponent<ForestTravel>().Display(candidate.InForest);
-                Vector2 pos = transform.TransformPoint(new Vector3(data.tileX,data.tileY,0));
-                // 건물 재배치나 캐릭터 배율 변경으로 위치가 막혔으면 검증된 마을 중심으로 돌아온다.
-                float radius = _body.GetComponent<CircleCollider2D>().radius * transform.lossyScale.x;
-                bool blocked = false;
-                foreach (var hit in Physics2D.OverlapCircleAll(pos,radius*.98f))
-                    if (!hit.isTrigger && hit.attachedRigidbody != _body) blocked = true;
-                _body.linearVelocity = Vector2.zero;
-                _body.position = blocked ? (Vector2)transform.position : pos;
+                bool blocked = GetComponent<ForestTravel>().RestorePosition(candidate, new Vector2(data.tileX, data.tileY));
                 _host.Replace(candidate);
-                Report(label + (backup ? " 백업 복원" : " 불러오기 완료") + (blocked ? " · 중심으로 이동" : ""));
+                Report(label + (backup ? " 백업 복원" : " 불러오기 완료") + (blocked ? " · 안전 위치로 이동" : ""));
             }
             catch (FileNotFoundException) { Report(label + " 저장 기록이 없습니다."); }
             catch (DirectoryNotFoundException) { Report(label + " 저장 기록이 없습니다."); }
             catch (Exception error)
             {
-                GetComponent<ForestTravel>()?.Display(_host.Session.InForest);
                 Report(label + " 불러오기 실패 · " + error.Message);
             }
         }

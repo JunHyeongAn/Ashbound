@@ -1,3 +1,4 @@
+using System;
 using Ashbound.Domain;
 
 namespace Ashbound.Application
@@ -46,13 +47,21 @@ namespace Ashbound.Application
         }
 
         /// <summary>그래프 연결로 이동한다. 물리 출입구 및 도착 좌표 확인은 Unity 연결 단계에서 선행한다.</summary>
-        public bool Travel(string entranceId, RegionTravelAccess access)
+        public bool Travel(string entranceId, RegionTravelAccess access) =>
+            Travel(entranceId, access, null);
+
+        /// <summary>
+        /// 도착 어댑터가 준비된 경우에만 이동한다. 승인 함수에 실제 도착점과 소요 분을 전달하며,
+        /// 함수가 false를 반환하면 지역·입구·시계·예약에 아무 변경도 없다.
+        /// </summary>
+        public bool Travel(string entranceId, RegionTravelAccess access, Func<RegionArrival, bool> canArrive)
         {
             // 호출자가 기존 F01 성문 금지를 해제할 수 없도록 실제 회차 규칙을 우선한다.
             var effective = new RegionTravelAccess(access.FordPassable, access.AqueductDiscovered,
                 access.ShortcutOpened, access.LegacyGateBlocked || World.GateBlocked,
                 access.BoatAvailable, access.WithWagon);
-            if (!Regions.TryResolve(CurrentRegionId, entranceId, effective, out var arrival))
+            if (!Regions.TryResolve(CurrentRegionId, entranceId, effective, out var arrival) ||
+                (canArrive != null && !canArrive(arrival)))
                 return false;
             Clock.Advance(arrival.Minutes);
             CurrentRegionId = arrival.RegionId;

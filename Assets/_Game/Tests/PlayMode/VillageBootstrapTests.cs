@@ -147,6 +147,101 @@ namespace Ashbound.Tests.PlayMode
             Assert.AreEqual("gate", host.GetComponent<VillageInteraction>().CurrentId);
         }
 
+        /// <summary>막힌 도착은 원복하고, 왕복 시 하나의 플레이어와 카메라를 유지한다.</summary>
+        [UnityTest, Category("AB-048")]
+        public IEnumerator Crossroads_DestinationCollisionAndRepeatedTravel()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneUtility.GetBuildIndexByScenePath(Path));
+            yield return null;
+            var host = Object.FindFirstObjectByType<SessionHost>();
+            host.GetComponent<VillageSave>().enabled = false;
+            host.GetComponent<VillageDaylight>().PreviewMinute = 480;
+            var travel = host.GetComponent<ForestTravel>();
+            var body = host.GetComponentInChildren<PlayerMotor>().GetComponent<Rigidbody2D>();
+            var session = host.Session;
+            var originalPosition = body.position;
+            var camera = Camera.main;
+            Assert.That(camera, Is.Not.Null);
+            var originalCamera = camera.transform.position;
+            int start = session.AbsoluteMinute;
+            var from = travel.Entrance(ForestTravel.ToCrossroads);
+            var to = travel.Entrance(ForestTravel.ToVillage);
+            Assert.That(from.gameObject.activeInHierarchy, Is.True);
+            Assert.That(to.gameObject.activeInHierarchy, Is.False);
+
+            var obstacle = new GameObject("Blocked destination");
+            obstacle.transform.SetParent(to, false);
+            obstacle.AddComponent<BoxCollider2D>();
+            Assert.That(travel.MoveThrough(ForestTravel.ToCrossroads), Is.False);
+            Assert.That(session.AbsoluteMinute, Is.EqualTo(start));
+            Assert.That(session.CurrentRegionId, Is.EqualTo(Ashbound.Application.GameSession.StartRegionId));
+            Assert.That(body.position, Is.EqualTo(originalPosition));
+            Assert.That(from.gameObject.activeInHierarchy, Is.True);
+            Assert.That(to.gameObject.activeInHierarchy, Is.False);
+            obstacle.SetActive(false);
+            Object.Destroy(obstacle);
+
+            for (int i = 0; i < 10; i++)
+            {
+                Assert.That(travel.MoveThrough(ForestTravel.ToCrossroads), Is.True);
+                Assert.That(body.position, Is.EqualTo((Vector2)to.position));
+                Assert.That(session.CurrentRegionId, Is.EqualTo(ForestTravel.Crossroads));
+                var view = camera.WorldToViewportPoint(body.position);
+                Assert.That(view.x, Is.InRange(0f, 1f));
+                Assert.That(view.y, Is.InRange(0f, 1f));
+                Assert.That(travel.MoveThrough(ForestTravel.ToVillage), Is.True);
+                Assert.That(body.position, Is.EqualTo((Vector2)from.position));
+            }
+
+            Assert.That(session.AbsoluteMinute, Is.EqualTo(start + 200));
+            Assert.That(host.Session, Is.SameAs(session));
+            Assert.That(Camera.main, Is.SameAs(camera));
+            Assert.That(camera.transform.position, Is.EqualTo(originalCamera));
+            Assert.That(Object.FindObjectsByType<PlayerMotor>(FindObjectsSortMode.None).Length, Is.EqualTo(1));
+        }
+
+        /// <summary>실제 저장 단축키로 갈림길 좌표와 시간을 복원한다.</summary>
+        [UnityTest, Category("AB-048")]
+        public IEnumerator Crossroads_SaveAndLoadRestoresMapWithoutSecondCharge()
+        {
+            yield return SceneManager.LoadSceneAsync(SceneUtility.GetBuildIndexByScenePath(Path));
+            yield return null;
+            var host = Object.FindFirstObjectByType<SessionHost>();
+            var travel = host.GetComponent<ForestTravel>();
+            var saves = host.GetComponent<VillageSave>();
+            host.GetComponent<VillageDaylight>().PreviewMinute = 480;
+            string folder = System.IO.Path.Combine(UnityEngine.Application.temporaryCachePath,
+                "AshboundRegionTest-" + System.Guid.NewGuid().ToString("N"));
+            saves.BindSlots(folder);
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                Assert.That(travel.MoveThrough(ForestTravel.ToCrossroads), Is.True);
+                int savedMinute = host.Session.AbsoluteMinute;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(saves.Settings.Save));
+                yield return null;
+                yield return null;
+                Assert.That(System.IO.File.Exists(System.IO.Path.Combine(folder, "slot-01.json")), Is.True);
+                Assert.That(travel.MoveThrough(ForestTravel.ToVillage), Is.True);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(saves.Settings.Manual));
+                yield return null;
+                yield return null;
+                Assert.That(host.Session.CurrentRegionId, Is.EqualTo(ForestTravel.Crossroads));
+                Assert.That(host.Session.LastEntranceId, Is.EqualTo(ForestTravel.ToVillage));
+                Assert.That(host.Session.AbsoluteMinute, Is.EqualTo(savedMinute));
+                var destination = travel.Entrance(ForestTravel.ToVillage);
+                Assert.That(destination.gameObject.activeInHierarchy, Is.True);
+                Assert.That((Vector2)host.GetComponentInChildren<PlayerMotor>().transform.position,
+                    Is.EqualTo((Vector2)destination.position));
+            }
+            finally
+            {
+                saves.enabled = false;
+                InputSystem.RemoveDevice(keyboard);
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
         /// <summary>두 번째 질문의 분기가 첫 질문의 대사를 바꾸지 않는지 확인한다.</summary>
         [UnityTest, Category("AB-015")]
         public IEnumerator ScriptCopy_IndependentSecondAnswer()
