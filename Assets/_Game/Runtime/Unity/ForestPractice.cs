@@ -28,6 +28,9 @@ namespace Ashbound.Unity
         private PracticeDuel _duel;
         [SerializeField] private EquipmentSettings _gear;
         private int _weaponAtStart;
+        [SerializeField] private EnemySettings _enemies;
+        [SerializeField] private Texture2D _opponents;
+        private ForestEncounter _encounter;
         private int _damage;
         private int _count;
         internal int Hits => _count;
@@ -53,6 +56,7 @@ namespace Ashbound.Unity
             _attack.Enable();
             var woods = transform.Find("숲길");
             if (!woods || !_settings) { enabled = false; return; }
+            _encounter = new ForestEncounter(woods,_opponents,_enemies);
             _target = new GameObject("연습 표적").transform;
             _target.SetParent(woods, false);
             // 고정 팔레트의 나무 받침과 짚 과녁을 16 PPU 픽셀로 그린다.
@@ -75,7 +79,7 @@ namespace Ashbound.Unity
 
         private void Update()
         {
-            if (_session != _host.Session) { _session = _host.Session; ResetMove(); _swing.Cancel(); _count = 0; _duel = null; }
+            if (_session != _host.Session) { _session = _host.Session; _encounter.Bind(_session); ResetMove(); _swing.Cancel(); _count = 0; _duel = null; }
             if (!_travel.Outside) _duel = null;
             if (!_travel.Outside || _dialogue.Locked) { ResetMove(); _swing.Cancel(); _view.Pose(-1,_aim); return; }
             var keyboard = Keyboard.current;
@@ -90,6 +94,8 @@ namespace Ashbound.Unity
                     _duel.Start(_settings.health,_settings.targetHealth,_settings.period,_settings.parry,_settings.cost,_settings.regen);
                 }
             }
+            if (_duel == null) _encounter.Step(_player.localPosition, keyboard?.fKey.wasPressedThisFrame == true ||
+                pad?.rightStickButton.wasPressedThisFrame == true, Time.deltaTime);
             bool guarding = Mouse.current?.rightButton.isPressed == true || pad?.leftShoulder.isPressed == true;
             bool moving = _motor.Intent.sqrMagnitude > .01f;
             bool dodge = keyboard?.spaceKey.wasPressedThisFrame == true || pad?.buttonEast.wasPressedThisFrame == true;
@@ -146,6 +152,11 @@ namespace Ashbound.Unity
             bool active = _swing.Step(Time.deltaTime);
             _view.Pose(_swing.Frame,_locked);
             if (!active) return;
+            if (_duel == null)
+            {
+                int hits = _encounter.Strike(_swing,_player.localPosition,_locked,_reach,_minDot,_damage);
+                for(int i=0;i<hits;i++) _session.Equipment.Wear(_weaponAtStart);
+            }
             Vector2 offset = _target.localPosition - _player.localPosition;
             if (_swing.Hit(_target.GetInstanceID(),offset.magnitude,offset == Vector2.zero ? 1 : Vector2.Dot(_locked,offset.normalized),_reach,_minDot))
             {
@@ -158,6 +169,7 @@ namespace Ashbound.Unity
         private void OnGUI()
         {
             if (!_travel || !_travel.Outside || _dialogue.Locked || !_camera) return;
+            if (_duel == null) _encounter?.Draw(_camera);
             Vector2 dir = _swing.Busy ? _locked : _aim;
             Vector3 tip = _camera.WorldToScreenPoint(_player.position + (Vector3)dir * transform.lossyScale.x * (_swing.Busy ? _reach : _settings.reach * (_gear.At(_host.Session.Equipment.Slot)?.reach ?? 1)));
             GUI.Label(new Rect(tip.x-5,Screen.height-tip.y-10,24,24), _swing.Winding ? "!" : "+");
@@ -172,6 +184,6 @@ namespace Ashbound.Unity
             GUI.Box(new Rect(12,161,width,24),"0–3    " + gear);
         }
 
-        private void OnDestroy() { if (_sprite) Destroy(_sprite); if (_texture) Destroy(_texture); }
+        private void OnDestroy() { _encounter?.Release(); if (_sprite) Destroy(_sprite); if (_texture) Destroy(_texture); }
     }
 }

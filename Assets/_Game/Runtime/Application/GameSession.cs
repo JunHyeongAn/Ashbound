@@ -5,6 +5,15 @@ namespace Ashbound.Application
     /// <summary>새 게임과 복원한 회차가 같은 세계 규칙을 사용하도록 연결한다.</summary>
     public sealed class GameSession
     {
+        // 고정 순서로 처분을 저장한다. 0 미결, 1 석방, 2 사망이다.
+        private readonly int[] _outcomes = new int[3];
+        public int Outcome(int index) => _outcomes[index];
+        public int[] Outcomes() => (int[])_outcomes.Clone();
+        public void Resolve(int index,bool spare)
+        {
+            if (_outcomes[index]==0) _outcomes[index]=spare ? 1 : 2;
+        }
+
         public Equipment Equipment { get; } = new Equipment();
         public WorldState World { get; }
         public WorldClock Clock => World.Clock;

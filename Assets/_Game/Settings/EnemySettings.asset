@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d6e51654c6d9461d873eaa4fa8d9fa93, type: 3}
+  m_Name: EnemySettings
+  m_EditorClassIdentifier:
+  scout:
+    label: Scout
+    home: {x: -5, y: -2}
+    health: 4
+    surrender: 2
+    speed: 1.5
+    notice: 2.5
+    leash: 3
+  raider:
+    label: Raider
+    home: {x: 3, y: 3}
+    health: 6
+    surrender: 2
+    speed: 1
+    notice: 2
+    leash: 3
+  veteran:
+    label: Veteran
+    home: {x: 6, y: -2}
+    health: 8
+    surrender: 1
+    speed: 0.7
+    notice: 2
+    leash: 2.5

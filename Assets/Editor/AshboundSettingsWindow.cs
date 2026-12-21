@@ -25,6 +25,7 @@ namespace Ashbound.Editor
             DrawWorld();
             DrawForest();
             DrawAttack();
+            DrawEnemies();
             DrawEquipment();
             DrawResidents();
             DrawInteraction();
@@ -188,6 +189,19 @@ namespace Ashbound.Editor
             if (GUILayout.Button("아이템 설정 저장")) AssetDatabase.SaveAssetIfDirty(asset);
         }
 
+        private bool _enemyOpen;
+        private void DrawEnemies()
+        {
+            _enemyOpen = EditorGUILayout.Foldout(_enemyOpen,"숲 · 적 행동",true);
+            if (!_enemyOpen) return;
+            var asset = AssetDatabase.LoadAssetAtPath<EnemySettings>(Folder+"EnemySettings.asset");
+            if (!asset) return;
+            using var data = new SerializedObject(asset);
+            foreach (var id in new[] {"scout","raider","veteran"})
+                EditorGUILayout.PropertyField(data.FindProperty(id),true);
+            data.ApplyModifiedProperties();
+            if (GUILayout.Button("적 설정 저장")) AssetDatabase.SaveAssetIfDirty(asset);
+        }
         private void DrawAttack()
         {
             _attackOpen = EditorGUILayout.Foldout(_attackOpen, "숲 전투 · 기본 공격", true);

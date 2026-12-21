@@ -239,6 +239,17 @@ namespace Ashbound.Unity
                 return World.GateBlocked ? "경비가 통행을 막고 있다." :
                     $"숲까지 {GetComponent<ForestTravel>().Minutes}분 걸린다. 이동 중에도 시간이 흐른다.";
             if (_confirm) return VillageStory.Consequence(World, _command);
+            if (Stage != DialogueFlow.Stage.Answer && _place == "ranger")
+            {
+                int spared=0, killed=0;
+                for(int i=0;i<3;i++)
+                {
+                    int outcome=_host.Session.Outcome(i);
+                    if(outcome==1) spared++;
+                    if(outcome==2) killed++;
+                }
+                if(spared+killed>0) return $"숲길 보고 · 풀어 준 사람 {spared}명, 사망 {killed}명.";
+            }
             if (Stage != DialogueFlow.Stage.Answer)
                 return !string.IsNullOrWhiteSpace(_entry.opening) ? _entry.opening :
                     VillageStory.Describe(World, _place, _opening);
