@@ -38,6 +38,8 @@ namespace Ashbound.Unity
         private VillageSigns _signs;
         private VillageDialogue _dialogue;
         private WorldState _previous;
+        private readonly Queue<Vector2> _openingPath = new Queue<Vector2>();
+        private bool _openingApproach;
         private int _minute = -1;
         private void Start()
         {
@@ -100,6 +102,68 @@ namespace Ashbound.Unity
             return _people[index].transform;
         }
 
+        /// <summary>연출에서 실제 제빵사가 여행자에게 갈 보행 경로를 찾는다. 벽 안으로 이동시키지 않는다.</summary>
+        internal bool BeginOpeningApproach()
+        {
+            if (!_people[0] || !_player || !Actor("npc.baker")) return false;
+            _map ??= new VillagePedestrianMap(transform);
+            Vector2 from = _people[0].transform.localPosition;
+            Vector2 player = transform.InverseTransformPoint(_player.position);
+            var directions = new[] { (from - player).normalized, Vector2.left, Vector2.right, Vector2.down, Vector2.up,
+                new Vector2(-1,-1).normalized, new Vector2(1,-1).normalized, new Vector2(-1,1).normalized, new Vector2(1,1).normalized };
+            _openingPath.Clear();
+            float best = float.PositiveInfinity;
+            var candidate = new Queue<Vector2>();
+            foreach (var direction in directions)
+            {
+                if (direction.sqrMagnitude < .1f) continue;
+                Vector2 goal = player + direction * .95f;
+                _map.Route(candidate, from, goal);
+                if (candidate.Count == 0) continue;
+                float length = 0;
+                Vector2 prev = from;
+                foreach (var point in candidate) { length += Vector2.Distance(prev, point); prev = point; }
+                if (length >= best) continue;
+                best = length;
+                _openingPath.Clear();
+                foreach (var point in candidate) _openingPath.Enqueue(point);
+            }
+            _openingApproach = _openingPath.Count != 0;
+            return _openingApproach;
+        }
+
+        /// <summary>실제 주민 스프라이트와 기존 보행 경계를 이용해 프레임마다 접근한다.</summary>
+        internal bool AdvanceOpeningApproach(float dt)
+        {
+            if (!_openingApproach || !_people[0] || !_player) return false;
+            if (_openingPath.Count == 0) return true;
+            var actor = _people[0].transform;
+            Vector2 current = actor.localPosition;
+            Vector2 goal = _openingPath.Peek();
+            Vector2 player = transform.InverseTransformPoint(_player.position);
+            Vector2 next = _map.Step(current, goal, Mathf.Max(0, dt) * 2.8f, player, 0);
+            Vector2 direction = next - current;
+            if (direction.sqrMagnitude > .0000001f)
+            {
+                _facing[0] = Mathf.Abs(direction.x) >= Mathf.Abs(direction.y) ? 1 : direction.y > 0 ? 2 : 0;
+                _people[0].flipX = _facing[0] == 1 && direction.x < 0;
+                _strides[0] += direction.magnitude;
+                actor.localPosition = next;
+                _people[0].sprite = _portraits[0, _facing[0] * 2 + ((int)(_strides[0] * 7) & 1)];
+            }
+            if ((goal - next).sqrMagnitude <= .0025f) _openingPath.Dequeue();
+            return _openingPath.Count == 0;
+        }
+
+        /// <summary>연출이 끝나면 현재 발 위치에서 정상 일과로 복귀한다.</summary>
+        internal void EndOpeningApproach()
+        {
+            if (!_openingApproach) return;
+            _openingApproach = false;
+            _openingPath.Clear();
+            _destinations[0] = null;
+        }
+
         private SpriteRenderer Make(Sprite sprite, string label, Vector2 location, int order, float scale = 1)
         {
             var child = new GameObject(label);
@@ -153,10 +217,11 @@ namespace Ashbound.Unity
             var w = _host.Session.World;
             int now = w.Clock.AbsoluteMinute;
             bool warp = _previous != w || now - _minute > 30;
-            float dt = _dialogue.Locked || warp ? 0 : Time.deltaTime;
+            float dt = (_dialogue.Locked && !_dialogue.OpeningActive) || warp ? 0 : Time.deltaTime;
             Vector2 player = _player ? (Vector2)transform.InverseTransformPoint(_player.position) : Vector2.one * 200;
             for (int i = 0; i < 3; i++)
             {
+                float actorDt = i == 0 && _openingApproach ? 0 : dt;
                 var actor = _people[i].transform;
                 actor.localScale = Vector3.one * (_rules.ResidentScale * _actors[i].Size);
                 string location = w.Location(i == 0 ? w.Baker : i == 1 ? w.Guard : w.Boatman);
@@ -167,7 +232,7 @@ namespace Ashbound.Unity
                     _destinations[i] = location;
                     Route(i, Target(i, location, 0), warp);
                 }
-                else if (location != "home" && _paths[i].Count == 0 && (_taskPause[i] -= dt) <= 0)
+                else if (location != "home" && _paths[i].Count == 0 && (_taskPause[i] -= actorDt) <= 0)
                 {
                     _routines[i] = (_routines[i] + 1) & 3;
                     Route(i, Target(i, location, _routines[i]), false);
@@ -175,11 +240,11 @@ namespace Ashbound.Unity
                 }
 
                 bool walking = false;
-                if (dt > 0 && _paths[i].Count > 0)
+                if (actorDt > 0 && _paths[i].Count > 0)
                 {
                     Vector2 current = actor.localPosition;
                     Vector2 goal = _paths[i].Peek();
-                    Vector2 moved = _map.Step(current, goal, dt * _rules.WalkSpeed * _actors[i].Speed, player, i);
+                    Vector2 moved = _map.Step(current, goal, actorDt * _rules.WalkSpeed * _actors[i].Speed, player, i);
                     Vector2 direction = moved - current;
                     walking = direction.sqrMagnitude > .0000001f;
                     if (walking)
